@@ -109,6 +109,18 @@ class FreshSimulatorSelectionTests(unittest.TestCase):
         self.assertEqual(receipt['sourceDevice']['runtime'], latest)
         self.assertEqual(receipt['sourceDevice']['deviceTypeIdentifier'], air_type)
 
+    def test_duo_runtime_suffix_does_not_outrank_standard_runtime(self):
+        before = inventory()
+        standard = 'com.apple.CoreSimulator.SimRuntime.iOS-27-2'
+        duo = standard + '-iPhone19-4'
+        pro_type = 'com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro'
+        before['devices'][standard] = [device('E4FE5EE3-60FC-40E7-A63D-BAE7A96F719A',
+                                              'iPhone 18 Pro', deviceTypeIdentifier=pro_type)]
+        before['devices'][duo] = [device('40E222A2-B6C8-4AD5-A84D-959948FF94DB',
+                                         'iPhone Duo', deviceTypeIdentifier='com.apple.CoreSimulator.SimDeviceType.iPhone-Duo')]
+        _, _, receipt, _ = self.execute(before=before, expected_type=pro_type, expected_runtime=standard)
+        self.assertEqual(receipt['sourceDevice']['name'], 'iPhone 18 Pro')
+
     def test_regular_numbered_phone_precedes_air_when_pro_is_absent(self):
         before = inventory()
         base_type = 'com.apple.CoreSimulator.SimDeviceType.iPhone-17'

@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 import {build} from 'esbuild';
-import {createDiscoveryHandler,parseDiscoverySource,DISCOVERY_LIMITS} from '../server/discovery.mjs';
+import {createLegacyDiscoveryHandlerForTests as createDiscoveryHandler,parseDiscoverySource,DISCOVERY_LIMITS} from '../server/discovery.mjs';
 import {SERVICE_ORIGIN} from '../server/applications.mjs';
 
 const groups=[],base=Date.now();let time=base,calls=[],records=new Map(),behavior=null,handler,db,phoneModel,workerdRequests=0,clientSchemaResponses=0;
@@ -74,15 +74,412 @@ try{
   await build({entryPoints:['app/phone/model.ts'],outfile:join(directory,'model.mjs'),bundle:true,platform:'node',format:'esm'});
   phoneModel=await import(pathToFileURL(join(directory,'model.mjs')).href);
   db=await mf.getD1Database('DB');await migrate(db);
-  await check('Public catalog includes Tamara and four default boards and works without an account',async()=>{
-    const result=await call({path:'/api/discovery/sources',environment:{}});assert.equal(result.status,200);assert.equal(result.data.version,1);assert(result.data.sources.some(source=>source.id==='greenhouse:tamara'&&source.name==='Tamara'));assert.equal(result.data.defaultSources.length,4);assert.equal(result.data.limits.pageSize,50);
-    assert(result.data.defaultSources.includes('greenhouse:freenome'));assert(result.data.defaultSources.includes('lever:global:spotify'));assert.equal(calls.length,0);assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM workspaces').first()).n,0);
+  await check('CV feed checks recent Saudi employer postings without caching or forwarding private data', async () => {
+    const goodDate = new Date(base - 86_400_000).toISOString();
+    const posting = {
+      posting_status: 'listed', source: 'workable', source_posted_at: goodDate,
+      posting_url: {state: 'known', value: 'https://careers.example.com/jobs/1'},
+      location: {state: 'known', value: {country: 'SA', city: 'Riyadh'}}
+    };
+    const job = (suffix, overrides = {}) => ({
+      job_id: '00000000-0000-4000-8000-' + String(suffix).padStart(12, '0'),
+      currentness: 'current', stale: false, title: {state: 'known', value: 'Software Engineer'},
+      employer_name: {state: 'known', value: 'Synthetic company'}, description: {value: 'Do not return the description'},
+      postings: [{...posting, ...overrides}]
+    });
+    const pay = {state: 'known', value: {min: 12000, max: 16000, currency: 'SAR', interval: 'month'}};
+    const recentCheck = {result: 'closed', checked_at: new Date(base - 3_600_000).toISOString()};
+    const rows = [
+      job(1, {pay, source_data: {employment_type: 'full_time'}}), job(1),
+      job(2, {source_posted_at: new Date(base - 30 * 86_400_000).toISOString()}),
+      job(3, {source_posted_at: null, first_seen_at: goodDate}),
+      job(4, {location: {state: 'known', value: {country: 'AE', city: 'Dubai'}}}),
+      job(5, {location: {state: 'derived', value: {country: 'SA'}}}),
+      job(6, {posting_status: 'expired'}),
+      job(7, {posting_url: {state: 'known', value: 'https://www.linkedin.com/jobs/view/100'}}),
+      job(8, {posting_url: {state: 'known', value: 'https://127.0.0.1/jobs/8'}}),
+      job(9, {source_posted_at: new Date(base + 1).toISOString()}),
+      {...job(10), stale: true},
+      job(11, {attribution: {required: true}}),
+      job(12, {
+        posting_url: {state: 'known', value: 'https://careers.example.com/jobs/12'},
+        location: {state: 'known', value: {country: 'AE', city: 'Dubai', alternatives: [{country: 'SA', city: 'Jeddah'}]}},
+        pay, source_data: {employment_type: 'Intern'}
+      }),
+      job(13, {latest_application_check: recentCheck, pay}),
+      job(14, {latest_application_check: {...recentCheck, result: 'broken'}, pay}),
+      job(15, {latest_application_check: {...recentCheck, checked_at: new Date(base - 2 * 86_400_000).toISOString()},
+        pay: {...pay, value: {...pay.value, min: 17000}}}),
+      job(16, {pay: {...pay, value: {...pay.value, ranges: [pay.value, {...pay.value, currency: 'USD'}]}}}),
+      job(17, {
+        location: {state: 'known', value: {country: 'SA', city: 'Riyadh', alternatives: [{country: 'AE', city: 'Dubai'}]}},
+        pay, source_data: {employment_type: 'Permanent'}
+      }),
+      job(18, {source_data: {employment_type: 'Intern'}}),
+      job(19, {source_data: {employment_type: 'Fictional engagement'}})
+    ];
+    let providerCalls = 0;
+    const key = 'synthetic-headcount-key-for-fixture';
+    const requestHandler = createDiscoveryHandler({clock: () => time, fetchImpl: async (address, options) => {
+      providerCalls++;
+      const url = new URL(address);
+      assert.equal(url.origin + url.pathname, 'https://api.headcountlabs.com/v1/jobs');
+      assert.equal(url.searchParams.get('country'), 'SA');
+      assert(!url.searchParams.has('include'));
+      assert.equal(url.searchParams.get('title_advanced'), '"Software Engineer" OR "Backend Engineer"');
+      assert.equal(url.searchParams.get('currentness'), 'current');
+      assert.equal(url.searchParams.get('stale'), 'false');
+      assert.equal(url.searchParams.get('posting_status'), 'listed');
+      assert.deepEqual(url.searchParams.get('fields').split(','),
+        ['job_id', 'currentness', 'stale', 'title', 'postings']);
+      assert.equal(url.searchParams.get('limit'), '60');
+      const saudiDate = new Date(base + 3 * 3_600_000).toISOString().slice(0, 10);
+      const firstDay = new Date(Date.parse(saudiDate + 'T00:00:00+03:00') - 29 * 86_400_000);
+      assert.equal(url.searchParams.get('posted_since'), firstDay.toISOString());
+      assert.equal(options.redirect, 'manual');
+      assert.equal(options.headers.Authorization, 'Bearer ' + key);
+      assert.equal(options.headers.Cookie, undefined);
+      const data = providerCalls === 3 ? [job(11, {attribution: {required: true}})] : rows;
+      return Response.json({data, next_cursor: providerCalls === 3 ? null : 'provider-only-cursor'},
+        {headers: {'Cache-Control': 'private, no-store'}});
+    }});
+    const path = '/api/discovery/saudi-cv?title=Software+Engineer&title=Backend+Engineer';
+    const environment = {DB: db, CAREER_HEADCOUNT_API_KEY: key};
+    const off = await call({path, requestHandler, environment: {DB: db}});
+    assert.equal(off.data.status, 'unconfigured');
+    assert.equal(providerCalls, 0);
+    const rejected = await call({path: path + '&resume=private', requestHandler, environment});
+    assert.equal(rejected.status, 400);
+    const active = await call({path, requestHandler, environment, headers: {Cookie: 'private=1', Authorization: 'Bearer app-token'}});
+    assert.equal(active.status, 200);
+    assert.equal(active.headers.get('Cache-Control'), 'no-store');
+    assert.match(active.headers.get('Link'), /rel="license"/);
+    assert.equal(active.data.status, 'complete');
+    assert.equal(active.data.limited, true);
+    assert.equal(active.data.jobs.length, 7);
+    assert.equal(active.data.jobs[0].publishedAt, goodDate);
+    assert.deepEqual(active.data.jobs[0].publishedPay, pay.value);
+    assert.equal(active.data.jobs[0].publishedEmploymentType, undefined);
+    assert.equal(active.data.jobs.find(job => job.id.endsWith('000018'))?.publishedEmploymentType, undefined);
+    assert.equal(active.data.jobs[0].company, '');
+    assert.match(active.data.attribution, /^Job data: Headcount Labs/);
+    assert.equal(active.data.jobs[0].attribution, active.data.attribution);
+    const unknownEmployment = active.data.jobs.find(job => job.id.endsWith('000019'));
+    assert(unknownEmployment);
+    assert.equal(unknownEmployment.publishedEmploymentType, undefined);
+    const jeddah = active.data.jobs.find(job => job.location === 'Jeddah, Saudi Arabia');
+    assert(jeddah);
+    assert.equal(jeddah.publishedPay, undefined, 'Do not attribute cross-country pay to a Saudi worksite');
+    assert.equal(jeddah.publishedEmploymentType, undefined, 'Do not attribute another worksite’s terms to a Saudi alternative');
+    assert.equal(active.data.jobs.find(job => job.id.endsWith('000015'))?.publishedPay, undefined);
+    assert.equal(active.data.jobs.find(job => job.id.endsWith('000016'))?.publishedPay, undefined);
+    const multipleCountries = active.data.jobs.find(job => job.id.endsWith('000017'));
+    assert(multipleCountries);
+    assert.equal(multipleCountries.publishedPay, undefined);
+    assert.equal(multipleCountries.publishedEmploymentType, undefined);
+    assert(!active.data.jobs.some(job => /00001[34]$/.test(job.id)), 'Omit postings with fresh closed or broken applications');
+    assert.equal(active.data.jobs[0].autoApplySupported, false);
+    assert.equal(active.data.jobs[0].summary, '');
+    assert(!JSON.stringify(active.data).includes(key));
+    assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM discovery_cache').first()).count, 0);
+    const again = await call({path, requestHandler, environment});
+    assert.equal(again.status, 200);
+    assert.equal(providerCalls, 2);
+    const needsCredit = await call({path, requestHandler, environment});
+    assert.deepEqual(needsCredit.data.jobs, []);
+    assert.equal(needsCredit.data.limited, true);
+  });
+  await check('Saudi CV requests omit employer names and source data on every page', async () => {
+    const addresses = [];
+    const requestHandler = createDiscoveryHandler({clock: () => time, fetchImpl: async address => {
+      const url = new URL(address);
+      addresses.push(url);
+      const continuation = url.searchParams.has('cursor');
+      return Response.json({data:[{
+        job_id: '00000000-0000-4000-8000-00000000000' + (continuation ? '2' : '1'),
+        currentness:'current', stale:false, employer_name:{state:'known', value:'Fictional Studio'},
+        title:{state:'known', value:'Software Engineer'},
+        postings:[{posting_status:'listed', source:'workable', source_posted_at:new Date(base - 86400000).toISOString(),
+          posting_url:{state:'known', value:'https://jobs.example.com/' + (continuation ? '2' : '1')},
+          location:{state:'known', value:{country:'SA', city:'Riyadh'}}}]
+      }], next_cursor:continuation ? null : 'fictional-cursor'});
+    }});
+    const response = await call({path:'/api/discovery/saudi-cv?title=Software+Engineer',
+      requestHandler, environment:{DB:db, CAREER_HEADCOUNT_API_KEY:'synthetic-projection-key'},
+      headers:{'cf-connecting-ip':'192.0.2.10','X-Career-Saudi-CV-Pages':'2'}});
+    assert.equal(response.status, 200);
+    assert.equal(response.data.limited, false);
+    assert.equal(response.data.jobs.length, 2);
+    assert(response.data.jobs.every(job => job.country === 'SA' && job.company === '' &&
+      !('publishedEmploymentType' in job) && job.attribution === response.data.attribution));
+    assert.equal(response.headers.get('Cache-Control'),'no-store');
+    assert.equal(addresses.length, 2);
+    assert(addresses.every(url => !url.searchParams.has('include') &&
+      !url.searchParams.get('fields').includes('employer_name')));
+    assert.equal(addresses[1].searchParams.get('cursor'), 'fictional-cursor');
+    assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM discovery_cache').first()).n, 0);
+  });
+  await check('Saudi CV continuation is opt-in, bounded, filtered and resilient', async () => {
+    const cursor = 'opaque+cursor/with=padding';
+    const stamp = new Date(base - 86_400_000).toISOString();
+    const newer = new Date(base - 3_600_000).toISOString();
+    const row = (id, country = 'SA', source_posted_at = stamp) => ({
+      job_id: '00000000-0000-4000-8000-' + String(id).padStart(12, '0'),
+      currentness: 'current', stale: false, title: {state: 'known', value: 'Software Engineer'},
+      employer_name: {state: 'known', value: 'Example Employer'},
+      postings: [{posting_status: 'listed', source_posted_at,
+        posting_url: {state: 'known', value: 'https://careers.example.com/jobs/' + id},
+        location: {state: 'known', value: {country}}}]
+    });
+    const firstRows = Array.from({length: 60}, (_, index) => row(index + 1));
+    const URLs = [];
+    let mode = 'last';
+    const requestHandler = createDiscoveryHandler({clock: () => time, fetchImpl: async (address, options) => {
+      const url = new URL(address);
+      URLs.push(url);
+      assert.equal(options.headers['X-Career-Saudi-CV-Pages'], undefined);
+      if (!url.searchParams.has('cursor')) return Response.json({data: firstRows, next_cursor: cursor});
+      assert.equal(url.searchParams.get('cursor'), cursor);
+      url.searchParams.delete('cursor');
+      assert.equal(url.href, URLs[URLs.length - 2].href);
+      url.searchParams.set('cursor', cursor);
+      if (mode === 'hold') return Response.json({}, {status: 429, headers: {'Retry-After': '30'}});
+      return Response.json({data: [row(1, 'SA', newer), row(61), row(62, 'AE')],
+        next_cursor: mode === 'more' ? cursor : null});
+    }});
+    const environment = {DB: db, CAREER_HEADCOUNT_API_KEY: 'synthetic-headcount-key-for-fixture'};
+    const path = '/api/discovery/saudi-cv?title=Software+Engineer';
+    const request = (id, optIn = true) => call({path, requestHandler, environment, headers: {
+      'cf-connecting-ip': '192.0.2.' + id, ...(optIn ? {'X-Career-Saudi-CV-Pages': '2'} : {})
+    }});
+    const previousClient = await request(1, false);
+    assert.equal(previousClient.data.jobs.length, 60);
+    assert.equal(previousClient.data.limited, true);
+    assert.equal(URLs.length, 1);
+    const currentClient = await request(1);
+    assert.equal(currentClient.data.jobs.length, 61);
+    assert.equal(new Set(currentClient.data.jobs.map(job => job.id)).size, 61);
+    assert.equal(currentClient.data.jobs[0].publishedAt, newer);
+    assert.equal(currentClient.data.limited, false);
+    assert.equal(currentClient.headers.get('Cache-Control'), 'no-store');
+    assert(!JSON.stringify(currentClient.data).includes(cursor));
+    assert.equal(URLs.length, 3);
+    mode = 'more';
+    assert.equal((await request(2)).data.limited, true);
+    assert.equal(URLs.length, 5, 'Do not request a third page even when the cursor repeats');
+    mode = 'hold';
+    try {
+      const partial = await request(3);
+      assert.equal(partial.status, 200);
+      assert.equal(partial.data.jobs.length, 60);
+      assert.equal(partial.data.limited, true);
+      const held = await request(4);
+      assert.equal(held.status, 429);
+      assert.equal(held.headers.get('Retry-After'), '30');
+      assert.equal(URLs.length, 7, 'Persist the second-page provider hold for later requests');
+    } finally {
+      await db.prepare('DELETE FROM meta WHERE key=?').bind('headcount_retry_until').run();
+    }
+  });
+  async function checkConcurrentHeadcountPause(pauseDuringBudget) {
+    const pauseKey = 'headcount_retry_until';
+    await db.prepare('DELETE FROM meta WHERE key=?').bind(pauseKey).run();
+    const reachedGate = Promise.withResolvers(), releaseGate = Promise.withResolvers();
+    const pauseAtGate = async () => {
+      reachedGate.resolve();
+      await releaseGate.promise;
+    };
+    let upstreamBudgetReads = 0;
+    const gatedDB = {
+      prepare(sql) {
+        const statement = db.prepare(sql);
+        if (!sql.startsWith('INSERT INTO discovery_rates')) return statement;
+        return {bind(key, ...args) {
+          const bound = statement.bind(key, ...args);
+          if (key !== 'upstream:global' || ++upstreamBudgetReads !== 2) return bound;
+          return {async first() {
+            const result = await bound.first();
+            await pauseAtGate();
+            return result;
+          }};
+        }};
+      }
+    };
+    const date = new Date(base - 86_400_000).toISOString();
+    const row = id => ({
+      job_id: '00000000-0000-4000-8000-' + String(id).padStart(12, '0'),
+      currentness: 'current', stale: false, title: {state: 'known', value: 'Software Engineer'},
+      employer_name: {state: 'known', value: 'Example Employer'},
+      postings: [{posting_status: 'listed', source_posted_at: date,
+        posting_url: {state: 'known', value: 'https://careers.example.com/jobs/' + id},
+        location: {state: 'known', value: {country: 'SA', city: 'Riyadh'}}}]
+    });
+    const providerRequests = [];
+    let blockFirstPage = !pauseDuringBudget;
+    const fetchImpl = async (address, options) => {
+      const url = new URL(address);
+      if (url.hostname !== 'api.headcountlabs.com') return fixture(address, options);
+      providerRequests.push(url);
+      if (url.searchParams.get('title') === 'مهندس برمجيات') {
+        return Response.json({}, {status: 429, headers: {'Retry-After': '120'}});
+      }
+      if (!url.searchParams.has('cursor')) {
+        if (blockFirstPage) {
+          blockFirstPage = false;
+          await pauseAtGate();
+        }
+        return Response.json({data: [row(1)], next_cursor: 'synthetic-next-page'});
+      }
+      return Response.json({data: [row(2)], next_cursor: null});
+    };
+    const requestHandler = createDiscoveryHandler({clock: () => time, fetchImpl});
+    const environment = {DB: db, CAREER_HEADCOUNT_API_KEY: 'synthetic-headcount-key-for-fixture'};
+    const request = (title, ip, activeHandler = requestHandler, activeEnvironment = environment) => call({
+      path: '/api/discovery/saudi-cv?' + new URLSearchParams({title}),
+      requestHandler: activeHandler, environment: activeEnvironment,
+      headers: {'cf-connecting-ip': ip, 'X-Career-Saudi-CV-Pages': '2'}
+    });
+    const pending = request('Software Engineer', '192.0.2.51', requestHandler,
+      pauseDuringBudget ? {...environment, DB: gatedDB} : environment);
+    const gate = pauseDuringBudget ? 'the last budget check for page two' : 'the first provider page';
+    let gateTimeout;
+    try {
+      await Promise.race([
+        reachedGate.promise,
+        pending.then(result => { throw new Error(`Search returned ${result.status} before reaching ${gate}`); }),
+        new Promise((_, reject) => {
+          gateTimeout = setTimeout(() => reject(new Error(`Search did not reach ${gate}`)), 4_000);
+        })
+      ]);
+      clearTimeout(gateTimeout);
+      const rejected = await request('مهندس برمجيات', '192.0.2.52');
+      assert.equal(rejected.status, 429);
+      assert.equal(rejected.headers.get('Retry-After'), '120');
+      const pause = () => db.prepare('SELECT value FROM meta WHERE key=?').bind(pauseKey).first();
+      assert.equal(Number((await pause()).value), base + 120_000);
+      releaseGate.resolve();
+      const partial = await pending;
+      assert.equal(providerRequests.length, 2, 'Do not fetch page two after another request records a provider pause');
+      assert.equal(partial.status, 200);
+      assert.equal(partial.data.jobs.length, 1);
+      assert.equal(partial.data.jobs[0].id, 'headcount:sa:' + row(1).job_id);
+      assert.equal(partial.data.limited, true);
+      assert.equal(partial.headers.get('Cache-Control'), 'no-store');
+      assert.equal(await cached('headcount:sa'), null);
+      const budgetCount = async () =>
+        (await db.prepare('SELECT count FROM discovery_rates WHERE key=?').bind('headcount:global').first()).count;
+      const countBeforeHeldRequest = await budgetCount();
+      if (!pauseDuringBudget) assert.equal(countBeforeHeldRequest, 2);
+      const restarted = createDiscoveryHandler({clock: () => time, fetchImpl});
+      const held = await request('Software Engineer', '192.0.2.53', restarted);
+      assert.equal(held.status, 429);
+      assert.equal(held.headers.get('Retry-After'), '120');
+      assert.equal(providerRequests.length, 2);
+      assert.equal(Number((await pause()).value), base + 120_000, 'The existing pause must not slide');
+      assert.equal(await budgetCount(), countBeforeHeldRequest);
+      const fallback = await call({requestHandler: restarted, environment});
+      assert.equal(fallback.data.status, 'complete');
+      assert.equal(providerRequests.length, 2);
+      time += 120_000;
+      const recovered = await request('Software Engineer', '192.0.2.54', restarted);
+      assert.equal(recovered.status, 200);
+      assert.equal(recovered.data.jobs.length, 2);
+      assert.equal(recovered.data.limited, false);
+      assert.equal(providerRequests.length, 4);
+    } finally {
+      clearTimeout(gateTimeout);
+      releaseGate.resolve();
+      await pending.catch(() => {});
+      await db.prepare('DELETE FROM meta WHERE key=?').bind(pauseKey).run();
+    }
+  }
+  await check('An in-flight Saudi CV search honors a provider pause recorded before its next page',
+    () => checkConcurrentHeadcountPause(false));
+  await check('A Saudi CV search honors a provider pause recorded during the last budget check for page two',
+    () => checkConcurrentHeadcountPause(true));
+  await check('Slow bilingual CV feed recovers with one primary title and reports partial coverage', async () => {
+    const date = new Date(base - 86_400_000).toISOString();
+    const queries = [];
+    const environment = {DB: db, CAREER_HEADCOUNT_API_KEY: 'synthetic-headcount-key-for-fixture'};
+    const requestHandler = createDiscoveryHandler({clock: () => time, fetchImpl: async (address, options) => {
+      const query = new URL(address).searchParams;
+      queries.push(query);
+      if (query.has('title_advanced')) {
+        return new Promise((_, reject) => options.signal.addEventListener('abort', () => {
+          time += DISCOVERY_LIMITS.requestMilliseconds;
+          reject(options.signal.reason);
+        }, {once: true}));
+      }
+      return Response.json({
+        data: [{
+          job_id: '00000000-0000-4000-8000-000000000903', currentness: 'current', stale: false,
+          title: {state: 'known', value: 'Hospital Operations Manager'},
+          employer_name: {state: 'known', value: 'Example Hospital'},
+          postings: [{
+            posting_status: 'listed', source: 'workable', source_posted_at: date,
+            posting_url: {state: 'known', value: 'https://careers.example.com/jobs/903'},
+            location: {state: 'known', value: {country: 'SA', city: 'Riyadh'}}
+          }]
+        }],
+        next_cursor: null
+      }, {headers: {'Cache-Control': 'private, no-store'}});
+    }});
+    const path = '/api/discovery/saudi-cv?title=Hospital+Operations&title=' + encodeURIComponent('إدارة المستشفى');
+    const result = await call({path, requestHandler, environment});
+    assert.equal(result.status, 200);
+    assert.equal(result.data.limited, true);
+    assert.equal(result.data.jobs[0]?.title, 'Hospital Operations Manager');
+    assert.equal(result.headers.get('Cache-Control'), 'no-store');
+    assert.equal(queries.length, 2);
+    assert.equal(queries[0].get('title_advanced'), '"Hospital Operations" OR "إدارة المستشفى"');
+    assert.equal(queries[1].get('title'), 'Hospital Operations');
+    assert.equal(queries[1].has('title_advanced'), false);
+    assert.equal(await cached('headcount:sa'), null);
+
+    const primary = 'Hospital Operations ' + 'a'.repeat(100);
+    const alternative = 'Clinical Administration ' + 'b'.repeat(92);
+    const longPath = '/api/discovery/saudi-cv?' + new URLSearchParams([['title', primary], ['title', alternative]]);
+    const longResult = await call({path: longPath, requestHandler, environment});
+    assert.equal(longResult.status, 200);
+    assert.equal(longResult.data.limited, true);
+    assert.equal(queries.length, 3);
+    assert.equal(queries[2].get('title'), primary);
+    assert.equal(queries[2].has('title_advanced'), false);
+  });
+  await check('Licensed CV feed stops at the provider quota and keeps the employer discovery route available', async () => {
+    let requests = 0;
+    const requestHandler = createDiscoveryHandler({clock: () => time, fetchImpl: async (url, options) => {
+      if (new URL(url).hostname === 'api.headcountlabs.com') {
+        requests++;
+        return time === base
+          ? Response.json({error: 'limit'}, {status: 429, headers: {'Retry-After': '120'}})
+          : Response.json({data: [], next_cursor: null});
+      }
+      return fixture(url, options);
+    }});
+    const environment = {DB: db, CAREER_HEADCOUNT_API_KEY: 'synthetic-headcount-key-for-fixture'};
+    const result = await call({path: '/api/discovery/saudi-cv?title=Analyst', requestHandler, environment});
+    assert.equal(result.status, 429);
+    assert.equal(result.headers.get('Retry-After'), '120');
+    const held = await call({path: '/api/discovery/saudi-cv?title=Engineer', requestHandler, environment});
+    assert.equal(held.status, 429);
+    assert.equal(requests, 1);
+    const fallback = await call({sources: ['greenhouse:synthetic'], requestHandler, environment});
+    assert.equal(fallback.data.status, 'complete');
+    time += 120_000;
+    const resumed = await call({path: '/api/discovery/saudi-cv?title=Analyst', requestHandler, environment});
+    assert.equal(resumed.status, 200);
+    assert.equal(requests, 2);
+  });
+  await check('Public catalog defaults to Saudi employer boards and works without an account',async()=>{
+    const result=await call({path:'/api/discovery/sources',environment:{}});assert.equal(result.status,200);assert.equal(result.data.version,1);assert(result.data.sources.some(source=>source.id==='greenhouse:tamara'&&source.name==='Tamara'));assert.equal(result.data.defaultSources.length,3);assert.equal(result.data.limits.pageSize,50);
+    assert.deepEqual(result.data.defaultSources,['greenhouse:tamara','greenhouse:brkz','lever:global:soum']);assert.equal(calls.length,0);assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM workspaces').first()).n,0);
     assert.equal((await call({method:'HEAD'})).status,405);assert.equal((await call({method:'POST'})).status,405);assert.equal((await call({headers:{origin:'https://unrelated.example'}})).status,403);assert.equal((await call({headers:{host:'unrelated.example'}})).status,403);
   });
   await check('Phone client accepts actual default-board and EU search responses without a catalog-only region field',async()=>{
     const catalog=await call({path:'/api/discovery/sources',environment:{}});
     const defaults=await call({sources:catalog.data.defaultSources,q:'Synthetic'});
-    assert.equal(defaults.status,200);assert.equal(defaults.data.status,'complete');assert.equal(defaults.data.sources.length,4);
+    assert.equal(defaults.status,200);assert.equal(defaults.data.status,'complete');assert.equal(defaults.data.sources.length,3);
     assert.deepEqual(new Set(defaults.data.sources.map(source=>source.provider)),new Set(['greenhouse','lever']));
     assert(defaults.data.sources.every(source=>!Object.hasOwn(source,'region')));assert(defaults.data.jobs.length>0);
     const eu=await call({sources:['lever:eu:synthetic']});assert.equal(eu.status,200);
@@ -111,6 +508,66 @@ try{
     for(const job of ghResult.data.jobs){assert.equal(job.country,null);assert(job.url.startsWith('https://job-boards.greenhouse.io/synthetic/jobs/'));assert(!job.title.includes('<'));assert.equal(job.publishedAt,null)}assert.equal(ghResult.data.jobs.find(j=>j.id.endsWith(':3')).updatedAt,null);
     records.set('lever:eu:synthetic',[{...lever(7,'Support specialist','Berlin'),country:'DE',workplaceType:'remote',descriptionPlain:'<script>bad()</script><b>Help</b> &amp; support',createdAt:time}]);
     const lv=await call({sources:['lever:eu:synthetic']});assert.equal(lv.data.jobs[0].remote,true);assert.equal(lv.data.jobs[0].country,'DE');assert.equal(lv.data.jobs[0].summary,'Help & support');assert.equal(lv.data.jobs[0].publishedAt,null);assert(lv.data.jobs[0].url.startsWith('https://jobs.eu.lever.co/synthetic/'));assert(calls.at(-1).url.startsWith('https://api.eu.lever.co/'));
+  });
+  await check('Published employment and experience keep only explicit whole fields on the correct job', async () => {
+    const rows = [
+      [{name: 'Employment type', value: 'Part-time'}, {name: 'Preferred experience', value: '3–5 years'}],
+      [{name: 'نوع العقد', value: 'دوام كامل'}, {name: 'الحد الأدنى للخبرة', value: '٣ سنوات'}],
+      [{name: 'Team experience', value: '8 years'}, {name: 'Employment type', value: 'Not full-time'}],
+      [{name: 'Employment type', value: 'Full-time'}, {name: 'Contract type', value: 'Part-time'}],
+      [{name: 'Preferred experience', value: '5–3 years'}],
+      [{name: 'Required experience', value: '2 years or equivalent education'}],
+      [{name: 'Preferred experience', value: '2 years'}, {name: 'Minimum experience', value: '5 years'}],
+      [{name: 'Required experience', value: '12 months'}],
+      [{name: 'Contact email', value: 'person@example.invalid'}, {name: 'Experience level', value: 'Fictional Person'}],
+      [{name: 'Employment type', value: 'PART_TIME'}],
+      [{name: 'Employment type', value: 'possibly_part_time'}],
+      [{name: 'Required experience', value: '3\u2028years'}],
+      [{name: 'Required experience', value: '3\u2029years'}],
+      [{name: 'Required experience', value: '۱۲+ ماه'}],
+      [{name: 'Required experience', value: '۱۲+ أشهر'}]
+    ];
+    records.set('greenhouse:synthetic', rows.map((metadata, i) => ({...gh(i + 1, 'Full-time Senior Engineer', 'Riyadh'), metadata})));
+    const jobs = (await call()).data.jobs;
+    const job = n => jobs.find(row => row.id === 'greenhouse:synthetic:' + n);
+    assert.equal(job(1).publishedEmploymentType, 'Part-time');
+    assert.deepEqual(job(1).publishedExperience, {kind: 'preferred', value: '3–5 years', quantity: 3, upperQuantity: 5, unit: 'year'});
+    assert.equal(job(2).publishedEmploymentType, 'Full-time');
+    assert.deepEqual(job(2).publishedExperience, {kind: 'minimum', value: '٣ سنوات', quantity: 3, unit: 'year'});
+    for (const n of [3, 4, 5, 6, 7, 9, 11, 12, 13, 14]) {
+      assert.equal(job(n).publishedExperience, undefined);
+      assert.equal(job(n).publishedEmploymentType, undefined);
+    }
+    assert.deepEqual(job(8).publishedExperience, {kind: 'required', value: '12 months', quantity: 12, unit: 'month'});
+    assert.deepEqual(job(15).publishedExperience, {kind: 'required', value: '۱۲+ أشهر', quantity: 12, unit: 'month', atLeast: true});
+    assert.equal(job(10).publishedEmploymentType, 'Part-time');
+    assert(!JSON.stringify(jobs).includes('person@example.invalid'));
+    const employer = lever(7, 'Seasonal project engineer', 'Riyadh');
+    records.set('lever:global:synthetic', [{...employer, categories: {...employer.categories, commitment: 'internship'}}]);
+    const [leverJob] = (await call({sources:['lever:global:synthetic']})).data.jobs;
+    assert.equal(leverJob.publishedEmploymentType, 'Internship');
+    assert.equal(leverJob.publishedAt, null, 'A commitment is not evidence of publication');
+  });
+  await check('Arabic remote evidence filters cached public jobs without overriding structured workplace metadata',async()=>{
+    const rows=[
+      ['Riyadh · Remote',true],['Home-based',true],['Hybrid / Remote',false],['On-site',false],['Not remote',false],
+      ['الرياض · عن بُعد',true],['العمل عن بعد',true],['من المنزل',true],['ليس عن بعد',false],['لا يتوفر العمل عن بعد',false],
+      ['هجين · عن بعد',false],['حضوري',false],['في المكتب',false],['الرياض',null],['عن بعدين',null],
+      ['حضوري',true,'remote'],['عن بعد',false,'on-site'],['Remote',false,'hybrid'],['عن بعد',true,'unknown'],
+      ['الرياض · عن   بُعد',true],['العمل عن بعد غير متاح',false],['لا يسمح بالعمل عن بعد',false],
+      ['عن بعد جزئياً',false],['موقع كعن بعد',null],['Remote · حضوري',false]
+    ];
+    const greenhouse=rows.flatMap(([location,expected,mode],index)=>mode?[]:[[index+1,location,expected]]);
+    records.set('greenhouse:synthetic',greenhouse.map(([id,location])=>gh(id,'Synthetic role',location)));
+    const all=await call();
+    for(const [id,,expected] of greenhouse)assert.equal(all.data.jobs.find(job=>job.id==='greenhouse:synthetic:'+id)?.remote,expected,String(id));
+    const filtered=await call({remote:'remote'});
+    assert.deepEqual(new Set(filtered.data.jobs.map(job=>job.id)),new Set(greenhouse.filter(([, ,expected])=>expected===true).map(([id])=>'greenhouse:synthetic:'+id)));
+    assert.equal(calls.length,1,'The remote filter reuses the normalized public cache');
+    const structured=rows.flatMap(([location,expected,mode],index)=>mode?[[index+1,location,expected,mode]]:[]);
+    records.set('lever:global:synthetic',structured.map(([id,location,,mode])=>({...lever(id,'Synthetic role',location),workplaceType:mode})));
+    const leverResult=await call({sources:['lever:global:synthetic']});
+    for(const [id,,expected] of structured)assert.equal(leverResult.data.jobs.find(job=>job.id.endsWith(String(id).padStart(12,'0')))?.remote,expected,String(id));
   });
   await check('Keyword AND, location text and remote-only filters operate on public metadata',async()=>{
     records.set('greenhouse:synthetic',[gh(1,'Senior clinical coordinator','Remote - London'),gh(2,'Junior clinical coordinator','Remote - Paris'),gh(3,'Senior clinical coordinator','London'),gh(4,'Senior clinical director','Remote - London')]);
@@ -246,6 +703,34 @@ try{
   });
   await check('Expired stale data and complete source failures are unavailable rather than an empty successful search',async()=>{
     await call();time+=DISCOVERY_LIMITS.staleMilliseconds+1;behavior=()=>new Response('unavailable',{status:503});const r=await call();assert.equal(r.data.status,'unavailable');assert.deepEqual(r.data.jobs,[]);assert.equal(r.data.sources[0].checkedAt,null);
+  });
+  await check('Upstream no-store results appear once and cannot be replayed from the shared cache',async()=>{
+    behavior=()=>Response.json({jobs:[gh(42,'No-store fixture')],meta:{total:1}},{headers:{'Cache-Control':'private, no-store'}});
+    const fresh=await call();assert.equal(fresh.data.totalMatches,1);assert.equal(fresh.data.sources[0].status,'fresh');
+    assert.equal((await cached()).jobs_json,'[]');assert.equal((await cached()).checked_at,null);assert.equal((await cached()).lease_until,0);
+    behavior=()=>new Response(null,{status:503});const outage=await call();assert.equal(outage.data.status,'unavailable');assert.equal(outage.data.totalMatches,0);
+
+    await reset();behavior=()=>Response.json({jobs:Array.from({length:51},(_,i)=>gh(i+1,'No-store page '+i)),meta:{total:51}},{headers:{'Cache-Control':'no-store'}});
+    const firstPage=await call();assert.equal(firstPage.data.jobs.length,50);assert(firstPage.data.nextCursor);
+    time+=2000;const lastPage=await call({cursor:firstPage.data.nextCursor});assert.equal(lastPage.status,200);assert.equal(lastPage.data.jobs.length,1);assert.equal(lastPage.data.nextCursor,null);
+    assert.equal(calls.length,2);assert.equal((await cached()).jobs_json,'[]');
+    behavior=()=>Response.json({jobs:Array.from({length:51},(_,i)=>gh(i+1,i===50?'Changed no-store page':'No-store page '+i)),meta:{total:51}},{headers:{'Cache-Control':'no-store'}});
+    const changedPage=await call({cursor:firstPage.data.nextCursor});assert.equal(changedPage.status,409);assert.equal(changedPage.data.error.code,'discovery_changed');
+
+    await reset();records.set('greenhouse:synthetic',[gh(1,'Earlier cached fixture')]);await call();
+    time+=DISCOVERY_LIMITS.freshMilliseconds+1;
+    behavior=()=>Response.json({jobs:[gh(2,'Replacement no-store fixture')],meta:{total:1}},{headers:{'Cache-Control':'no-store'}});
+    assert.equal((await call()).data.jobs[0].title,'Replacement no-store fixture');
+    assert.equal((await cached()).jobs_json,'[]');assert.equal((await cached()).checked_at,null);
+    behavior=()=>new Response(null,{status:503});assert.equal((await call()).data.totalMatches,0);
+
+    for(const noStoreAt of [0,100]){
+      await reset();const source='lever:global:synthetic';records.set(source,Array.from({length:101},(_,i)=>lever(i+1)));
+      behavior=url=>{const skip=Number(url.searchParams.get('skip'));return skip===noStoreAt?Response.json(records.get(source).slice(skip,skip+100),{headers:{'Cache-Control':'no-store'}}):null};
+      const mixed=await call({sources:[source]});assert.equal(mixed.data.totalMatches,101);assert.equal(mixed.data.status,'complete');
+      assert.equal((await cached(source)).jobs_json,'[]');assert.equal((await cached(source)).checked_at,null);
+      behavior=()=>new Response(null,{status:503});assert.equal((await call({sources:[source]})).data.totalMatches,0);
+    }
   });
   await check('A missing board clears cached vacancies and the negative cooldown suppresses repeated requests',async()=>{
     await call();time+=DISCOVERY_LIMITS.freshMilliseconds+1;behavior=()=>new Response('gone',{status:404});const r=await call();assert.equal(r.data.status,'unavailable');assert.equal(r.data.sources[0].error.code,'board_missing');assert.equal((await cached()).jobs_json,'[]');assert.equal((await cached()).checked_at,null);
@@ -428,23 +913,26 @@ try{
     await call();const keys=(await db.prepare('SELECT key FROM discovery_rates').all()).results.map(r=>r.key);assert(keys.some(k=>/^requests:[a-f0-9]{64}$/.test(k)));assert(keys.every(k=>!k.includes('192.0.2.4')));time+=11*60000;await call({headers:{'cf-connecting-ip':'192.0.2.88'}});assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM discovery_rates WHERE window<?').bind(Math.floor(time/60000)-10).first()).n,0);assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM workspaces').first()).n,0);
   });
 
-  const built=await build({stdin:{contents:`import {createDiscoveryHandler} from './server/discovery.mjs'; import {SERVICE_ORIGIN} from './server/applications.mjs'; const handler=createDiscoveryHandler({fetchImpl:async()=>Response.json({jobs:Array.from({length:60},(_,i)=>({id:i+1,internal_job_id:i+2,title:'Synthetic runtime role '+i,location:{name:'Remote - Europe'}})),meta:{total:60}})}); export default {async fetch(request,env){const original=new URL(request.url),headers=new Headers(request.headers);headers.set('host',new URL(SERVICE_ORIGIN).host);const response=await handler(new Request(SERVICE_ORIGIN+original.pathname+original.search,new Request(request,{headers})),env);return response??new Response('Not found',{status:404})}};`,resolveDir:process.cwd(),sourcefile:'discovery-runtime-probe.mjs'},bundle:true,format:'esm',platform:'neutral',mainFields:['module','main'],target:'es2022',external:['node:*'],write:false});
+  const built=await build({stdin:{contents:`import {createDiscoveryHandler} from './server/discovery.mjs'; import {SERVICE_ORIGIN} from './server/applications.mjs'; const handler=createDiscoveryHandler({fetchImpl:async()=>{throw Error('public provider call is forbidden')}}); export default {async fetch(request,env){const original=new URL(request.url),headers=new Headers(request.headers);headers.set('host',new URL(SERVICE_ORIGIN).host);const response=await handler(new Request(SERVICE_ORIGIN+original.pathname+original.search,new Request(request,{headers})),env);return response??new Response('Not found',{status:404})}};`,resolveDir:process.cwd(),sourcefile:'discovery-runtime-probe.mjs'},bundle:true,format:'esm',platform:'neutral',mainFields:['module','main'],target:'es2022',external:['node:*'],write:false});
+  assert(!built.outputFiles[0].text.includes('createLegacyDiscoveryHandlerForTests'));
   const runtime=new Miniflare(convertV4MiniflareOptions({modules:true,script:built.outputFiles[0].text,compatibilityDate:'2026-05-15',compatibilityFlags:['nodejs_compat'],d1Databases:['DB']}));
   try{
     const runtimeDB=await runtime.getD1Database('DB');await migrate(runtimeDB);
     const request=async(path,options={},status=200)=>{const res=await runtime.dispatchFetch(SERVICE_ORIGIN+path,options),data=await res.json();assert.equal(res.status,status,JSON.stringify(data));validateClientResponse(path,res.status,data);workerdRequests++;return data};
-    const catalog=await request('/api/discovery/sources');assert(catalog.sources.some(source=>source.id==='greenhouse:tamara'));
-    const first=await request('/api/discovery/search?source=greenhouse:runtime');assert.equal(first.jobs.length,50);assert.equal(first.status,'complete');
-    const second=await request('/api/discovery/search?source=greenhouse:runtime&cursor='+first.nextCursor);assert.equal(second.jobs.length,10);assert.equal(second.nextCursor,null);
-    const filtered=await request('/api/discovery/search?source=greenhouse:runtime&q=role%201&location=Europe&remote=remote');assert(filtered.jobs.length>0);assert(filtered.jobs.every(j=>j.country===null&&j.remote===true));
+    const catalog=await request('/api/discovery/sources');assert.deepEqual(catalog.sources,[]);assert.deepEqual(catalog.defaultSources,[]);
+    const first=await request('/api/discovery/search?source=greenhouse:runtime',{},503);assert.equal(first.error.code,'source_rights_limited');
+    const second=await request('/api/discovery/search?source=greenhouse:runtime&cursor=old',{},503);assert.equal(second.error.code,'source_rights_limited');
+    const filtered=await request('/api/discovery/search?source=greenhouse:runtime&q=role%201&location=Europe&remote=remote',{},503);assert.equal(filtered.error.code,'source_rights_limited');
     await request('/api/discovery/search?source=greenhouse:runtime',{headers:{origin:'https://wrong.example'}},403);
-    await request('/api/discovery/search?source=https://localhost/private',{},400);
+    await request('/api/discovery/search?source=https://localhost/private',{},503);
     await request('/api/discovery/search',{method:'POST'},405);
-    const tokenless=await request('/api/discovery/search?source=greenhouse:runtime',{headers:{Authorization:'Bearer synthetic-not-a-session'}});assert.equal(tokenless.status,'complete');
-    assert.equal((await runtimeDB.prepare('SELECT COUNT(*) AS n FROM workspaces').first()).n,0);groups.push('Actual bundled workerd runs eight public discovery requests with real D1 and no account or R2');console.log('PASS',groups.at(-1));
+    const tokenless=await request('/api/discovery/search?source=greenhouse:runtime',{headers:{Authorization:'Bearer synthetic-not-a-session'}},503);assert.equal(tokenless.error.code,'source_rights_limited');
+    assert.equal((await runtimeDB.prepare('SELECT COUNT(*) AS n FROM discovery_cache').first()).n,0);
+    assert.equal((await runtimeDB.prepare('SELECT COUNT(*) AS n FROM discovery_rates').first()).n,0);
+    assert.equal((await runtimeDB.prepare('SELECT COUNT(*) AS n FROM workspaces').first()).n,0);groups.push('Actual bundled workerd refuses public employer-board search with empty catalog, no provider calls or D1 writes');console.log('PASS',groups.at(-1));
   }finally{await runtime.dispose()}
-  const paths=['server/discovery.mjs','server/discovery-keywords.mjs','server/discovery-contract.json','app/phone/model.ts','tests/fixtures/discovery-search-v1.json','worker/index.ts','db/schema.ts','tests/hosted-discovery.mjs',...(await readdir(new URL('../drizzle/',import.meta.url))).filter(f=>f.endsWith('.sql')).sort().map(f=>'drizzle/'+f)],sourceHashes={};
+  const paths=['server/discovery.mjs','server/discovery-keywords.mjs','shared/published-job-terms.mjs','server/discovery-contract.json','app/phone/model.ts','tests/fixtures/discovery-search-v1.json','worker/index.ts','db/schema.ts','tests/hosted-discovery.mjs',...(await readdir(new URL('../drizzle/',import.meta.url))).filter(f=>f.endsWith('.sql')).sort().map(f=>'drizzle/'+f)],sourceHashes={};
   for(const path of paths)sourceHashes[path]=createHash('sha256').update(await readFile(new URL('../'+path,import.meta.url))).digest('hex');
-  await writeFile(new URL('./hosted-discovery-verification.json',import.meta.url),JSON.stringify({observedAt:new Date().toISOString(),status:'passed',groups:groups.length,checks:groups,actualWorkerdRequests:workerdRequests,clientSchemaResponses,publicProviderRequests:0,applicationSubmissions:0,scope:'Actual local D1 SQL concurrency/quotas/cache with production discovery handler and synthetic bounded provider GETs; actual bundled workerd public API requests. Every successful response is parsed by the phone client model. Real public source availability is recorded separately.',sourceHashes},null,2)+'\n');
+  await writeFile(new URL('./hosted-discovery-verification.json',import.meta.url),JSON.stringify({observedAt:new Date().toISOString(),status:'passed',groups:groups.length,checks:groups,actualWorkerdRequests:workerdRequests,clientSchemaResponses,publicProviderRequests:0,applicationSubmissions:0,scope:'Local D1 adapter mechanics use the test-only factory. The bundled production workerd has an empty catalog and returns 503 for public employer-board search without provider calls or D1 writes. Separate offline checks verify the licensed Saudi CV feed. No live provider checks.',sourceHashes},null,2)+'\n');
   console.log(JSON.stringify({result:'PASS',groups:groups.length,actualWorkerdRequests:workerdRequests,clientSchemaResponses,employerApplicationPosts:0}));
 }finally{await mf.dispose();await rm(directory,{recursive:true,force:true})}

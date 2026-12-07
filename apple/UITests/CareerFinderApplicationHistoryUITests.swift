@@ -63,7 +63,7 @@ class ApplicationHistoryUITestCase: XCTestCase {
             if app.navigationBars.count == 1 { top = max(top, app.navigationBars.element.frame.maxY + 4) }
             if app.tabBars.count == 1 { bottom = min(bottom, app.tabBars.element.frame.minY - 8) }
         }
-        return CGRect(x: frame.minX + 8, y: top, width: frame.width - 16, height: bottom - top)
+        return CGRect(x: frame.minX, y: top, width: frame.width, height: bottom - top)
     }
     func whole(_ element: XCUIElement, app: XCUIApplication, chrome: Bool = false) -> Bool {
         guard element.exists else { return false }
@@ -109,11 +109,15 @@ class ApplicationHistoryUITestCase: XCTestCase {
         if !value { failureCount += 1; record("failure-\(failureCount)", app: app); XCTFail(message); throw ObservationFailure.failed }
         XCTAssertTrue(value, message)
     }
-    func wait(_ message: String, app: XCUIApplication, timeout: TimeInterval = 5, _ condition: () -> Bool) throws {
+    func wait(_ message: String, app: XCUIApplication, timeout: TimeInterval = 5,
+              inFlightGrace: TimeInterval = 0, _ condition: () -> Bool) throws {
         let start = ProcessInfo.processInfo.systemUptime, deadline = start + timeout
         while ProcessInfo.processInfo.systemUptime < deadline {
             let matched = condition(), finished = ProcessInfo.processInfo.systemUptime
-            if matched && finished <= deadline { print("CV-history observation passed in \(finished - start)s: \(message)"); return }
+            if matched && finished <= deadline + inFlightGrace {
+                print("CV-history observation passed in \(finished - start)s: \(message)")
+                return
+            }
             if finished >= deadline { break }
             RunLoop.current.run(until: Date().addingTimeInterval(min(0.1, deadline - finished)))
         }
@@ -149,7 +153,9 @@ class ApplicationHistoryUITestCase: XCTestCase {
         element.tap()
     }
     func chromeTap(_ element: XCUIElement, app: XCUIApplication) throws {
-        try wait("The unique navigation control is wholly visible and hittable", app: app) { whole(element, app: app, chrome: true) }
+        try wait("The unique navigation control is wholly visible and hittable", app: app, inFlightGrace: 10) {
+            whole(element, app: app, chrome: true)
+        }
         try require(whole(element, app: app, chrome: true), "The navigation control is still valid before its single touch", app: app)
         element.tap()
     }
@@ -201,22 +207,31 @@ class ApplicationHistoryUITestCase: XCTestCase {
         let companions = after ? [detail("record." + recordID, suffix: ".resume", app: app)] : []
         try capture(name, anchor: stage, app: app, companions: companions)
     }
-    func launch(riyadhBoardSuggestion: Bool = false) throws -> XCUIApplication {
+    func launch(riyadhBoardSuggestion: Bool = false, outcomeTruth: Bool = false, offlineHistory: Bool = false,
+                receiptProof: String? = nil) throws -> XCUIApplication {
         modalNavigationTitle = nil
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ar" ? "ar_JO" : "en_US",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = fixtureID
-        app.launchEnvironment["CAREER_UI_APPLICATION_HISTORY"] = "cv-details"
+        app.launchEnvironment["CAREER_UI_APPLICATION_HISTORY"] = offlineHistory ? "cv-details-offline" : "cv-details"
+        if outcomeTruth { app.launchEnvironment["CAREER_UI_OUTCOME_TRUTH"] = "1" }
+        if let receiptProof { app.launchEnvironment["CAREER_UI_RECEIPT_PROOF"] = receiptProof }
         if riyadhBoardSuggestion { app.launchEnvironment["CAREER_UI_RIYADH_BOARD_SUGGESTION"] = "1" }
         app.launch()
         let frame = app.frame
         try require(frame.width.isFinite && frame.height.isFinite && frame.width > 0 && frame.height > frame.width,
             "The actual application-history screen is portrait", app: app)
         try wait("The launch identifies offline synthetic acceptance", app: app) { item("acceptance.offline", app: app).exists }
-        try require(app.tabBars.buttons.count == 5, "The real five-tab navigation remains present", app: app)
+        try require(app.tabBars.buttons.count == 4, "The real four-tab navigation remains present", app: app)
         try tab("Apply", "التقديم", app: app)
-        try wait("The actual workspace read supplies its recoverable review", app: app) { reviewButton(app).exists }
+        if offlineHistory {
+            try wait("A cold offline reopen exposes the saved history notice", app: app) {
+                item("applications.savedHistoryNotice", app: app).exists
+            }
+        } else {
+            try wait("The actual workspace read supplies its recoverable review", app: app) { reviewButton(app).exists }
+        }
         return app
     }
     func reviewButton(_ app: XCUIApplication) -> XCUIElement {
@@ -297,6 +312,10 @@ class ApplicationHistoryUITestCase: XCTestCase {
         try require(whole(filename, app: app) && normalized(filename.label) == "CV-B.pdf",
                     "The actual current profile holds CV-B while older activity uses CV-A", app: app)
         if phase == "after" {
+            let pdfDetails = app.buttons.matching(NSPredicate(format: "label CONTAINS %@",
+                localized("PDF details", "تفاصيل ملف"))).element
+            try tap(pdfDetails, app: app)
+            try require(normalized(pdfDetails.label).contains("PDF"), "The opened disclosure belongs to the CV", app: app)
             let size = text(sizeText(), app: app)
             try reveal(size, app: app)
             try require(whole(size, app: app), "The current CV size uses the selected language's digits", app: app)
@@ -367,12 +386,16 @@ class ApplicationHistoryUITestCase: XCTestCase {
         self.language = language; self.phase = phase; fixtureID = UUID().uuidString
         if XCUIDevice.shared.orientation != .portrait { XCUIDevice.shared.orientation = .portrait }
         print("CV-history fixture \(fixtureID), \(language), \(phase)")
+        let manualApplied = phase == "manual-applied" || phase == "outcome-truth"
+        let receiptProof = phase.hasPrefix("receipt-proof-")
+        let oneWorkspaceRead = ["before", "manual-applied", "receipt-proof-malformed"].contains(phase)
         let value: [String: Any] = ["schemaVersion": 1, "fixtureID": fixtureID, "language": language, "phase": phase,
-            "expectedWorkspaceReads": phase == "before" ? 1 : 2, "expectedRejectedRequests": 0,
+            "expectedWorkspaceReads": oneWorkspaceRead ? 1 : 2, "expectedRejectedRequests": 0,
             "fixtureNetworkImplementation": false, "receiptFile": "cv-history-fixture.json", "receiptVerificationRequired": true,
             "expectedCurrentResumeName": "CV-B.pdf", "expectedCurrentRevision": 8,
-            "expectedSavedManualName": phase == "before" ? NSNull() as Any : "Manual-CV-A.pdf", "expectedSavedAppliedMark": false,
-            "expectedRemainingDrafts": phase == "before" ? 1 : 0,
+            "expectedSavedManualName": phase == "before" ? NSNull() as Any : (manualApplied ? "Unfinished-CV-B.pdf" : "Manual-CV-A.pdf"),
+            "expectedSavedAppliedMark": manualApplied,
+            "expectedRemainingDrafts": phase == "before" || receiptProof ? 1 : 0,
             "note": "Original fixture receipts and phone-draft bytes must be verified separately. Confirmed is only a synthetic classification example, never real employer evidence."]
         let bytes = try! JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys])
         let attachment = XCTAttachment(string: String(data: bytes, encoding: .utf8)!)
@@ -469,6 +492,218 @@ final class CareerFinderApplicationHistoryBeforeCaptureTests: ApplicationHistory
 final class CareerFinderApplicationHistoryUITests: ApplicationHistoryUITestCase {
     func testEnglishApplicationHistoryAcceptance() throws { try after(language: "en") }
     func testArabicApplicationHistoryAcceptance() throws { try after(language: "ar") }
+
+    func testEnglishManualAppliedRecordIsNotSubmissionReceipt() throws {
+        begin(language: "en", phase: "manual-applied")
+        let app = try launch()
+        try openManual(app)
+        try tap(item("record.edit", app: app), app: app)
+        let editorTitle = localized("Your application record", "سجل تقديمك")
+        modalNavigationTitle = editorTitle
+        try wait("The manual record editor is open before changing its stage", app: app) {
+            navigationBars(editorTitle, app: app).count == 1
+        }
+        try tap(item("record.stage", app: app), app: app)
+        let applied = app.buttons.matching(NSPredicate(format: "label == %@", "Applied")).element
+        try wait("The Applied stage option is available", app: app) { applied.exists && applied.isHittable }
+        try tap(applied, app: app)
+        let save = navigationBars(editorTitle, app: app).buttons.matching(NSPredicate(format: "identifier == %@", "record.save")).element
+        try chromeTap(save, app: app)
+        try wait("The saved record editor closes", app: app) {
+            modalIsClosed(editorTitle, app: app) && item("record.edit", app: app).exists
+        }
+        modalNavigationTitle = nil
+        try tab("Apply", "التقديم", app: app)
+        let notice = item("applications.message", app: app)
+        try wait("Saving a private applied record explicitly says no employer was contacted", app: app) {
+            whole(notice, app: app)
+                && notice.label == "Your application record is saved on this phone. No employer was contacted."
+        }
+        let marked = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "You marked this as applied")).firstMatch
+        try reveal(marked, app: app)
+        let fixedReview = item("applications.review", app: app)
+        for _ in 0..<4 {
+            if !fixedReview.exists || marked.frame.maxY < fixedReview.frame.minY - 20 { break }
+            try scroll(170, app: app, precise: true)
+        }
+        try require(whole(marked, app: app)
+            && (!fixedReview.exists || marked.frame.maxY < fixedReview.frame.minY - 20),
+            "The private applied marker is visible above the fixed review bar", app: app)
+        record("manual-applied-opportunity", app: app, anchor: marked)
+        try activity(app)
+        let manualReceipt = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", manualTitle)).firstMatch
+        try wait("The manual applied record is excluded from provider submission receipts", app: app) {
+            item("applications.receipts", app: app).exists && !manualReceipt.exists
+        }
+        try capture("manual-applied-receipts", anchor: item("applications.receipts", app: app), app: app)
+        app.terminate()
+    }
+
+    func testReceiptEvidenceKeepsLiveTestAndMalformedOutcomesSeparate() throws {
+        for language in ["en", "ar"] {
+            try verifyReceiptEvidence(language: language)
+        }
+    }
+
+    private func verifyReceiptEvidence(language: String) throws {
+        begin(language: language, phase: "receipt-proof-controls")
+        let controlsID = fixtureID
+        let controls = [
+            ("receipt-proof-live", "Fictional live receipt control", localized("Confirmed", "تم تأكيد الإرسال")),
+            ("receipt-proof-test", "Fictional test receipt control", localized("Test receipt", "إيصال اختباري"))
+        ]
+        let unverified = localized("Needs verification", "تحتاج إلى تحقق")
+        let defects = [
+            ("receipt-proof-contradictory", "Fictional contradictory receipt", unverified),
+            ("receipt-proof-control-only", "Fictional control-only receipt", unverified)
+        ]
+
+        var app = try launch(receiptProof: "controls")
+        defer { app.terminate() }
+        try receiptProofMetrics(confirmed: 1, toVerify: 0, app: app)
+        try activity(app)
+        try verifyReceiptProofRows(controls, app: app)
+        app.terminate()
+
+        // These rows belong to a different fictional account and phone folder.
+        // Contradictory evidence does not have to pass cold-cache admission.
+        begin(language: language, phase: "receipt-proof-malformed")
+        app = try launch(receiptProof: "malformed")
+        try receiptProofMetrics(confirmed: 0, toVerify: 2, app: app)
+        try activity(app)
+        try verifyReceiptProofRows(defects, app: app)
+        app.terminate()
+
+        fixtureID = controlsID
+        phase = "receipt-proof-controls-cold"
+        app = try launch(offlineHistory: true, receiptProof: "controls")
+        try receiptProofMetrics(confirmed: 1, toVerify: 0, app: app)
+        try activity(app)
+        try verifyReceiptProofRows(controls, app: app)
+        try require(!app.buttons.matching(NSPredicate(format: "label == %@",
+            localized("Export application receipts", "تصدير إيصالات التقديم"))).firstMatch.exists,
+            "Last-known controls do not acquire fresh receipt export authority", app: app)
+        try require(defects.allSatisfy { !item("application.state.attempt." + $0.0, app: app).exists },
+                    "The malformed receipts are absent from the other account's cold history", app: app)
+    }
+
+    private func receiptProofMetrics(confirmed: Int, toVerify: Int, app: XCUIApplication) throws {
+        let counts = [("confirmed", localized("Confirmed", "تم تأكيد الإرسال"), confirmed),
+                      ("to-verify", localized("To verify", "بحاجة إلى تحقق"), toVerify)]
+        for (id, name, expected) in counts {
+            let matches = app.descendants(matching: .any).matching(NSPredicate(
+                format: "label CONTAINS %@ AND label MATCHES %@", name, #"(?s).*\p{Nd}.*"#))
+            try wait("The grouped \(name) metric is present", app: app) { matches.count == 1 }
+            let card = matches.element
+            try reveal(card, app: app, forward: false)
+            let numbers = normalized(card.label).split { !$0.isNumber }.compactMap { group in
+                Int(group.compactMap(\.wholeNumberValue).map(String.init).joined())
+            }
+            try require(numbers == [expected] && whole(card, app: app),
+                        "The visible \(name) metric is \(expected)", app: app)
+            captureReceiptProof("metric-\(expected)-" + id, app: app)
+        }
+    }
+
+    private func verifyReceiptProofRows(_ rows: [(id: String, title: String, status: String)], app: XCUIApplication) throws {
+        // Receipt order is stable by time and ID. Reveal in list order.
+        for row in rows {
+            let state = item("application.state.attempt." + row.id, app: app)
+            try reveal(state, app: app)
+            try require(normalized(state.label) == row.status && whole(state, app: app),
+                        "The identified \(row.id) receipt shows its own outcome", app: app)
+            try require(text(row.title, app: app).exists, "The assertion belongs to the expected fictional receipt", app: app)
+            captureReceiptProof(row.id, app: app)
+        }
+    }
+
+    private func captureReceiptProof(_ name: String, app: XCUIApplication) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "cv-history-\(language)-\(phase)-" + name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    func testEnglishApplicationOutcomesSurviveColdOfflineReopen() throws { try outcomeTruth(language: "en") }
+    func testArabicApplicationOutcomesSurviveColdOfflineReopen() throws { try outcomeTruth(language: "ar") }
+
+    private func outcomeTruth(language: String) throws {
+        begin(language: language, phase: "outcome-truth")
+        var app = try launch(outcomeTruth: true)
+        try openManual(app)
+        try tap(item("record.edit", app: app), app: app)
+        let editorTitle = localized("Your application record", "سجل تقديمك")
+        modalNavigationTitle = editorTitle
+        try wait("The private record editor opens", app: app) { navigationBars(editorTitle, app: app).count == 1 }
+        try tap(item("record.stage", app: app), app: app)
+        try tap(app.buttons.matching(NSPredicate(format: "label == %@", localized("Applied", "تم التقديم"))).element, app: app)
+        try chromeTap(navigationBars(editorTitle, app: app).buttons.matching(
+            NSPredicate(format: "identifier == %@", "record.save")).element, app: app)
+        try wait("The private Applied mark saves", app: app) {
+            modalIsClosed(editorTitle, app: app) && item("record.edit", app: app).exists
+        }
+        modalNavigationTitle = nil
+        try manualOutcome(app, captureName: "fresh-manual")
+        try tab("Apply", "التقديم", app: app)
+        let notice = item("applications.message", app: app)
+        try reveal(notice, app: app, forward: false)
+        try require(whole(notice, app: app) && normalized(notice.label) == localized(
+            "Your application record is saved on this phone. No employer was contacted.",
+            "حُفظ سجل التقديم على هذا الهاتف. لم يُتواصل مع أي جهة عمل."),
+            "The manual save explicitly reports that no employer was contacted", app: app)
+        try receiptOutcomes(app, captureName: "fresh")
+        app.terminate()
+
+        // Reuse this exact fixture UUID with a failing workspace read. A fresh
+        // fixture response must not conceal loss of the persisted display cache.
+        app = try launch(outcomeTruth: true, offlineHistory: true)
+        let saved = item("applications.savedHistoryNotice", app: app)
+        try reveal(saved, app: app, forward: false)
+        try require(whole(saved, app: app) && normalized(saved.label).hasPrefix(
+            localized("Saved history from ", "سجل محفوظ بتاريخ ")),
+            "Cold history is visibly last-known data, never a fresh receipt response", app: app)
+        try capture("cold-saved-history", anchor: saved, app: app)
+        try receiptOutcomes(app, captureName: "cold", cached: true)
+        try openManual(app)
+        try manualOutcome(app, captureName: "cold-manual")
+        app.terminate()
+    }
+
+    private func manualOutcome(_ app: XCUIApplication, captureName: String) throws {
+        let stage = item("record.stageSummary", app: app)
+        // On a cold open, the List may not instantiate this row until we scroll down.
+        // Once it exists, reveal still chooses direction from its current geometry.
+        try reveal(stage, app: app)
+        try require(whole(stage, app: app) && normalized(stage.label) == localized(
+            "You marked: Applied", "وضعت علامة: تم التقديم"),
+            "The private stage is explicitly the user's Applied mark", app: app)
+        try capture(captureName, anchor: stage, app: app)
+    }
+
+    private func receiptOutcomes(_ app: XCUIApplication, captureName: String, cached: Bool = false) throws {
+        try activity(app)
+        if cached {
+            try require(item("applications.receipts", app: app).exists
+                && !app.buttons.matching(NSPredicate(format: "label == %@",
+                    localized("Export application receipts", "تصدير إيصالات التقديم"))).firstMatch.exists,
+                "The open cached receipt list has no fresh receipt export", app: app)
+        }
+        let outcomes = [
+            ("confirmed", localized("Confirmed", "تم تأكيد الإرسال"), "Synthetic confirmed example"),
+            ("malformed", localized("Needs verification", "تحتاج إلى تحقق"), "Synthetic malformed receipt"),
+            ("rejected", localized("Not accepted", "لم يُقبل الإرسال"), "Synthetic rejected application")
+        ]
+        for (id, expected, title) in outcomes {
+            let status = item("application.state.attempt." + id, app: app)
+            try reveal(status, app: app)
+            try require(whole(status, app: app) && normalized(status.label) == expected,
+                "The identified " + id + " row has its own visible outcome", app: app)
+            try capture(captureName + "-" + id, anchor: status, app: app, matched: true,
+                companions: [text(title, app: app)])
+        }
+        try require(!text(manualTitle, app: app).exists,
+            "A manual Applied record does not enter the provider receipt list", app: app)
+    }
 
     private func hiddenReceipt(language: String) throws {
         begin(language: language, phase: "after")

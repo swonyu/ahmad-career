@@ -312,6 +312,10 @@ private final class RecoveryProtocol: URLProtocol {
             try check(snapshot.jobs.count == 200 && snapshot.attempts.count == 500 && snapshot.recoverablePlans.count == 20, name + " full cardinality")
             try check(result.document?.sha256 == ApplicationReadWire.sha256(bytes) && result.document?.totalBytes == bytes.count, name + " complete hash and byte count")
             try check(RecoveryProtocol.captured().count == (bytes.count + ApplicationReadWire.fragmentBytes - 1) / ApplicationReadWire.fragmentBytes, name + " exact bounded pages")
+            let requests = RecoveryProtocol.captured()
+            try check(requests.first?.value(forHTTPHeaderField: "X-Career-Review-Inputs") == "1"
+                      && requests.dropFirst().allSatisfy { $0.value(forHTTPHeaderField: "X-Career-Review-Inputs") == nil },
+                      name + " opts into editable reviews on the workspace request and leaves continuations bound by their cursor")
             if name == "legacy_url" {
                 let website = logical["profile"]!.object["website"]!.string!
                 try check(bytes.count > 12 * 1_024 * 1_024 && website.utf16.count == 18_272, "full legacy URL capacity fixture exceeds the old cap")

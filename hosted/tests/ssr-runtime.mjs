@@ -93,6 +93,41 @@ test("actual packaged Worker renders all six complete SSR documents in both lang
     assert.match(html, /<\/body><\/html>$/);
   }
 });
+test("public copy describes the rights-scoped CV feed and external application path in both languages", async () => {
+  const expectations = {
+    en: {
+      privacy: ["job titles derived from the CV, including related titles", "Headcount Labs", "does not send your CV file, name, email address", "Employer names and job descriptions are omitted"],
+      support: ["Find jobs from my CV on Start", "Coverage is limited to this feed", "In-app employer-board search is currently unavailable", "apply on that site"],
+      description: "Save job links, track applications, and keep your CV in Career Finder.",
+    },
+    ar: {
+      privacy: ["المسميات الوظيفية المستنتجة من السيرة والمسميات المشابهة لها", "Headcount Labs", "لا يرسل البحث ملف سيرتك الذاتية أو اسمك أو بريدك الإلكتروني", "لا تظهر فيها أسماء جهات العمل أو أوصاف الوظائف"],
+      support: ["ابحث عن وظائف بسيرتي الذاتية", "تقتصر التغطية على هذا المصدر", "البحث في صفحات جهات العمل غير متاح داخل التطبيق حاليًا", "وقدّم الطلب من موقع الإعلان"],
+      description: "احفظ روابط الوظائف وتابع طلبات التوظيف واحتفظ بسيرتك الذاتية في Career Finder.",
+    },
+  };
+  for (const [language, expected] of Object.entries(expectations)) {
+    for (const route of ["/privacy", "/support", "/phone"]) {
+      const { html } = await fetchPage(route, { "Accept-Language": language });
+      assert(html.includes('name="description" content="' + expected.description + '"'), language + " " + route);
+      for (const phrase of expected[route.slice(1)] ?? []) assert(html.includes(phrase), language + " " + route + " lacks " + phrase);
+      if (route !== "/phone") assert.doesNotMatch(html, /Greenhouse|Lever|Apple Intelligence|Auto Apply/);
+    }
+  }
+});
+test("hosted pages save external job links without promoting or linking to LinkedIn jobs", async () => {
+  for (const language of ["en", "ar"]) {
+    for (const route of ["/phone", "/support", "/privacy"]) {
+      const { html } = await fetchPage(route, { "Accept-Language": language });
+      assert.doesNotMatch(html, /linkedin\.com\/jobs|Search (?:on )?LinkedIn|البحث (?:في|على) LinkedIn/i);
+      if (route !== "/privacy") assert(html.includes(language === "ar" ? "إضافة رابط وظيفة" : "Add job link"));
+    }
+  }
+  const clientAsset = Object.keys(manifest.assets).find(url => /^\/_career\/client-[a-f0-9]+\.js$/.test(url));
+  assert(clientAsset, "built phone client asset is missing");
+  const clientBundle = await readFile(path.join(root, "dist/client", clientAsset.slice(1)), "utf8");
+  assert.doesNotMatch(clientBundle, /linkedin\.com\/jobs\/search/i);
+});
 test("packaged privacy notice scopes iPhone ads and Google data choices in both languages", async () => {
   const links = [
     "https://adssettings.google.com/",
@@ -104,7 +139,7 @@ test("packaged privacy notice scopes iPhone ads and Google data choices in both 
     en: [
       "Ads in some iPhone versions", "Google AdMob", "after six visible job results",
       "only when a seventh result follows", "five actual impressions per installation",
-      "rolling 24-hour period", "non-personalized ads", "device or app identifiers",
+      "rolling 24-hour period", "limited, non-personalized ads", "device storage to detect invalid traffic",
       "approximate location inferred from it", "Settings → Ad privacy choices",
       "The hosted website and service do not add advertising or third-party analytics",
       "The Android app and iPhone versions without the ad feature do not show ads",
@@ -112,7 +147,7 @@ test("packaged privacy notice scopes iPhone ads and Google data choices in both 
     ar: [
       "الإعلانات في بعض إصدارات iPhone", "Google AdMob", "بعد ست وظائف ظاهرة",
       "إذا كانت هناك وظيفة سابعة", "خمس مرات ظهور فعلية لكل تثبيت",
-      "24 ساعة", "إعلانات غير مخصّصة", "معرّفات الجهاز أو التطبيق",
+      "24 ساعة", "إعلانات محدودة وغير مخصّصة", "لرصد الزيارات غير الصالحة",
       "الموقع التقريبي المستنتج منه", "خيارات خصوصية الإعلانات",
       "لا يضيف الموقع والخدمة المستضافة إعلانات", "تطبيق Android وإصدارات iPhone",
     ],

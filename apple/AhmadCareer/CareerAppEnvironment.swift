@@ -18,14 +18,23 @@ enum CareerAppEnvironment {
         #endif
     }
     static var isUIAcceptance: Bool { acceptanceRoot != nil }
+    #if os(iOS)
+    static var isAdMobUIAcceptance: Bool {
+        #if DEBUG
+        isUIAcceptance && ProcessInfo.processInfo.environment["CAREER_UI_ADMOB_TEST_BANNER"] == "1"
+        #else
+        false
+        #endif
+    }
+    #endif
 
     #if os(iOS)
     static let searchAdLedger = SearchAdImpressionLedger(key: SearchAdImpressionLedger.storageKey
         + (acceptanceRoot.map { "." + $0.lastPathComponent } ?? ""))
 
-    /// Production has no inventory until the owner selects and approves a
-    /// provider. The offline fixture exercises placement without an ad call,
-    /// an external URL, or a tracking identifier.
+    /// The isolated offline fixture exercises placement without an ad call,
+    /// an external URL, or a tracking identifier. Production inventory comes
+    /// from SearchAdMobProvider only after UMP permits requests.
     static func searchAdCandidate() -> SearchAdCandidate? {
         #if DEBUG
         guard isUIAcceptance, ProcessInfo.processInfo.environment["CAREER_UI_SYNTHETIC_SEARCH_AD"] == "1" else { return nil }
@@ -262,7 +271,7 @@ enum CareerAppEnvironment {
                 do { return try AcceptanceNativeJourney(root: root).makeApplicationsStore() }
                 catch { preconditionFailure("The isolated blank-profile journey could not be opened.") }
             }
-            if ["two-openings", "same-city"].contains(ProcessInfo.processInfo.environment["CAREER_UI_SAVED_COMPARISON"] ?? "") {
+            if ["two-openings", "same-city", "closed-filter", "organization"].contains(ProcessInfo.processInfo.environment["CAREER_UI_SAVED_COMPARISON"] ?? "") {
                 let folder = root.appendingPathComponent("applications", isDirectory: true)
                 let service = AcceptanceSavedComparison(root: root)
                 do { try service.seedIfAbsent(folder: folder) }
@@ -270,9 +279,10 @@ enum CareerAppEnvironment {
                 return NativeApplicationsStore(folder: folder, credentials: AcceptanceCredentials(),
                     clientFactory: { _, _ in service })
             }
-            if ProcessInfo.processInfo.environment["CAREER_UI_APPLICATION_HISTORY"] == "cv-details" {
+            if let history = ProcessInfo.processInfo.environment["CAREER_UI_APPLICATION_HISTORY"],
+               ["cv-details", "cv-details-offline"].contains(history) {
                 let folder = root.appendingPathComponent("applications", isDirectory: true)
-                let service = AcceptanceApplicationHistory(root: root)
+                let service = AcceptanceApplicationHistory(root: root, offline: history == "cv-details-offline")
                 do { try service.seedIfAbsent(folder: folder) }
                 catch { preconditionFailure("The isolated CV-history fixture could not be prepared.") }
                 return NativeApplicationsStore(folder: folder, credentials: AcceptanceCredentials(connected: true),
@@ -303,7 +313,14 @@ enum CareerAppEnvironment {
                             state.profile.email = "example@example.invalid"
                             state.profile.headline = "Software Engineer | Quality Assurance"
                             state.profile.targetRoles = city == "الرياض" ? "مهندس برمجيات" : ""
+                            if ProcessInfo.processInfo.environment["CAREER_UI_PROFILE_COMPARISON"] == "1" {
+                                state.profile.skills = "Swift, أتمتة الاختبارات، SQL"
+                            }
                             try state.profile.selectResume(AcceptanceCVPDF.onePage, filename: "Example CV.pdf")
+                            if ProcessInfo.processInfo.environment["CAREER_UI_SAUDI_METADATA_ROWS"] != nil {
+                                state.searchCV = PhoneSearchCV(filename: "Example CV.pdf", bytes: AcceptanceCVPDF.onePage,
+                                    profile: state.profile, isPartial: false)
+                            }
                         }
                         do { try JSONEncoder().encode(state).write(to: path, options: .withoutOverwriting) }
                         catch let error as CocoaError where error.code == .fileWriteFileExists { }
@@ -472,6 +489,15 @@ private final class AcceptanceApplicationAvailability: MobileApplicationServing 
 
 @MainActor
 private final class AcceptanceDiscovery: CareerDiscoveryServing {
+    private let cvCoverageMode = ProcessInfo.processInfo.environment["CAREER_UI_CV_COVERAGE"]
+    private let cardFixtureSource = DiscoverySource(id: "greenhouse:card-fixture", name: "Fictional Studio",
+        provider: "greenhouse", region: "global", board: "card-fixture", boardUrl: "https://job-boards.greenhouse.io/card-fixture")
+
+    private var cvCoverage: Bool { ["1", "related-only", "tamheer"].contains(cvCoverageMode ?? "") }
+    private var cvUnavailableOnce = true
+    private var cvPublicationBoundary: Bool { cvCoverageMode == "publication-boundary" }
+    private var cvResultReturn: Bool { ["result-return", "result-return-pending", "result-return-redacted"].contains(cvCoverageMode ?? "") }
+    private var cvResultReturnFeedReads = 0
     private let resultDates = ProcessInfo.processInfo.environment["CAREER_UI_DISCOVERY_DATES"] == "1"
     private let riyadhSuggestion = ProcessInfo.processInfo.environment["CAREER_UI_RIYADH_BOARD_SUGGESTION"] == "1"
     private let saudiEmployerChoice = ProcessInfo.processInfo.environment["CAREER_UI_SAUDI_EMPLOYER_CHOICE"] == "1"
@@ -502,7 +528,52 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
                 region: "global", board: board, boardUrl: "https://job-boards.greenhouse.io/\(board)")
         }
     }
+    func saudiCVFeed(titles: [String]) async throws -> SaudiCVFeedPage? {
+        if let staged = ProcessInfo.processInfo.environment["CAREER_UI_SAUDI_METADATA_ROWS"] {
+            let jobs = try JSONDecoder().decode([DiscoveryJob].self, from: Data(staged.utf8))
+            return SaudiCVFeedPage(ok: true, version: 1, status: "complete", jobs: jobs, limited: false)
+        }
+        if cvResultReturn { return try cvResultReturnFeed(titles: titles) }
+        guard cvCoverage, cvCoverageMode != "related-only" else { return nil }
+        let stamp = ISO8601DateFormatter().string(from: Date())
+        let published = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-86_400))
+        let tamheer = cvCoverageMode == "tamheer"
+        let postings = tamheer ? [
+            ("fixture-accountant-tamheer", "محاسب – تمهير", "Example Employer", "https://example.org/jobs/qa-tamheer"),
+            ("fixture-accountant-co-op", "Accountant Co-op", "Example Employer", "https://example.org/jobs/qa-co-op"),
+            ("fixture-software-tamheer", "Tamheer Software Engineer", "Example Employer", "https://example.org/jobs/qa-software")
+        ] : [
+            ("fixture-government", "Software Engineer, Public Services", "Example Public Agency",
+             "https://careers.zatca.gov.sa/job/Fictional-role/123/"),
+            ("fixture-private", "مُهندِسة البرمجيات", "Example Private Employer",
+             "https://efan.fa.em3.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/123")
+        ]
+        let role = tamheer ? "Accountant Tamheer" : "Software Engineer"
+        let matching = titles.contains {
+            $0.localizedCaseInsensitiveContains(role) || (tamheer && $0.contains("محاسب") && $0.contains("تمهير"))
+        }
+        let jobs: [DiscoveryJob] = matching ? postings.compactMap { id, title, company, url in
+            let privateJob = id == "fixture-private"
+            if privateJob && !titles.contains("مهندس برمجيات") { return nil }
+            return DiscoveryJob(id: "headcount:sa:" + id, sourceId: "headcount:sa", sourceName: "Headcount Labs",
+                provider: "headcount", title: title, company: company, url: url, location: "Riyadh, Saudi Arabia",
+                country: "SA", remote: nil, summary: "",
+                publishedAt: published, updatedAt: nil, checkedAt: stamp, stale: false, autoApplySupported: false,
+                publishedPay: privateJob ? PublishedPostingPay(min: 12_000, max: 16_000, currency: "SAR", interval: "month") : nil)
+        } : []
+        return SaudiCVFeedPage(ok: true, version: 1, status: "complete", jobs: jobs, limited: false)
+    }
     func catalog() async throws -> DiscoveryCatalog {
+        if cvCoverageMode == "card-terms" {
+            return DiscoveryCatalog(ok: true, version: 1, defaultSources: [cardFixtureSource.id], sources: [cardFixtureSource],
+                limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 50), notice: "Fictional card facts")
+        }
+        if cvCoverage {
+            return DiscoveryCatalog(ok: true, version: 1, defaultSources: defaultRiyadhSources.map(\.id),
+                sources: defaultRiyadhSources + [retainedA],
+                limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500),
+                notice: "Offline synthetic UI acceptance. No employer requests.")
+        }
         if retainedStaleRows {
             return DiscoveryCatalog(ok: true, version: 1, defaultSources: [retainedA.id, retainedB.id],
                 sources: [retainedA, retainedB], limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500),
@@ -530,6 +601,55 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
             limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "Offline synthetic UI acceptance. No employer requests.")
     }
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
+        if cvCoverageMode == "card-terms" {
+            guard query.sources == [cardFixtureSource.id], cursor == nil,
+                  let staged = ProcessInfo.processInfo.environment["CAREER_UI_CARD_TERMS_JSON"] else {
+                throw DiscoveryFailure(message: "Missing staged job card fixtures")
+            }
+            let jobs = try JSONDecoder().decode([DiscoveryJob].self, from: Data(staged.utf8))
+            let checked = ISO8601DateFormatter().string(from: Date())
+            let status = DiscoverySourceStatus(id: cardFixtureSource.id, name: cardFixtureSource.name, provider: cardFixtureSource.provider,
+                boardUrl: cardFixtureSource.boardUrl, status: "fresh", checkedAt: checked, availableCount: jobs.count,
+                matchedCount: jobs.count, limited: false, error: nil)
+            return DiscoveryPage(ok: true, version: 1, generatedAt: checked, status: "complete", jobs: jobs,
+                sources: [status], nextCursor: nil, totalMatches: jobs.count, limited: false, notice: "Fictional card facts")
+        }
+        if cvCoverageMode == "coverage-limited" {
+            let stamp = ISO8601DateFormatter().string(from: Date())
+            let published = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-86_400))
+            let jobs = (0..<12).map { index in
+                DiscoveryJob(id: "fixture-limited-\(index)", sourceId: source.id, sourceName: source.name,
+                    provider: source.provider, title: "Software Engineer, Example \(index)", company: "Fictional Employer",
+                    url: source.boardUrl + "/limited-\(index)", location: "Riyadh, Saudi Arabia", country: "SA",
+                    remote: nil, summary: "Offline synthetic partial coverage fixture.", publishedAt: published,
+                    updatedAt: nil, checkedAt: stamp, stale: false)
+            }
+            let status = DiscoverySourceStatus(id: source.id, name: source.name, provider: source.provider,
+                boardUrl: source.boardUrl, status: "fresh", checkedAt: stamp,
+                availableCount: jobs.count, matchedCount: jobs.count, limited: true, error: nil)
+            return DiscoveryPage(ok: true, version: 1, generatedAt: stamp, status: "partial", jobs: jobs,
+                sources: [status], nextCursor: nil, totalMatches: jobs.count, limited: true,
+                notice: "Offline synthetic CV coverage fixture.")
+        }
+        if cvCoverageMode == "remote-worksites" { return try cvRemoteWorksitesPage(query, cursor: cursor) }
+        if cvResultReturn {
+            guard query.sources == [source.id], cursor == nil else {
+                throw DiscoveryFailure(message: "Unexpected result return fixture criteria")
+            }
+            if cvCoverageMode == "result-return-pending" {
+                // One slow source stays in flight while the user reads a licensed
+                // result. Cancellation remains cooperative and network-free.
+                try await Task.sleep(nanoseconds: 300_000_000_000)
+            }
+            let stamp = ISO8601DateFormatter().string(from: Date())
+            return DiscoveryPage(ok: true, version: 1, generatedAt: stamp, status: "complete", jobs: [],
+                sources: [DiscoverySourceStatus(id: source.id, name: source.name, provider: source.provider,
+                    boardUrl: source.boardUrl, status: "fresh", checkedAt: stamp,
+                    availableCount: 0, matchedCount: 0, limited: false, error: nil)],
+                nextCursor: nil, totalMatches: 0, limited: false, notice: "Fictional offline return fixture.")
+        }
+        if cvPublicationBoundary { return try cvPublicationBoundaryPage(query, cursor: cursor) }
+        if cvCoverage { return try cvCoveragePage(query, cursor: cursor) }
         if retainedStaleRows {
             guard cursor == nil || cursor == "retained-next" else { throw DiscoveryFailure(message: "Unexpected synthetic cursor") }
             let first = cursor == nil
@@ -584,23 +704,50 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
         }
         let checked = ISO8601DateFormatter().string(from: Date())
         let employerLabels = ProcessInfo.processInfo.environment["CAREER_UI_DISCOVERY_EMPLOYER_LABELS"] == "1"
+        let postingFacts = ProcessInfo.processInfo.environment["CAREER_UI_DISCOVERY_POSTING_FACTS"]
+        let engineerSummary: String
+        var designerSummary = employerLabels ? "We are a startup building accessible planning tools. Synthetic offline posting."
+            : "Synthetic job for offline UI acceptance. Review an employer's actual requirements before applying."
+        if postingFacts == "ar" {
+            engineerSummary = """
+            خبرة لا تقل عن ٣ سنوات مفضلة وليست إلزامية.
+            العمل عن بعد خلال فترة التهيئة فقط.
+            يشترط وجود تصريح عمل ساري.
+            """
+            designerSummary = "تصميم البنية السحابية الهجينة والتنسيق مع فرق تعمل عن بعد."
+        } else if postingFacts == "en" {
+            engineerSummary = """
+            3 years of experience preferred; equivalent experience will be considered.
+            This role is remote only during onboarding.
+            Applicants must hold valid work authorization in Saudi Arabia.
+            """
+            designerSummary = "Build hybrid cloud systems and coordinate remote teams."
+        } else if ProcessInfo.processInfo.environment["CAREER_UI_PROFILE_COMPARISON"] == "1" {
+            engineerSummary = "Build and test iPhone features with Swift.\nيُفضّل وجود خبرة في أتمتة الاختبارات.\nWeekend coverage is required."
+        } else if employerLabels {
+            engineerSummary = "We are a government agency providing public services. Synthetic offline posting."
+        } else {
+            engineerSummary = "Synthetic job for offline UI acceptance. No application is sent by this fixture."
+        }
         var all = [
             DiscoveryJob(id: "fixture-design", sourceId: source.id, sourceName: source.name, provider: "lever",
                 title: "Interface designer", company: "Synthetic employer", url: "https://jobs.lever.co/career-fixture/11111111-1111-4111-8111-111111111111",
                 location: "Remote · eligible locations to confirm", country: nil, remote: true,
-                summary: employerLabels ? "We are a startup building accessible planning tools. Synthetic offline posting."
-                    : "Synthetic job for offline UI acceptance. Review an employer's actual requirements before applying.",
+                summary: designerSummary,
                 publishedAt: resultDates ? "2026-11-15T12:00:00.000Z" : nil,
                 updatedAt: resultDates ? "2026-11-17T12:00:00.000Z" : nil, checkedAt: checked, stale: false),
             DiscoveryJob(id: "fixture-engineer", sourceId: source.id, sourceName: source.name, provider: "lever",
                 title: "Software engineer", company: "Synthetic employer", url: "https://jobs.lever.co/career-fixture/22222222-2222-4222-8222-222222222222",
                 location: "Toronto, Canada", country: "CA", remote: nil,
-                summary: employerLabels ? "We are a government agency providing public services. Synthetic offline posting."
-                    : "Synthetic job for offline UI acceptance. No application is sent by this fixture.",
+                summary: engineerSummary,
                 publishedAt: nil, updatedAt: resultDates ? "2026-11-16T12:00:00.000Z" : nil,
                 checkedAt: checked, stale: false)
         ]
         if resultDates {
+            all[0].publishedEmploymentType = "Part-time"
+            all[0].publishedExperience = PublishedPostingExperience(
+                kind: "preferred", value: "3–5 years", quantity: 3, upperQuantity: 5,
+                unit: "year", atLeast: nil)
             all += [
                 DiscoveryJob(id: "fixture-no-date", sourceId: source.id, sourceName: source.name, provider: "lever",
                     title: "No date role", company: "Synthetic employer", url: "https://jobs.lever.co/career-fixture/33333333-3333-4333-8333-333333333333",
@@ -625,6 +772,145 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
             sources: [DiscoverySourceStatus(id: source.id, name: source.name, provider: source.provider, boardUrl: source.boardUrl,
                 status: "fresh", checkedAt: checked, availableCount: all.count, matchedCount: jobs.count, limited: false, error: nil)],
             nextCursor: nil, totalMatches: jobs.count, limited: false, notice: "Offline synthetic fixture; no employer requests.")
+    }
+
+    private func cvRemoteWorksitesPage(_ query: DiscoveryQuery, cursor: String?) throws -> DiscoveryPage {
+        guard query.sources == [source.id], query.location.isEmpty, cursor == nil else {
+            throw DiscoveryFailure(message: "Unexpected remote worksite fixture criteria")
+        }
+        let now = Date()
+        let formatter = ISO8601DateFormatter()
+        let checked = formatter.string(from: now)
+        let published = formatter.string(from: now.addingTimeInterval(-86_400))
+        func job(_ id: String, _ number: Int, location: String, country: String?, remote: Bool?) -> DiscoveryJob {
+            DiscoveryJob(id: "fixture-cv-remote-" + id, sourceId: source.id, sourceName: source.name, provider: source.provider,
+                title: "Software Engineer", company: source.name,
+                url: source.boardUrl + "/73333333-3333-4333-8333-33333333333\(number)",
+                location: location, country: country, remote: remote, summary: "Fictional offline worksite fixture.",
+                publishedAt: published, updatedAt: nil, checkedAt: checked, stale: false)
+        }
+        let jobs = [
+            job("saudi", 1, location: "Remote within Saudi Arabia", country: nil, remote: true),
+            job("uae-only", 2, location: "Remote (United Arab Emirates only)", country: "SA", remote: true),
+            job("unknown", 3, location: "Riyadh, Saudi Arabia", country: "SA", remote: nil)
+        ]
+        return DiscoveryPage(ok: true, version: 1, generatedAt: checked, status: "complete", jobs: jobs,
+            sources: [DiscoverySourceStatus(id: source.id, name: source.name, provider: source.provider, boardUrl: source.boardUrl,
+                status: "fresh", checkedAt: checked, availableCount: jobs.count, matchedCount: jobs.count, limited: false, error: nil)],
+            nextCursor: nil, totalMatches: jobs.count, limited: false, notice: "Offline synthetic fixture; no employer requests.")
+    }
+
+    private func cvResultReturnFeed(titles: [String]) throws -> SaudiCVFeedPage {
+        cvResultReturnFeedReads += 1
+        let redacted = cvCoverageMode == "result-return-redacted"
+        let replacement = cvCoverageMode == "result-return-pending"
+            && titles.contains { $0.localizedCaseInsensitiveContains("Accountant") }
+        if cvCoverageMode == "result-return-pending", cvResultReturnFeedReads > 1, !replacement {
+            throw URLError(.notConnectedToInternet)
+        }
+        let formatter = ISO8601DateFormatter(), now = Date()
+        let checked = formatter.string(from: now)
+        let matching = titles.contains { $0.localizedCaseInsensitiveContains("Software Engineer") }
+        var jobs: [DiscoveryJob] = matching ? (1...24).map { index in
+            let suffix = String(format: "%02d", index)
+            return DiscoveryJob(id: "headcount:sa:fixture-return-" + suffix, sourceId: "headcount:sa",
+                sourceName: "Headcount Labs", provider: "headcount", title: "Software Engineer",
+                company: redacted ? "" : "Fictional Return Employer", url: "https://example.com/career-fixture/return/" + suffix,
+                location: "Riyadh, Saudi Arabia", country: "SA", remote: false,
+                summary: redacted ? "" : "Fictional posting reference RETURN-" + suffix + ". This is an original offline navigation fixture.",
+                publishedAt: formatter.string(from: now.addingTimeInterval(-Double(index) * 3_600)),
+                updatedAt: nil, checkedAt: checked, stale: false, autoApplySupported: false)
+        } : []
+        if replacement {
+            jobs = [DiscoveryJob(id: "headcount:sa:fixture-replacement-accountant", sourceId: "headcount:sa",
+                sourceName: "Headcount Labs", provider: "headcount", title: "Accountant",
+                company: "Fictional Return Employer", url: "https://jobs.example.invalid/return/accountant",
+                location: "Riyadh, Saudi Arabia", country: "SA", remote: false,
+                summary: "Fictional accountant posting for CV replacement acceptance.",
+                publishedAt: formatter.string(from: now.addingTimeInterval(-3_600)),
+                updatedAt: nil, checkedAt: checked, stale: false, autoApplySupported: false)]
+        }
+        return SaudiCVFeedPage(ok: true, version: 1, status: "complete", jobs: jobs, limited: false)
+    }
+
+    private func cvPublicationBoundaryPage(_ query: DiscoveryQuery, cursor: String?) throws -> DiscoveryPage {
+        guard query.sources == [source.id], query.location.isEmpty, cursor == nil else {
+            throw DiscoveryFailure(message: "Unexpected publication boundary fixture criteria")
+        }
+        let now = Date()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Riyadh")!
+        let today = calendar.startOfDay(for: now)
+        let firstIncluded = calendar.date(byAdding: .day, value: -29, to: today)!
+        let lastExcluded = firstIncluded.addingTimeInterval(-1)
+        let formatter = ISO8601DateFormatter()
+        let checked = formatter.string(from: now)
+        func job(_ id: String, _ number: Int, published: Date?) -> DiscoveryJob {
+            DiscoveryJob(id: "fixture-cv-publication-" + id, sourceId: source.id, sourceName: source.name,
+                provider: source.provider, title: "Software Engineer", company: source.name,
+                url: source.boardUrl + "/53333333-3333-4333-8333-33333333333\(number)",
+                location: "Riyadh, Saudi Arabia", country: "SA", remote: false,
+                summary: "Offline synthetic publication boundary.",
+                publishedAt: published.map(formatter.string(from:)), updatedAt: checked, checkedAt: checked, stale: false)
+        }
+        let jobs = [
+            job("first-included", 1, published: firstIncluded),
+            job("last-excluded", 2, published: lastExcluded),
+            job("unknown", 3, published: nil)
+        ]
+        return DiscoveryPage(ok: true, version: 1, generatedAt: checked, status: "complete", jobs: jobs,
+            sources: [DiscoverySourceStatus(id: source.id, name: source.name, provider: source.provider,
+                boardUrl: source.boardUrl, status: "fresh", checkedAt: checked,
+                availableCount: jobs.count, matchedCount: jobs.count, limited: false, error: nil)],
+            nextCursor: nil, totalMatches: jobs.count, limited: false, notice: "Offline synthetic fixture; no employer requests.")
+    }
+
+    private func cvCoveragePage(_ query: DiscoveryQuery, cursor: String?) throws -> DiscoveryPage {
+        let secondBatch = query.sources == [retainedA.id]
+        guard (secondBatch || query.sources == defaultRiyadhSources.map(\.id)), query.location.isEmpty,
+              cursor == nil || (secondBatch && cursor == "cv-next") else {
+            throw DiscoveryFailure(message: "Unexpected CV search criteria")
+        }
+        let checked = ISO8601DateFormatter().string(from: Date())
+        let boards = secondBatch ? [retainedA] : defaultRiyadhSources
+        let board = boards[0]
+        func job(_ id: String, _ title: String, _ suffix: Int, location: String? = nil,
+                 country: String? = "SA", dated: Bool = true, old: Bool = false, stale: Bool = false) -> DiscoveryJob {
+            let age = old ? 60 : 1
+            let published = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-Double(age) * 86_400))
+            return DiscoveryJob(id: id, sourceId: board.id, sourceName: board.name, provider: board.provider,
+                title: title, company: board.name, url: board.boardUrl + "/31111111-1111-4111-8111-11111111111\(suffix)",
+                location: location ?? (secondBatch ? "Riyadh" : "Jeddah"), country: country, remote: nil,
+                summary: "", publishedAt: dated ? published : nil, updatedAt: checked, checkedAt: checked, stale: stale)
+        }
+        let exact = secondBatch ? job("fixture-engineer-wide", "Software Engineer, Platform", 2)
+            : job("fixture-engineer", "Software Engineer", 1, country: nil)
+        let broad = query.keywords.isEmpty
+        let roleMatches = cvCoverageMode == "1"
+            && (broad || exact.title.localizedCaseInsensitiveContains(query.keywords))
+        var jobs = roleMatches ? [exact] : []
+        if cursor != nil {
+            jobs = [job("fixture-cv-paged", "Software Engineer, Product", 3),
+                    job("fixture-cv-foreign-page", "Software Engineer, Product", 5, location: "Cairo", country: "EG")]
+        } else if broad && !secondBatch {
+            jobs.append(job("fixture-cv-other", "Backend Developer", 4))
+            jobs.append(job("fixture-cv-unrelated", "Interface Designer", 6))
+        } else if !secondBatch && roleMatches {
+            jobs.append(job("fixture-cv-foreign", "Software Engineer", 7, location: "Toronto", country: "CA"))
+            jobs.append(job("fixture-cv-remote", "Software Engineer", 8, location: "Remote EMEA", country: nil))
+            jobs.append(job("fixture-cv-old", "Software Engineer", 9, old: true))
+            jobs.append(job("fixture-cv-undated", "Software Engineer", 0, dated: false))
+            jobs.append(job("fixture-cv-stale", "Software Engineer", 5, stale: true))
+        }
+        let unavailable = cvUnavailableOnce && secondBatch && !broad && roleMatches && cursor == nil
+        if unavailable { cvUnavailableOnce = false; jobs = [] }
+        let next = secondBatch && !broad && roleMatches && cursor == nil && !unavailable ? "cv-next" : nil
+        return DiscoveryPage(ok: true, version: 1, generatedAt: checked, status: unavailable ? "unavailable" : "complete", jobs: jobs,
+            sources: boards.map { DiscoverySourceStatus(id: $0.id, name: $0.name, provider: $0.provider, boardUrl: $0.boardUrl,
+                status: unavailable ? "unavailable" : "fresh", checkedAt: checked, availableCount: $0.id == board.id && !unavailable ? 8 : 0,
+                matchedCount: $0.id == board.id ? jobs.count : 0, limited: false, error: nil) },
+            nextCursor: next, totalMatches: jobs.count + (next == nil ? 0 : 1), limited: false,
+            notice: "Offline synthetic fixture; no employer requests.")
     }
 }
 
@@ -654,22 +940,28 @@ enum AcceptanceCVPDF {
 @MainActor
 private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, MobileApplicationServing {
     let origin = URL(string: "https://career-ui.example")!
-    let workspaceID = "offline-current-search-workspace"
+    let workspaceID = "00000000-0000-4000-8000-000000000701"
     var token: String?
+    var mutationIntentObserver: ((ApplicationMutationIntent) throws -> Void)?
+    var mutationFinishedObserver: ((String) -> Void)?
     private let mode: String
+    private var firstPageRequests = 0
     private var savedJobs: [[String: ApplicationValue]] = []
     private var attempts: [[String: ApplicationValue]] = []
     private var plans: [[String: ApplicationValue]] = []
     private var planCount = 0
+    private var interruptedReviewUpdate = false
+    private var refreshesAfterApproval = 0
     private var profileRevision = 0
     private var cvName = "CV-A.pdf"
+    private var savedCVProfile: [String: ApplicationValue]?
     private var wrongWorkspace = false
     private let source = DiscoverySource(id: "lever:global:career-fixture", name: "Synthetic employer", provider: "lever",
         region: "global", board: "career-fixture", boardUrl: "https://jobs.lever.co/career-fixture")
 
     init(mode: String) {
         self.mode = mode
-        if mode == "prefilled-review" {
+        if mode == "prefilled-review" || testsReopeningRequiredReview {
             // Open the actual Apply review without depending on Search consent
             // geometry. This uses only a UUID-scoped offline test workspace.
             let job: [String: ApplicationValue] = [
@@ -677,14 +969,20 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                 "company": .string("Synthetic employer"),
                 "url": .string("https://jobs.lever.co/career-fixture/00000001-0000-4000-8000-000000000000")
             ]
-            let item: [String: ApplicationValue] = [
+            var item: [String: ApplicationValue] = [
                 "jobId": .string("synthetic-job-1"), "state": .string("ready"), "job": .object(job),
                 "payloadSummary": .object(["name": .string("Synthetic candidate"),
                     "comments": .string("Shown message"), "consentStore": .bool(true), "consentMarketing": .bool(false)])
             ]
+            if testsReopeningRequiredReview {
+                item["state"] = .string("blocked")
+                item["reason"] = .string("This employer requires: consentMarketing. Review those fields before submitting.")
+                item["payloadSummary"] = .object(["name": .string("Synthetic candidate"), "consentStore": .bool(true)])
+            } else {
+                attempts = [["id": .string("synthetic-attempt-1-0"), "state": .string("ready"),
+                    "url": job["url"] ?? .null, "planId": .string("synthetic-plan-1")]]
+            }
             savedJobs = [job]
-            attempts = [["id": .string("synthetic-attempt-1-0"), "state": .string("ready"),
-                "url": job["url"] ?? .null, "planId": .string("synthetic-plan-1")]]
             plans = [["id": .string("synthetic-plan-1"), "digest": .string("synthetic-digest-1"),
                 "profileRevision": .number(0),
                 "expiresAt": .string(ISO8601DateFormatter().string(from: Date().addingTimeInterval(3600))),
@@ -692,13 +990,36 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
             planCount = 1
         }
     }
+    private var includesReviewCV: Bool {
+        ["cv-rereview", "cv-refresh-before-preparation", "cv-file-verification", "required-profile"].contains(mode)
+    }
+    private var testsBlockedReviews: Bool {
+        testsReopeningRequiredReview || testsReviewUpdate || ["required-choices", "required-profile", "batch-required-answers"].contains(mode)
+    }
+    private var testsReopeningRequiredReview: Bool { mode == "reopen-required-review" }
+    private var testsReviewUpdate: Bool {
+        testsStopUpdate || mode == "review-update-retry" || mode == "review-update-committed"
+    }
+    private var testsStopUpdate: Bool { mode == "review-stop-unconfirmed" || mode == "review-stop-reply-lost" }
     private var profile: [String: ApplicationValue] {
-        var value = PhoneApplicationProfile().payload()
+        if let savedCVProfile { return savedCVProfile }
+        let hasSavedCV = mode != "cv-file-verification"
+        var draft = PhoneApplicationProfile()
+        if hasSavedCV {
+            draft.firstName = "Synthetic"
+            draft.lastName = "Candidate"
+            draft.email = "candidate@example.test"
+        }
+        var value = draft.payload()
         value["revision"] = .number(Double(profileRevision))
-        if mode == "cv-rereview" {
+        if hasSavedCV {
+            var fixture = AcceptanceCVPDF.onePage
+            if mode == "cv-refresh-before-preparation", profileRevision > 0 {
+                fixture.append(Data("% Synthetic replacement CV\n".utf8))
+            }
             value["resume"] = .object(["name": .string(cvName), "mime": .string("application/pdf"),
-                "size": .number(Double(AcceptanceCVPDF.onePage.count)),
-                "sha256": .string(ApplicationReadWire.sha256(AcceptanceCVPDF.onePage))])
+                "size": .number(Double(fixture.count)),
+                "sha256": .string(ApplicationReadWire.sha256(fixture))])
         } else { value["resume"] = .null }
         return value
     }
@@ -726,17 +1047,31 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
             notice: "Offline synthetic UI acceptance. No employer requests.")
     }
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
+        if cursor == nil {
+            firstPageRequests += 1
+            if mode == "failed-refresh", firstPageRequests == 2 { throw URLError(.notConnectedToInternet) }
+            if mode == "chat-interrupted", firstPageRequests == 1 {
+                try await Task.sleep(nanoseconds: 45_000_000_000)
+            }
+        }
         let checked = ISO8601DateFormatter().string(from: Date())
-        let resultCount = mode == "cooldown-review" ? 2 : (["prefilled-choices", "cv-rereview"].contains(mode) ? 1 : 25)
+        let resultCount = switch mode {
+        case "required-choices": 3
+        case "cooldown-review", "failed-refresh", "review-update-retry", "review-update-committed",
+             "review-stop-unconfirmed", "review-stop-reply-lost": 2
+        case "prefilled-choices", "cv-rereview", "cv-refresh-before-preparation", "cv-file-verification", "required-profile": 1
+        default: 25
+        }
+        let location = query.location == "الرياض" ? "Riyadh" : query.location
         let all = (1...resultCount).map { number in
             DiscoveryJob(id: "fixture-bulk-\(number)", sourceId: source.id, sourceName: source.name, provider: "lever",
                 title: String(format: "Synthetic role %02d", number), company: "Synthetic employer",
                 url: String(format: "https://jobs.lever.co/career-fixture/%08d-0000-4000-8000-000000000000", number),
                 location: "Riyadh", country: "SA", remote: false,
                 summary: "Offline test posting. No real application is sent.", publishedAt: nil, updatedAt: nil,
-                checkedAt: checked, stale: false, autoApplySupported: true)
+                checkedAt: checked, stale: false, autoApplySupported: mode != "required-choices" || number != 3)
         }.filter { (query.keywords.isEmpty || $0.title.localizedCaseInsensitiveContains(query.keywords))
-            && (query.location.isEmpty || $0.location.localizedCaseInsensitiveContains(query.location))
+            && (location.isEmpty || $0.location.localizedCaseInsensitiveContains(location))
             && (!query.remoteOnly || $0.remote == true) }
         guard cursor == nil || cursor == "page-2" else { throw DiscoveryFailure(message: "Invalid synthetic cursor.") }
         let page = cursor == nil ? Array(all.prefix(20)) : Array(all.dropFirst(20))
@@ -750,12 +1085,36 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
     func request(_ route: String, method: String, body: [String: ApplicationValue]?) async throws -> [String: ApplicationValue] {
         switch (route, method) {
         case ("workspace", "GET"):
+            if mode == "cv-refresh-before-preparation", firstPageRequests > 0, profileRevision == 0 {
+                profileRevision = 1
+                cvName = "CV-B.pdf"
+            }
+            if mode == "batch-eligibility-refresh", planCount == 1, plans.isEmpty,
+               attempts.contains(where: { $0["state"]?.string == "confirmed" }) {
+                refreshesAfterApproval += 1
+                // The first read completes the earlier submission. The next read
+                // discovers that another client already applied to the 21st job.
+                if refreshesAfterApproval == 2 {
+                    let url = ApplicationValue.string("https://jobs.lever.co/career-fixture/00000021-0000-4000-8000-000000000000")
+                    savedJobs.append(["id": .string("synthetic-job-21"), "url": url,
+                        "title": .string("Synthetic role 21"), "company": .string("Synthetic employer")])
+                    attempts.append(["id": .string("synthetic-external-attempt"), "jobId": .string("synthetic-job-21"),
+                        "url": url, "state": .string("confirmed"), "provider": .string("lever"),
+                        "evidenceMode": .string("test"), "mode": .string("test"),
+                        "applicationId": .string("synthetic-external-receipt")])
+                }
+            }
             var result: [String: ApplicationValue] = [
                 "ok": .bool(true), "workspaceId": .string(wrongWorkspace ? "wrong-workspace" : workspaceID),
                 "profile": .object(profile), "jobs": .array(savedJobs.map(ApplicationValue.object)),
                 "attempts": .array(attempts.map(ApplicationValue.object)),
-                "recoverablePlans": .array(plans.filter { mode != "cv-rereview" || $0["profileRevision"]?.integer == profileRevision }
-                    .map(ApplicationValue.object)),
+                "recoverablePlans": .array(plans.filter { plan in
+                    if testsBlockedReviews && !testsReopeningRequiredReview {
+                        return plan["profileRevision"]?.integer == profileRevision &&
+                            plan["items"]?.array.contains { $0.object["state"]?.string == "ready" } == true
+                    }
+                    return mode != "cv-rereview" || plan["profileRevision"]?.integer == profileRevision
+                }.map(ApplicationValue.object)),
                 "activePlanIds": .array([]), "mode": .string("test"),
                 "capabilities": .object(["liveEnabled": .bool(false)])
             ]
@@ -780,6 +1139,30 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                 if mode == "stale-workspace" { wrongWorkspace = true }
             }
             return ["ok": .bool(true), "job": .object(row)]
+        case ("profile", "PUT") where mode == "cv-file-verification":
+            guard body?["expectedRevision"]?.integer == profileRevision,
+                  var fields = body?["profile"]?.object, let resume = fields["resume"]?.object,
+                  let filename = resume["name"]?.string, let encoded = resume["dataBase64"]?.string,
+                  let bytes = Data(base64Encoded: encoded), MobileApplicationPolicy.resumeError(bytes, filename: filename) == nil else {
+                throw MobileApplicationError(message: "Synthetic verification requires a valid PDF and the current profile revision.")
+            }
+            profileRevision += 1
+            fields["revision"] = .number(Double(profileRevision))
+            fields["resume"] = .object(["name": .string(filename), "mime": .string("application/pdf"),
+                "size": .number(Double(bytes.count)), "sha256": .string(ApplicationReadWire.sha256(bytes))])
+            savedCVProfile = fields
+            return ["ok": .bool(true), "profile": .object(fields)]
+        case ("profile", "PUT") where mode == "required-profile":
+            guard body?["expectedRevision"]?.integer == profileRevision,
+                  var fields = body?["profile"]?.object, fields["phone"]?.string == "2025550123",
+                  fields["resume"] == nil else {
+                throw MobileApplicationError(message: "The test requires the provided phone number and preservation of the original CV.")
+            }
+            fields["resume"] = profile["resume"]
+            profileRevision += 1
+            fields["revision"] = .number(Double(profileRevision))
+            savedCVProfile = fields
+            return ["ok": .bool(true), "profile": .object(fields)]
         case ("profile", "PUT") where mode == "cv-rereview":
             guard body?["expectedRevision"]?.integer == profileRevision,
                   let resume = body?["profile"]?.object["resume"]?.object,
@@ -791,9 +1174,18 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
             profileRevision += 1; cvName = "CV-B.pdf"
             return ["ok": .bool(true), "profile": .object(profile)]
         case ("prepare", "POST"):
+            if mode == "cv-file-verification", savedCVProfile == nil {
+                throw MobileApplicationError(message: "The synthetic review requires a saved PDF.")
+            }
             guard let ids = body?["jobIds"]?.array.compactMap(\.string), !ids.isEmpty, ids.count <= 20,
                   Set(ids).count == ids.count, ids.allSatisfy({ id in savedJobs.contains { $0["id"]?.string == id } }) else {
                 throw MobileApplicationError(message: "Synthetic preparation needs distinct saved jobs.")
+            }
+            if mode == "required-profile", planCount > 0 {
+                guard ids == ["synthetic-job-1"], savedJobs.count == 1, plans.isEmpty,
+                      profileRevision == 1, (body?["answers"]?.object.values.allSatisfy { $0.object.isEmpty } ?? true) else {
+                    throw MobileApplicationError(message: "The same job needs a new review after the old review was stopped.")
+                }
             }
             if mode == "cv-rereview" && planCount > 0 {
                 let answer = body?["answers"]?.object["synthetic-job-1"]?.object
@@ -802,6 +1194,24 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                       answer?["consentStore"]?.bool == true,
                       answer?["consentMarketing"]?.bool == false else {
                     throw MobileApplicationError(message: "Synthetic CV-B review requires the same saved job and freshly entered answers.")
+                }
+            }
+            if mode == "batch-required-answers" {
+                let expected = Set((1...20).map { "synthetic-job-\($0)" })
+                guard Set(ids) == expected, savedJobs.count == 20, plans.isEmpty else {
+                    throw MobileApplicationError(message: "The same 20 jobs need a fresh unapproved review.")
+                }
+            }
+            if testsReviewUpdate, planCount == 1 {
+                let answer = body?["answers"]?.object["synthetic-job-1"]?.object
+                guard Set(ids) == ["synthetic-job-1", "synthetic-job-2"], savedJobs.count == 2, plans.isEmpty,
+                      attempts.count == 1, attempts[0]["state"]?.string == "cancelled",
+                      answer?["consentMarketing"]?.bool == false else {
+                    throw MobileApplicationError(message: "Retry requires the same stopped batch and its explicit No answer.")
+                }
+                if mode == "review-update-retry", !interruptedReviewUpdate {
+                    interruptedReviewUpdate = true
+                    throw URLError(.networkConnectionLost)
                 }
             }
             planCount += 1
@@ -818,7 +1228,39 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                 }
                 var item: [String: ApplicationValue] = ["jobId": .string(jobID), "state": .string("ready"),
                     "job": .object(job), "payloadSummary": .object(summary)]
-                if mode == "cv-rereview" { item["resume"] = profile["resume"] }
+                if mode == "required-choices" {
+                    if jobID == "synthetic-job-1" {
+                        let answer = body?["answers"]?.object[jobID]?.object ?? [:]
+                        item["payloadSummary"] = .object(summary.merging(answer) { _, value in value })
+                        item["privacyPolicyUrl"] = .string("https://example.org/privacy")
+                        if answer["consentStore"]?.bool != true || answer["consentMarketing"]?.bool == nil {
+                            item["state"] = .string("blocked")
+                            item["reason"] = .string("This employer requires: consentStore, consentMarketing. Review those fields before submitting.")
+                        }
+                    } else {
+                        item["state"] = .string("blocked")
+                        item["reason"] = .string("This employer has not connected an authorized application integration.")
+                    }
+                }
+                if testsReopeningRequiredReview || (mode == "batch-required-answers" && ["synthetic-job-18", "synthetic-job-20"].contains(jobID))
+                    || (testsReviewUpdate && jobID == "synthetic-job-1") {
+                    let answer = body?["answers"]?.object[jobID]?.object ?? [:]
+                    item["payloadSummary"] = .object(summary.merging(answer) { _, value in value })
+                    if answer["consentMarketing"]?.bool == nil {
+                        item["state"] = .string("blocked")
+                        item["reason"] = .string("This employer requires: consentMarketing. Review those fields before submitting.")
+                    }
+                }
+                if mode == "required-profile" {
+                    if let phone = profile["phone"]?.string, !phone.isEmpty {
+                        summary["phone"] = .string(phone)
+                        item["payloadSummary"] = .object(summary)
+                    } else {
+                        item["state"] = .string("blocked")
+                        item["reason"] = .string("This employer requires: phone. Review those fields before submitting.")
+                    }
+                }
+                if includesReviewCV { item["resume"] = profile["resume"] }
                 return item
             }
             if mode == "cooldown-review", items.count == 2 {
@@ -831,11 +1273,12 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                 "items": .array(items.map(ApplicationValue.object))]
             if mode == "cooldown-review" { plan["approvalGeneration"] = .number(0) }
             plans.append(plan)
-            attempts += items.enumerated().map { index, item in
+            attempts += items.enumerated().compactMap { index, item in
+                if testsBlockedReviews, item["state"]?.string == "blocked" { return nil }
                 var attempt: [String: ApplicationValue] = ["id": .string("synthetic-attempt-\(planCount)-\(index)"),
                     "state": .string("ready"), "url": item["job"]?.object["url"] ?? .null,
                     "planId": .string(id)]
-                if mode == "cv-rereview" {
+                if mode == "cv-rereview" || testsReviewUpdate {
                     attempt["jobId"] = item["jobId"]
                     attempt["dispatchCount"] = .number(0)
                     attempt["dispatchedAt"] = .null
@@ -844,8 +1287,14 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                 }
                 return attempt
             }
+            if mode == "review-update-committed", planCount == 2 {
+                throw URLError(.networkConnectionLost)
+            }
             return ["ok": .bool(true), "plan": .object(plan)]
         case ("submit", "POST"):
+            guard !testsBlockedReviews else {
+                throw MobileApplicationError(message: "The blocked-review fixtures never submit applications.")
+            }
             guard body?["approved"]?.bool == true,
                   let id = body?["planId"]?.string, let digest = body?["digest"]?.string,
                   let plan = plans.first(where: { $0["id"]?.string == id && $0["digest"]?.string == digest }) else {
@@ -871,9 +1320,17 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
             guard let id = body?["planId"]?.string, let plan = plans.first(where: { $0["id"]?.string == id }) else {
                 throw MobileApplicationError(message: "Synthetic review already stopped.")
             }
-            if mode == "cv-rereview" {
+            let lostStopReply = testsStopUpdate && !interruptedReviewUpdate
+            let journalID = lostStopReply ? UUID().uuidString : nil
+            if let journalID {
+                try mutationIntentObserver?(ApplicationMutationIntent(journalID: journalID, route: route, workspaceId: workspaceID))
+                interruptedReviewUpdate = true
+            }
+            defer { if let journalID { mutationFinishedObserver?(journalID) } }
+            if lostStopReply && mode == "review-stop-unconfirmed" { throw URLError(.networkConnectionLost) }
+            if mode == "cv-rereview" || testsBlockedReviews {
                 guard body?["onlyIfUnapproved"]?.bool == true, plan["approvedAt"]?.string == nil else {
-                    throw MobileApplicationError(message: "Synthetic CV fixture requires guarded stop before approval.")
+                    throw MobileApplicationError(message: "The acceptance fixture requires guarded stop before approval.")
                 }
                 attempts = attempts.map { row in
                     guard row["planId"]?.string == id else { return row }
@@ -882,6 +1339,7 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                 }
             }
             plans.removeAll { $0["id"]?.string == id }
+            if lostStopReply { throw URLError(.networkConnectionLost) }
             return ["ok": .bool(true), "plan": .object(plan),
                     "attempts": .array(attempts.map(ApplicationValue.object)), "activePlanIds": .array([])]
         default:

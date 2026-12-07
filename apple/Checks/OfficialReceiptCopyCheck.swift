@@ -54,6 +54,20 @@ struct OfficialReceiptCopyCheck {
             fail("employer text that mimics official copy")
         }
 
+        let choices = "This employer requires: comments, consentStore, consentMarketing. Review those fields before submitting."
+        if OfficialReceiptCopy.requiredApplicationChoices(choices) != ["comments", "consentStore", "consentMarketing"]
+            || !OfficialReceiptCopy.requiredApplicationChoices(reason).isEmpty
+            || !OfficialReceiptCopy.requiredApplicationChoices(mimicked).isEmpty {
+            fail("only known review choices can be completed in the review editor")
+        }
+
+        let profile = "This employer requires: phone, consentMarketing, urls. Review those fields before submitting."
+        if OfficialReceiptCopy.requiredProfileFields(profile) != ["phone", "urls"]
+            || !OfficialReceiptCopy.requiredProfileFields(choices).isEmpty
+            || !OfficialReceiptCopy.requiredProfileFields(mimicked).isEmpty {
+            fail("only supported profile fields can open the application profile")
+        }
+
         let lease = "The dispatch lease expired without a durable provider result. No automatic resend occurred."
         if OfficialReceiptCopy.requirementInsertion(lease, arabic: false, translate: translate(english)) != nil {
             fail("lease is not a requirements sentence")

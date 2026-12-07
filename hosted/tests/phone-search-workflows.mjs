@@ -25,6 +25,7 @@ const { APIError } = execute(read('app/components/api.ts'));
 const historicalHelpers = execute(read('app/phone/historical-text.ts'));
 const readTransport = execute(read('app/phone/read-transport.ts'), {}, name => name === '../components/api' ? { APIError } : name === './historical-text' ? historicalHelpers : require(name));
 const model = execute(read('app/phone/model.ts'), {}, name => name === './historical-text' ? historicalHelpers : name === './read-transport' ? readTransport : require(name));
+const { understandAppleSearch, understandSearchQuestion } = execute(read('app/phone/search-assistant.ts'));
 const { distinctDiscoverySources } = execute(read('app/phone/discovery-sources.ts'), {}, name => name === '../../shared/discovery-source-identity.mjs' ? sourceIdentity : require(name));
 const searchHistory = execute(read('app/phone/search-history.ts'), {}, name => name === '../../shared/discovery-source-identity.mjs' ? sourceIdentity : require(name));
 const records = execute(read('app/phone/record-tools.ts'), {}, name => name === './model' ? model : require(name));
@@ -60,6 +61,48 @@ const stamp = '2026-11-17T15:00:00.000Z';
 const submitted = () => ({ query: 'Engineer العربية', location: 'Riyadh', remoteOnly: false, sources: ['lever:synthetic-a'] });
 const draft = () => ({ query: 'Designer draft', location: 'Jeddah', remoteOnly: true, sources: ['lever:synthetic-b'] });
 const laterDraft = () => ({ query: 'Healthcare typed while waiting', location: 'الدمام', remoteOnly: false, sources: ['lever:synthetic-c'] });
+
+test('search assistant interprets bilingual queries without adopting unsupported actions', () => {
+  const initial = understandSearchQuestion('Find software engineer jobs in Riyadh');
+  assert.deepEqual(plain(initial), { kind: 'search', filters: { query: 'software engineer', location: 'Riyadh', remoteOnly: false } });
+  const followUp = understandSearchQuestion('وفي جدة؟', initial.filters);
+  assert.deepEqual(plain(followUp), { kind: 'search', filters: { query: 'software engineer', location: 'جدة', remoteOnly: false } });
+  assert.equal(understandSearchQuestion('remote only', followUp.filters).filters.remoteOnly, true);
+  assert.deepEqual(plain(understandSearchQuestion('ابحث عن وظيفة Software engineer في Toronto')),
+    { kind: 'search', filters: { query: 'Software engineer', location: 'Toronto', remoteOnly: false } });
+  assert.equal(understandSearchQuestion('كم عدد المتابعات المستحقة؟').kind, 'followups');
+  assert.equal(understandSearchQuestion('هل سيرتي الذاتية جاهزة؟').kind, 'cv');
+  assert.equal(understandSearchQuestion('Show me my résumé').kind, 'cv');
+  assert.equal(understandSearchQuestion('Apply to every job', followUp.filters).kind, 'help');
+  assert.equal(understandSearchQuestion('Find ' + 'a'.repeat(121)).kind, 'help');
+  assert.equal(understandSearchQuestion('In Riyadh').kind, 'help');
+});
+test('Apple Intelligence can propose filters and CV status within the same Search actions', () => {
+  const plan = { action: 'search', subject: 'Software engineer ', location: ' Riyadh ', remoteOnly: true };
+  assert.deepEqual(plain(understandAppleSearch(plan)),
+    { kind: 'search', filters: { query: 'Software engineer', location: 'Riyadh', remoteOnly: true } });
+  assert.equal(understandAppleSearch({ ...plan, action: 'cv' }).kind, 'cv');
+  assert.equal(understandAppleSearch({ ...plan, action: 'apply' }).kind, 'help');
+  assert.equal(understandAppleSearch({ ...plan, subject: '' }).kind, 'help');
+  assert.equal(understandAppleSearch({ ...plan, location: 'Ri\nadh' }).kind, 'help');
+});
+test('the assistant receives only the search that matches the current results and filters', () => {
+  const filters = submitted();
+  const searchPage = { status: 'complete' };
+  const baseline = { filters, searchPage, searchedFilters: filters, searchSources: filters.sources,
+    freshSearchPage: searchPage, restored: false, same: (a, b) => JSON.stringify(a) === JSON.stringify(b) };
+  const scope = vm.createContext({ ...baseline });
+  install('currentAssistantSearch', scope);
+  assert.equal(scope.currentAssistantSearch, filters);
+
+  const unavailable = { status: 'unavailable' };
+  for (const changes of [{ restored: true }, { freshSearchPage: null }, { filters: draft() },
+    { searchSources: ['lever:synthetic-b'] }, { searchPage: unavailable, freshSearchPage: unavailable }]) {
+    const changed = vm.createContext({ ...baseline, ...changes });
+    install('currentAssistantSearch', changed);
+    assert.equal(changed.currentAssistantSearch, undefined);
+  }
+});
 function job(index) {
   return { id: `synthetic-${index}`, title: `Synthetic opportunity ${index}`, company: 'Synthetic board',
     url: `https://example.org/career-finder-search/${index}`, location: 'Riyadh', country: 'SA',
@@ -193,6 +236,41 @@ test('pagination uses the displayed search and cursor, merges identities, and le
   assert.equal(h.context.searchPage.jobs[1].title, 'Updated synthetic opportunity');
   assert.deepEqual(h.writes[0].filters, laterDraft());
   assert.deepEqual(h.writes[0].lastSearch.filters, submitted());
+});
+
+test('pagination marks retained rows stale only for boards that became stale, including the saved snapshot', async () => {
+  const a = 'lever:synthetic-a', b = 'lever:synthetic-b';
+  const firstA = { ...job(0), id: a + ':0' }, firstB = { ...job(1), id: b + ':1' };
+  const sourceA = page().sources[0], sourceB = { ...sourceA, id: b, name: 'Second synthetic board', boardUrl: 'https://jobs.lever.co/synthetic-b' };
+  const initialPage = { ...page({ jobs: [firstA, firstB], nextCursor: 'synthetic-next-page' }), sources: [sourceA, sourceB] };
+  const h = harness({ initialPage, searchedFilters: { ...submitted(), sources: [a, b] } }), pending = h.search('more');
+  const request = await h.admitted();
+  const later = { ...page({ status: 'partial', jobs: [{ ...job(2), id: a + ':2', stale: true }, { ...job(3), id: b + ':3' }] }),
+    sources: [{ ...sourceA, status: 'stale', error: { code: 'source_unavailable', message: 'Synthetic source unavailable.' } }, sourceB] };
+  request.resolve(later); await pending;
+  const states = h.context.searchPage.jobs.map(value => [value.id, value.stale]);
+  assert.deepEqual(plain(states), [[a+':0',true],[b+':1',false],[a+':2',true],[b+':3',false]]);
+  assert.deepEqual(h.readSaved().lastSearch.page.jobs.map(value => [value.id, value.stale]), plain(states));
+});
+
+test('example search buttons insert the same English or Arabic job words they display', () => {
+  const matches=[];
+  function visit(node){
+    if(ts.isCallExpression(node)&&ts.isPropertyAccessExpression(node.expression)&&node.expression.name.text==='map'&&
+      ts.isArrayLiteralExpression(node.expression.expression)&&node.expression.expression.elements.some(value=>ts.isStringLiteral(value)&&value.text==='Customer service'))matches.push(node);
+    ts.forEachChild(node,visit);
+  }
+  visit(tree);assert.equal(matches.length,1);
+  const code=ts.transpileModule('globalThis.buttons='+matches[0].getText(tree)+';',{
+    fileName:'examples.tsx',compilerOptions:{jsx:ts.JsxEmit.React,target:ts.ScriptTarget.ES2022}
+  }).outputText;
+  for(const language of ['en','ar']){
+    const edits=[],t=value=>language==='ar'?catalog[value]??value:value;
+    const context={React,t,editFilter:(field,value)=>edits.push([field,value])};
+    vm.runInNewContext(code,context);
+    for(const button of context.buttons)button.props.onClick();
+    assert.deepEqual(edits,plain(context.buttons.map(button=>['query',button.props.children])));
+  }
 });
 
 test('HTTP 409 on More preserves prior results and drafts, then restarts the submitted search without the rejected cursor', async t => {

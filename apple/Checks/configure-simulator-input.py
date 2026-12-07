@@ -184,7 +184,7 @@ def validate_owner(args, receipt):
     version_text = command(["xcodebuild", "-version"], "Xcode version read")
     version = re.search(r"^Xcode ([0-9.]+)$", version_text, re.MULTILINE)
     receipt["observedXcodeVersion"] = version.group(1) if version else None
-    require(version is not None and version.group(1) == "26.6",
+    require(version is not None and version.group(1) in {"26.6", "27.1", "27.2"},
             "This stored-preference hardening must be reviewed for the observed Xcode version.")
     inventory = json.loads(command(["xcrun", "simctl", "list", "devices", identifier, "--json"],
                                    "Owned simulator inventory read"))

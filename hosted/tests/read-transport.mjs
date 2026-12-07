@@ -173,6 +173,52 @@ test('actual handler preserves v1 and returns coherent v2 workspace with explici
   assert.equal((await f.call('/api/apply/status')).headers.get('X-Career-Read-Version'),null);
 });
 
+test('only the opted-in iPhone workspace can reopen reviews that need employer inputs',async t=>{
+  const f=fixture();t.after(f.close);
+  const ready=f.plan();
+  const job=f.job({url:'https://example.com/jobs/waiting'});
+  const reason='This employer requires: consentMarketing. Review those fields before submitting.';
+  function blocked({notice=reason,revision=0,expiresAt=START+1800000,approved=false}={}) {
+    const id=randomUUID();
+    const item={jobId:job.id,job,state:'blocked',reason:notice,requirementsRevision:'fixture-v1'};
+    f.db.prepare(`INSERT INTO plans(id,workspace_id,digest,profile_revision,created_at,expires_at,items_json,approval_generation,approved_at)
+      VALUES(?,?,?,?,?,?,?,?,?)`).run(id,f.workspaceId,sha256(canonical(item)),revision,iso(START+1),iso(expiresAt),JSON.stringify([item]),approved?1:0,approved?iso(START):null);
+    return id;
+  }
+  const waiting=blocked();
+  blocked({notice:'This employer uses a manual application form. Open the employer site to apply.'});
+  blocked({expiresAt:START});
+  blocked({revision:1});
+  blocked({approved:true});
+  const headers={'X-Career-Review-Inputs':'1'};
+  const listed=view=>view.recoverablePlans.map(plan=>plan.id);
+  for(const v2 of [true,false]){
+    const classic=await f.call('/api/apply/workspace',{v2});
+    const native=await f.call('/api/apply/workspace',{v2,headers});
+    const browser=await f.call('/api/phone/workspace',{browser:true,v2,headers});
+    assert.deepEqual([classic.status,native.status,browser.status],[200,200,200]);
+    const view=reply=>v2?restoreReadDocument(parseFrame(reply.body),'workspace'):reply.body;
+    assert.deepEqual(listed(view(classic)),[ready.id]);
+    assert.deepEqual(listed(view(browser)),[ready.id]);
+    const optedIn=view(native);
+    assert.deepEqual(listed(optedIn),[ready.id,waiting]);
+    assert.equal(optedIn.recoverablePlans[1].items[0].reason,reason);
+    assert.deepEqual(optedIn.activePlanIds,[]);
+    assert.ok(optedIn.attempts.every(attempt=>attempt.planId!==waiting));
+    if(v2){
+      const exportURL='/api/apply/read-export?cursor='+encodeURIComponent(native.body.read.exportCursor);
+      const response=await f.request(exportURL);
+      assert.equal(response.status,200);
+      assert.deepEqual(listed(restoreReadDocument(await response.json(),'workspace')),[ready.id,waiting]);
+    }
+  }
+  const stopped=await f.call('/api/apply/stop',{method:'POST',body:{planId:waiting,onlyIfUnapproved:true}});
+  assert.equal(stopped.status,200);
+  const after=await f.call('/api/apply/workspace',{v2:false,headers});
+  assert.deepEqual(listed(after.body),[ready.id]);
+  assert.equal(f.state.submissions,0);
+});
+
 test('actual read-only browser workspace without records is small and needs no snapshot secret',async t=>{
   const f=fixture();t.after(f.close);f.db.prepare('DELETE FROM native_sessions').run();f.db.prepare('DELETE FROM workspaces').run();f.db.prepare('DELETE FROM meta').run();
   const result=await f.call('/api/phone/workspace',{browser:true});assert.equal(result.status,200);assert.equal(result.body.read.workspaceId,null);assert.equal(result.body.read.exportCursor,null);assert.equal(result.body.read.nextCursor,null);

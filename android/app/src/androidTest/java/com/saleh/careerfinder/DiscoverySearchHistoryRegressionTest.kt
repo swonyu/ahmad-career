@@ -67,10 +67,14 @@ internal class DiscoveryHistoryMemoryStore : PrivateStore {
 }
 internal class DiscoveryHistoryService(@Volatile var result: DiscoveryPage = DiscoveryHistoryFixture.page("A", "B")) : DiscoveryService {
     val requests = CopyOnWriteArrayList<Pair<DiscoveryFilters, String?>>()
+    @Volatile var catalogCalls = 0
     @Volatile var next: CompletableDeferred<DiscoveryPage>? = null
     @Volatile var failure: Exception? = null
     @Volatile var lateReturned = false
-    override suspend fun sources() = DiscoveryCatalog(listOf(DiscoveryHistoryFixture.BOARD), emptyList(), 4, "Synthetic only")
+    override suspend fun sources(): DiscoveryCatalog {
+        catalogCalls++
+        return DiscoveryCatalog(listOf(DiscoveryHistoryFixture.BOARD), emptyList(), 4, "Synthetic only")
+    }
     override suspend fun search(filters: DiscoveryFilters, cursor: String?): DiscoveryPage {
         requests += filters to cursor
         next?.let { pending -> next = null; return withContext(NonCancellable) { pending.await().also { lateReturned = true } } }
@@ -342,20 +346,35 @@ class DiscoverySearchHistoryRegressionTest {
         }
     }
 
-    @Test fun privateScopeAndRecreationKeepHistoryAndMarkersWithTheirOwner() {
+    @Test fun privateScopeAndRecreationKeepHiddenHistoryExportsWithTheirOwner() {
         val store = DiscoveryHistoryMemoryStore(); val service = DiscoveryHistoryService(); val current = controller(service)
+        val comparedPage = fixture.page("B", "C")
+        val compared = evaluate(baseline().history, comparedPage, time = 2)
+        val first = DiscoverySnapshot(fixture.filters, fixture.filters, comparedPage, compared.history,
+            compared.result, compared.sourceIds)
+        val otherFilters = fixture.filters.copy(query = "different role")
+        val otherPage = fixture.page("X")
+        val other = DiscoverySnapshot(otherFilters, otherFilters, otherPage)
+        val originalA = DiscoverySnapshotCodec.encode(first).toString()
+        val originalB = DiscoverySnapshotCodec.encode(other).toString()
+        store.records["search-A"] = originalA
+        store.records["search-B"] = originalB
+
         suspendMain { current.attachPrivateSession(store, "search-A") }
-        main { current.editFilters { fixture.filters } }; search(current)
-        service.result = fixture.page("B", "C"); search(current)
-        assertEquals(1, current.state.value.newJobCount)
-        suspendMain { current.stopPrivateSession(flush = true); current.attachPrivateSession(store, "search-B") }
-        main { current.editFilters { fixture.filters } }; search(current)
-        assertFalse(current.state.value.hasSearchComparison); assertEquals(0, current.state.value.newJobCount)
-        val calls = service.requests.size
-        suspendMain { current.stopPrivateSession(flush = true); current.attachPrivateSession(store, "search-A") }
-        assertEquals(1, current.state.value.newJobCount); assertFalse(current.state.value.showNewOnly)
-        assertEquals(listOf(fixture.id("B"), fixture.id("C")), current.state.value.jobs.map { it.id })
-        assertEquals(calls, service.requests.size)
+        assertEquals(DiscoveryUiState(filters = fixture.filters.copy(sources = emptyList())), current.state.value)
+        assertEquals(originalA, current.exportSnapshot().toString())
+        assertEquals(listOf(fixture.id("C")), DiscoverySnapshotCodec.decode(current.exportSnapshot()).newResult!!.newIds)
+        suspendMain { current.attachPrivateSession(store, "search-B") }
+        assertEquals(DiscoveryUiState(filters = otherFilters.copy(sources = emptyList())), current.state.value)
+        assertEquals(originalB, current.exportSnapshot().toString())
+
+        val reopened = controller(service)
+        suspendMain { current.stopPrivateSession(flush = true); reopened.attachPrivateSession(store, "search-A") }
+        assertEquals(DiscoveryUiState(filters = fixture.filters.copy(sources = emptyList())), reopened.state.value)
+        assertEquals(originalA, reopened.exportSnapshot().toString())
+        assertEquals(mapOf("search-A" to originalA, "search-B" to originalB), store.records)
+        assertTrue(service.requests.isEmpty())
+        assertEquals(0, service.catalogCalls)
     }
     @Test fun failedSaveClearsUnsupportedMarkersAndRetainsTheLastPrivateFile() {
         val store = DiscoveryHistoryMemoryStore(); val service = DiscoveryHistoryService(); val current = controller(service)
@@ -369,7 +388,7 @@ class DiscoverySearchHistoryRegressionTest {
         store.failWrites = false; search(current)
         assertEquals(listOf(fixture.id("C")), current.state.value.newResult!!.newIds)
     }
-    @Test fun failedDefaultBoardRefreshRetainsResolvedIdentityAndRestoresHonestMarkers() {
+    @Test fun failedDefaultBoardRefreshKeepsResolvedIdentityInTheHiddenExport() {
         val store = DiscoveryHistoryMemoryStore(); val service = DiscoveryHistoryService(); val current = controller(service)
         suspendMain { current.attachPrivateSession(store, "search-A") }
         main { current.editFilters { it.copy(query = "care") } }; search(current)
@@ -379,10 +398,14 @@ class DiscoverySearchHistoryRegressionTest {
         service.result = fixture.page(board = fixture.OTHER, sourceStatus = "unavailable", sourceError = "Synthetic timeout")
         search(current)
         assertEquals(1, current.state.value.newJobCount); assertTrue(current.state.value.showNewOnly)
+        val calls = service.requests.toList()
         suspendMain { current.saveSearchNow(); current.stopPrivateSession(flush = true); current.attachPrivateSession(store, "search-A") }
-        assertEquals(1, current.state.value.newJobCount)
+        assertEquals(DiscoveryUiState(filters = DiscoveryFilters(query = "care")), current.state.value)
         assertEquals(listOf(fixture.BOARD), DiscoverySnapshotCodec.decode(current.exportSnapshot()).lastSearchSourceIds)
         assertEquals(before, current.exportSnapshot().toString())
+        assertEquals(before, store.records["search-A"])
+        assertEquals(calls, service.requests.toList())
+        assertEquals(0, service.catalogCalls)
     }
     @Test fun fullOutageRetainsRowsAndComparisonButBlocksTheOldMoreCursor() {
         val store = DiscoveryHistoryMemoryStore(); val service = DiscoveryHistoryService(); val current = controller(service)
@@ -409,7 +432,7 @@ class DiscoverySearchHistoryRegressionTest {
         assertTrue(current.state.value.newResult!!.newIds.isEmpty())
         assertEquals(calls + 1, service.requests.size)
     }
-    @Test fun laterPartialPageMarksOnlyItsBoardWithoutReplacingTheFirstPosting() {
+    @Test fun laterPartialPageKeepsTheFirstPostingAndArchivesItWithoutRestoringRows() {
         val store = DiscoveryHistoryMemoryStore(); val service = DiscoveryHistoryService(); val current = controller(service)
         val filters = fixture.filters.copy(sources = listOf(fixture.BOARD, fixture.OTHER))
         val first = fixture.combine(fixture.page("A", matched = 3, cursor = "page-2"),
@@ -432,9 +455,15 @@ class DiscoverySearchHistoryRegressionTest {
         assertEquals(originalB, jobs[1])
         assertFalse(jobs[2].stale)
         assertEquals("partial", current.state.value.status)
-        assertEquals(jobs, DiscoverySnapshotCodec.decode(current.exportSnapshot()).page!!.jobs)
+        val original = current.exportSnapshot().toString()
+        assertEquals(jobs, DiscoverySnapshotCodec.decode(JSONObject(original)).page!!.jobs)
+        val calls = service.requests.toList()
         suspendMain { current.stopPrivateSession(flush = true); current.attachPrivateSession(store, "retained-rows") }
-        assertEquals(jobs, current.state.value.jobs)
+        assertEquals(DiscoveryUiState(filters = filters.copy(sources = emptyList())), current.state.value)
+        assertEquals(original, current.exportSnapshot().toString())
+        assertEquals(original, store.records["retained-rows"])
+        assertEquals(calls, service.requests.toList())
+        assertEquals(0, service.catalogCalls)
     }
     @Test fun repeatedStaleRowCannotReplaceOriginalOrContaminateAnUnrelatedBoard() {
         val service = DiscoveryHistoryService(); val current = controller(service)
@@ -508,7 +537,7 @@ class DiscoverySearchHistoryRegressionTest {
             assertEquals(3, current.state.value.jobs.size); assertEquals(3, service.requests.size)
         }
     }
-    @Test fun resetClearsPriorComparisonWhileMoreIsSavingAndAfterRestart() {
+    @Test fun nearCapacityLegacyHistoryStaysHiddenAndExportableAcrossControllerRecreation() {
         val store = DiscoveryHistoryMemoryStore()
         val seed = baseline()
         val query = seed.history.searches.single()
@@ -516,44 +545,25 @@ class DiscoverySearchHistoryRegressionTest {
         val large = seed.history.copy(searches = listOf(query.copy(boards = listOf(
             board.copy(seenIds = board.seenIds + (0 until 997).map { fixture.id("old-$it") })))))
         assertEquals(999, large.searches.single().boards.single().seenIds.size)
-        store.records["search-cap"] = DiscoverySnapshotCodec.encode(DiscoverySnapshot(fixture.filters,
+        val original = DiscoverySnapshotCodec.encode(DiscoverySnapshot(fixture.filters,
             fixture.filters, fixture.page("A", "B"), large, seed.result, seed.sourceIds)).toString()
-        val service = DiscoveryHistoryService(fixture.page("B", "C", matched = 3, cursor = "page-2"))
+        store.records["search-cap"] = original
+        val service = DiscoveryHistoryService()
         val current = controller(service)
         suspendMain { current.attachPrivateSession(store, "search-cap") }
-        search(current)
-        assertEquals(listOf(fixture.id("C")), current.state.value.newResult!!.newIds)
-        assertEquals(1000, DiscoverySnapshotCodec.decode(current.exportSnapshot()).searchHistory!!.searches.single().boards.single().seenIds.size)
         main { current.setShowNewOnly(true) }
-        assertEquals(listOf(fixture.id("C")), current.state.value.visibleJobs.map { it.id })
-        val previousBytes = store.records.getValue("search-cap")
-        val entered = CountDownLatch(1); val release = CountDownLatch(1)
-        store.writeEntered = entered; store.writeRelease = release
-        service.result = fixture.page("D", matched = 3)
-        try {
-            main { current.search(more = true) }
-            assertTrue("Expected pending private write", entered.await(5, TimeUnit.SECONDS))
-            assertTrue(current.state.value.loadingMore)
-            assertFalse(current.state.value.hasSearchComparison)
-            assertFalse(current.state.value.showNewOnly)
-            assertTrue(current.state.value.newJobIds.isEmpty())
-            assertEquals(listOf(fixture.id("B"), fixture.id("C"), fixture.id("D")), current.state.value.visibleJobs.map { it.id })
-            assertEquals(previousBytes, store.records.getValue("search-cap"))
-        } finally {
-            store.writeRelease = null; store.writeEntered = null; release.countDown()
-        }
-        await { !current.state.value.loading }
-        val reset = current.state.value.newResult!!
-        assertTrue(reset.baselineReset); assertTrue(reset.coverageLimited)
-        assertTrue(reset.comparedSourceIds.isEmpty()); assertTrue(reset.newIds.isEmpty())
-        assertFalse(current.state.value.showNewOnly); assertEquals(3, current.state.value.visibleJobs.size)
-        val calls = service.requests.size
-        suspendMain { current.stopPrivateSession(flush = true); current.attachPrivateSession(store, "search-cap") }
-        assertEquals(reset, current.state.value.newResult); assertEquals(calls, service.requests.size)
-        assertFalse(current.state.value.hasSearchComparison); assertEquals(3, current.state.value.visibleJobs.size)
+        assertEquals(DiscoveryUiState(filters = fixture.filters.copy(sources = emptyList())), current.state.value)
+        val reopened = controller(service)
+        suspendMain { current.stopPrivateSession(flush = true); reopened.attachPrivateSession(store, "search-cap") }
+        assertEquals(DiscoveryUiState(filters = fixture.filters.copy(sources = emptyList())), reopened.state.value)
+        assertEquals(large, DiscoverySnapshotCodec.decode(reopened.exportSnapshot()).searchHistory)
+        assertEquals(original, reopened.exportSnapshot().toString())
+        assertEquals(original, store.records["search-cap"])
+        assertTrue(service.requests.isEmpty())
+        assertEquals(0, service.catalogCalls)
     }
 
-    @Test fun legacyResetMetadataIsNormalizedOnlyAfterValidationWithoutRewritingOnOpen() {
+    @Test fun validLegacyResetMetadataStaysUnchangedInExportWhileForgedMetadataIsRejected() {
         val seed = baseline()
         val compared = evaluate(seed.history, fixture.page("B", "C"), time = 2)
         val old = compared.result!!.copy(newIds = emptyList(), baselineReset = true, coverageLimited = false)
@@ -564,12 +574,15 @@ class DiscoverySearchHistoryRegressionTest {
         val store = DiscoveryHistoryMemoryStore(); store.records["legacy-cap"] = original
         val service = DiscoveryHistoryService(); val current = controller(service)
         suspendMain { current.attachPrivateSession(store, "legacy-cap") }
-        val actual = current.state.value.newResult!!
+        assertEquals(DiscoveryUiState(filters = fixture.filters.copy(sources = emptyList())), current.state.value)
+        assertEquals(original, current.exportSnapshot().toString())
+        suspendMain { current.saveSearchNow(); current.stopPrivateSession(flush = true) }
+        assertEquals(original, store.records.getValue("legacy-cap"))
+        assertTrue(service.requests.isEmpty())
+        assertEquals(0, service.catalogCalls)
+        val actual = DiscoveryHistoryPolicy.restoredResult(old)
         assertTrue(actual.baselineReset); assertTrue(actual.coverageLimited)
         assertTrue(actual.comparedSourceIds.isEmpty()); assertTrue(actual.newIds.isEmpty())
-        assertFalse(current.state.value.hasSearchComparison); assertFalse(current.state.value.showNewOnly)
-        assertEquals(2, current.state.value.visibleJobs.size)
-        assertEquals(original, store.records.getValue("legacy-cap")); assertTrue(service.requests.isEmpty())
         // A reset with fabricated new IDs must still fail the original strict codec.
         val forged = JSONObject(original)
         forged.getJSONObject("newResult").put("newIds", org.json.JSONArray(listOf(fixture.id("C"))))

@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 
+internal const val PUBLIC_EMPLOYER_BOARD_SEARCH_UNAVAILABLE = true
+
 @Composable
 internal fun JobsScreen(state: CareerUiState, model: CareerViewModel, add: () -> Unit, review: () -> Unit,
     profile: () -> Unit, connect: () -> Unit, settings: () -> Unit, section: Int, selectSection: (Int) -> Unit) {
@@ -58,6 +60,28 @@ private fun DiscoveryScreen(workspace: CareerUiState, model: CareerViewModel, pr
     val state by model.discovery.state.collectAsStateWithLifecycle()
     val controller = model.discovery
     val context = LocalContext.current
+    if (PUBLIC_EMPLOYER_BOARD_SEARCH_UNAVAILABLE) {
+        LazyColumn(Modifier.fillMaxSize().testTag("discovery-list"), contentPadding = PaddingValues(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            item { Heading("Job search options", "In-app employer-board search is unavailable while source display rights are reviewed.") }
+            item { Panel {
+                Text(l10n("CV matching is available only in the iPhone app. You can still save a job link yourself."),
+                    modifier = Modifier.testTag("discovery.sourceScope"))
+                OutlinedButton(onClick = saved, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(l10n("Open Saved"))
+                }
+            } }
+            if (state.searchRestoreBlocked && state.searchStorageError != null) item {
+                Panel {
+                    Text(l10n.message(state.searchStorageError.orEmpty()), color = MaterialTheme.colorScheme.error)
+                    OutlinedButton(onClick = controller::retrySavedSearch, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text(l10n("Retry opening saved search data"))
+                    }
+                }
+            }
+        }
+        return
+    }
     val keyboard = LocalSoftwareKeyboardController.current
     var chooseSources by remember { mutableStateOf(false) }
     var profileRolesExpanded by rememberSaveable(workspace.privateScope) { mutableStateOf(false) }
@@ -158,9 +182,6 @@ private fun DiscoveryScreen(workspace: CareerUiState, model: CareerViewModel, pr
                 TextButton(onClick = controller::cancelSearch, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(l10n("Cancel search")) }
             }
             Text(l10n("Only your search terms and filters are sent. Your profile and PDF are not used for discovery."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        item {
-            LinkedInSearchAction(state.filters.query, state.filters.location) { openLink(context, it) }
         }
         if (state.error != null) item {
             var nowMillis by remember(state.retryAtMillis) { mutableLongStateOf(System.currentTimeMillis()) }
@@ -280,21 +301,6 @@ private fun DiscoveryScreen(workspace: CareerUiState, model: CareerViewModel, pr
         }
     }
     if (chooseSources) DiscoverySourcesDialog(state, controller) { chooseSources = false }
-}
-
-@Composable
-internal fun LinkedInSearchAction(keywords: String, location: String, open: (String) -> Unit) {
-    val l10n = rememberCareerStrings()
-    val destination = runCatching { BoundaryPolicy.linkedinJobSearchURL(keywords, location) }.getOrNull()
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        OutlinedButton(onClick = { destination?.let(open) }, enabled = destination != null,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(l10n("Search LinkedIn")) }
-        Text(l10n("Opens LinkedIn with your keywords and location. LinkedIn manages its own sign-in and applications; opening a search does not submit an application."),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (destination == null) Text(l10n("Shorten the keywords or location to open LinkedIn search."),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("discovery.linkedinIssue"))
-    }
 }
 
 @Composable

@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 import Darwin
 import UserNotifications
 
@@ -269,6 +270,70 @@ private final class LifecycleSuite {
         scenarios += 1
     }
 
+    func reviewAnswerDraftLifecycle() async throws {
+        let job: [String: ApplicationValue] = ["id": .string("job-1"), "title": .string("Synthetic role"),
+            "company": .string("Fixture"), "url": .string("https://jobs.example/draft-role")]
+        var original = review("checkpoint-review")
+        var item = original["items"]!.array[0].object
+        item["job"] = .object(job)
+        original["items"] = .array([.object(item)])
+        var offeredReview = original
+        let service = TestService()
+        service.handle = { call in
+            guard call.route == "workspace" else { throw MobileApplicationError(message: "Unexpected application write") }
+            return self.workspace(3, jobs: [job], plans: [offeredReview])
+        }
+        let (store, folder, tokens) = try fixture(initial(), service: service)
+        let file = folder.appendingPathComponent("phone-draft.json")
+        let originalLoaded = await store.refresh()
+        try check(originalLoaded && store.resumeReview(original), "The existing application review can be opened")
+        let edited: [String: ApplicationValue] = ["comments": .string("Synthetic draft\nمسودة"), "consentMarketing": .bool(true)]
+        store.answers["job-1"] = edited
+        let beforeSave = service.calls.count
+        try check(store.keepReviewAnswerDraft() && service.calls.count == beforeSave,
+                  "Backgrounding saves the user's edits without contacting the service")
+        let saved = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: file))
+        try check(saved.reviewAnswerDrafts.count == 1 && saved.reviewAnswerDrafts.first?.answers == ["job-1": edited],
+                  "The protected phone file contains only the intended review answers")
+
+        let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+        let reopenedLoaded = await reopened.refresh()
+        try check(reopenedLoaded && reopened.resumeReview(original)
+                  && reopened.answers["job-1"] == edited && reopened.editedReviewAnswerJobIDs == ["job-1"],
+                  "The same active review restores the exact local edits after restart")
+        let approval = ApplicationReviewPolicy.approval(for: original, revision: 3)
+        let beforeApproval = service.calls.count
+        let submitted = await reopened.submitReviewed(approval: approval)
+        try check(approval != nil && !submitted && service.calls.count == beforeApproval,
+                  "The unupdated draft cannot authorize a submit request")
+
+        var otherAccount = saved
+        otherAccount.credentialAccount = "synthetic-different-account"
+        let (other, _, _) = try fixture(otherAccount, service: service)
+        let otherLoaded = await other.refresh()
+        try check(otherLoaded && other.resumeReview(original) && other.editedReviewAnswerJobIDs.isEmpty
+                  && other.answers["job-1"] == ["consentMarketing": .bool(false)],
+                  "An account change cannot restore private answers even when IDs coincide")
+        offeredReview["digest"] = .string("replacement-digest")
+        let (replacement, _, _) = try fixture(saved, service: service)
+        let replacementLoaded = await replacement.refresh()
+        try check(replacementLoaded && replacement.resumeReview(offeredReview)
+                  && replacement.editedReviewAnswerJobIDs.isEmpty
+                  && replacement.answers["job-1"] == ["consentMarketing": .bool(false)],
+                  "A changed review cannot inherit an older answer draft")
+
+        guard let id = original["id"]?.string, let digest = original["digest"]?.string else {
+            throw MobileApplicationError(message: "Invalid review fixture")
+        }
+        let beforeDiscard = service.calls.count
+        try check(reopened.discardReviewAnswerEdits(planID: id, digest: digest, context: reopened.workspaceActionContext)
+                  && reopened.editedReviewAnswerJobIDs.isEmpty && service.calls.count == beforeDiscard,
+                  "Discard removes the saved edit without contacting the service")
+        let discarded = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: file))
+        try check(discarded.reviewAnswerDrafts.isEmpty, "A discarded edit cannot reappear on the next restart")
+        scenarios += 1
+    }
+
     /// Exercise the real store while requests are suspended; no UI, credentials or network.
     func replacementReviewTransitions() async throws {
         let job: [String: ApplicationValue] = ["id": .string("job-1"), "url": .string("https://jobs.example/one"),
@@ -330,30 +395,87 @@ private final class LifecycleSuite {
             scenarios += 1
         }
 
-        // A failed Stop is still held locally and can be retried; original 409 approval-race checks remain unchanged.
-        do {
-            let service = TestService(), original = review("stop-not-acknowledged")
+        for outcome in ["not stopped", "stopped", "dispatch evidence", "blocked only"] {
+            let service = TestService(), id = "stop-not-acknowledged"
+            let workspaceID = "00000000-0000-4000-8000-000000000702"
+            let onlyBlocked = outcome == "blocked only"
+            let original = review(id, itemState: onlyBlocked ? "blocked" : "ready")
             let replacement = detailedReview("stop-retried")
-            var stopFails = true, plans = [original]
+            var stopFails = true, plans = onlyBlocked ? [] : [original]
+            var attempts: [[String: ApplicationValue]] = onlyBlocked ? [] : [[
+                "id": .string("attempt-stop"), "planId": .string(id), "jobId": .string("job-1"),
+                "url": job["url"]!, "state": .string("ready"), "dispatchCount": .number(0), "dispatchedAt": .null
+            ]]
+            service.journalMutations = true
             service.handle = { call in
                 if call.route == "stop" {
-                    if stopFails { throw URLError(.notConnectedToInternet) }
+                    if stopFails {
+                        if outcome == "stopped" || outcome == "dispatch evidence" {
+                            plans = []
+                            attempts[0]["state"] = .string("cancelled")
+                            if outcome == "dispatch evidence" { attempts[0]["dispatchCount"] = .number(1) }
+                        }
+                        throw URLError(.notConnectedToInternet)
+                    }
                     plans = []; return ["ok": .bool(true)]
                 }
-                if call.route == "prepare" { plans = [replacement]; return ["ok": .bool(true), "plan": .object(replacement)] }
-                return self.workspace(3, jobs: [job], plans: plans)
+                if call.route == "prepare" {
+                    if onlyBlocked && stopFails { return ["ok": .bool(true), "plan": .object(original)] }
+                    plans = [replacement]
+                    return ["ok": .bool(true), "plan": .object(replacement)]
+                }
+                return self.workspace(3, jobs: [job], attempts: attempts, plans: plans, workspace: workspaceID)
             }
-            let (store, _, _) = try fixture(initial(), service: service)
-            await store.refresh(); try check(store.resumeReview(original), "Failed-Stop fixture opens its original review")
+            var state = try initial(); state.workspaceID = workspaceID
+            let (store, _, _) = try fixture(state, service: service)
+            await store.refresh()
+            if onlyBlocked {
+                store.selected = ["job-1"]
+                await store.prepare(searchStillCurrent: { true })
+            } else {
+                try check(store.resumeReview(original), "The unacknowledged Stop fixture can open its original review")
+            }
+            try check(store.plan == original, "The original review opens before the update")
             store.answers["job-1"] = choices
+            let beforeStop = service.calls.count
             await store.prepare(replacingUnapprovedReview: true)
-            try check(store.plan == original && !store.busy && store.heldPlanIDs.contains("stop-not-acknowledged")
-                      && !service.calls.contains(where: { $0.route == "prepare" }),
-                      "An unacknowledged Stop preserves a visible held review and does not prepare another plan")
-            stopFails = false
-            await store.prepare(replacingUnapprovedReview: true)
-            try check(store.plan == replacement && !service.calls.contains(where: { $0.route == "submit" }),
-                      "Retrying the explicit Stop safely replaces the held unapproved review")
+            try check(store.plan == original && !store.busy && store.heldPlanIDs.contains(id) && store.reconciliationRequired
+                      && Array(service.calls.dropFirst(beforeStop)).map(\.route) == ["stop"],
+                      "An unacknowledged Stop records a pending operation and holds the original review")
+            if outcome == "not stopped" {
+                let context = store.workspaceActionContext
+                let stale = PhoneWorkspaceActionContext(scope: context.scope, connection: UUID(), content: context.content)
+                let digest = "digest-" + id, selection = store.selected, callCount = service.calls.count
+                store.answers["another-job"] = choices
+                try check(!store.discardReviewAnswerEdits(planID: id, digest: digest, context: stale)
+                          && !store.discardReviewAnswerEdits(planID: id, digest: "stale", context: context)
+                          && store.answers["job-1"] == choices,
+                          "An old discard confirmation cannot overwrite the current review answers")
+                try check(store.discardReviewAnswerEdits(planID: id, digest: digest, context: context)
+                          && store.answers["job-1"] == ["consentMarketing": .bool(false)]
+                          && store.answers["another-job"] == choices && store.plan == original
+                          && store.selected == selection && store.heldPlanIDs.contains(id) && store.reconciliationRequired
+                          && service.calls.count == callCount,
+                          "Discard restores only the visible review answers without changing selection, Stop or the service")
+                store.answers["job-1"] = choices
+            }
+            let beforeCheck = service.calls.count
+            var stoppedReview: String?
+            let checked = await store.refresh(onVerifiedStoppedReviewUpdate: { stoppedReview = $0 })
+            let retainsOriginal = outcome == "not stopped" || onlyBlocked
+            try check(checked && !store.reconciliationRequired && store.answers["job-1"] == choices
+                      && stoppedReview == (outcome == "stopped" ? id : nil)
+                      && store.plan == (retainsOriginal ? original : nil)
+                      && Array(service.calls.dropFirst(beforeCheck)).map(\.route) == ["workspace"],
+                      "Checking the old review reads the workspace and reports only a verified, never-dispatched Stop: \(outcome)")
+            if retainsOriginal {
+                stopFails = false
+                await store.prepare(replacingUnapprovedReview: true)
+                try check(store.plan == replacement && service.calls.filter { $0.route == "stop" }.count == 2,
+                          "An explicit guarded retry can update the same checked review")
+            }
+            try check(!service.calls.contains(where: { $0.route == "submit" || $0.route == "advance" }),
+                      "Checking status and updating a review never approve or dispatch it")
             scenarios += 1
         }
 
@@ -1198,18 +1320,22 @@ private final class LifecycleSuite {
         selected.firstName = "Example"; selected.email = "example@example.invalid"
         try selected.selectResume(pdf, filename: "Synthetic-A.pdf")
         selected.cvSections = sections
+        let linkedInHistory = [CVProfileSection(title: "Education", text: "Synthetic LinkedIn education")]
+        selected.linkedInSections = linkedInHistory
 
         var legacy = try JSONSerialization.jsonObject(with: JSONEncoder().encode(selected)) as! [String: Any]
         legacy.removeValue(forKey: "cvSections")
+        legacy.removeValue(forKey: "linkedInSections")
         let oldProfile = try JSONDecoder().decode(PhoneApplicationProfile.self, from: JSONSerialization.data(withJSONObject: legacy))
-        try check(oldProfile.cvSections.isEmpty && oldProfile.resumeSHA256 == selected.resumeSHA256,
+        try check(oldProfile.cvSections.isEmpty && oldProfile.linkedInSections.isEmpty && oldProfile.resumeSHA256 == selected.resumeSHA256,
                   "A pre-sections phone profile still decodes with an empty section list")
         var samePDF = selected
         try samePDF.selectResume(pdf, filename: "Renamed-A.pdf")
         try check(samePDF.cvSections == sections, "Selecting identical PDF bytes keeps its edited sections")
         var replacement = selected
         try replacement.selectResume(pdf + Data("\n% synthetic replacement".utf8), filename: "Synthetic-B.pdf")
-        try check(replacement.cvSections.isEmpty, "A different PDF clears the prior PDF's sections")
+        try check(replacement.cvSections.isEmpty && replacement.linkedInSections == linkedInHistory,
+                  "Replacing the application CV keeps the separately imported LinkedIn history")
         var removed = selected; removed.removeResume()
         try check(removed.cvSections.isEmpty, "Removing the PDF clears its sections")
         var metadataOnly = selected; metadataOnly.adoptResumeMetadata(from: selected)
@@ -1217,8 +1343,13 @@ private final class LifecycleSuite {
                   "Acknowledging metadata for the same PDF keeps private sections")
         metadataOnly.adoptResumeMetadata(from: replacement)
         try check(metadataOnly.cvSections.isEmpty, "Adopting a different service PDF clears old sections")
-        try check(selected.payload()["cvSections"] == nil,
-                  "Private CV sections do not enter the strict hosted profile payload")
+        try check(selected.payload()["cvSections"] == nil && selected.payload()["linkedInSections"] == nil,
+                  "Private CV and LinkedIn sections do not enter the hosted profile payload")
+        let linkedIn = LinkedInProfileSuggestion(.object(["source": .string("linkedin"), "givenName": .string("Example"),
+            "familyName": .string("Person"), "verifiedEmail": .string("example@example.invalid")]))!
+        try check(linkedIn.fillingAfterCV(into: selected).lastName == "Person", "LinkedIn may fill a missing field after CV import")
+        var conflicting = selected; conflicting.email = "different@example.invalid"
+        try check(linkedIn.fillingAfterCV(into: conflicting) == conflicting, "LinkedIn contacts are not combined when e-mails disagree")
         scenarios += 1
 
         do {
@@ -1334,12 +1465,13 @@ private final class LifecycleSuite {
                       && (extensionFields["cvSections"] as? [[String: String]])?.count == sections.count,
                       "Portable export keeps sections in the iPhone extension without changing the common profile contract")
             let imported = try JSONDecoder().decode(PhoneWorkspaceBackup.self, from: encoded).draft.profile
-            try check(imported.cvSections == sections && imported.resumeData == pdf,
+            try check(imported.cvSections == sections && imported.linkedInSections == linkedInHistory && imported.resumeData == pdf,
                       "A backup with verified PDF bytes restores exact bilingual and literal markup text")
             let (importStore, _, _) = try fixture(PhoneApplicationState(), service: TestService())
             let merged = importStore.mergeBackup(try JSONDecoder().decode(PhoneWorkspaceBackup.self, from: encoded),
                                                  context: importStore.workspaceActionContext)
-            try check(merged && importStore.profile.cvSections == sections && importStore.profile.resumeData == pdf,
+            try check(merged && importStore.profile.cvSections == sections && importStore.profile.linkedInSections == linkedInHistory
+                      && importStore.profile.resumeData == pdf,
                       "The actual phone import retains sections only with its verified PDF")
             var tampered = wire
             var extensions = tampered["extensions"] as! [String: Any]
@@ -1361,12 +1493,176 @@ private final class LifecycleSuite {
         }
     }
 
+    func retainedSearchCVLifecycle() throws {
+        let service = TestService()
+        var state = try initial()
+        try state.profile.selectResume(SyntheticPDF.onePage, filename: "Application CV.pdf")
+        let originalProfile = state.profile
+        let other = PhoneRecordScope(origin: service.origin.absoluteString, workspaceID: "workspace-b")
+        var otherState = PhoneApplicationState()
+        otherState.serviceAddress = other.origin
+        otherState.workspaceID = other.workspaceID
+        state.workspaceDrafts = [otherState.activeDraft]
+        let (store, folder, _) = try fixture(state, service: service)
+        var profile = originalProfile; profile.city = "Riyadh"
+        var searchProfile = PhoneApplicationProfile()
+        searchProfile.targetRoles = "Software Engineer"
+        searchProfile.headline = "Platform Engineer"
+        searchProfile.city = "Jeddah"; searchProfile.country = "SA"
+        searchProfile.email = "synthetic-private@example.invalid"
+        let sourceName = "Original CV.txt"
+        let bytes = Data("Synthetic CV retention check".utf8)
+        let firstContext = store.editContext
+        try check(store.searchCVFilename == nil && store.savedCVSearch == nil, "A legacy workspace has no retained search CV")
+        store.profileEditing = true
+        try check(!store.keepCVImport(profile, sourceName: sourceName, sourceBytes: bytes, searchProfile: searchProfile,
+                                      isPartial: true, context: firstContext, originalProfile: originalProfile)
+                  && store.searchCVFilename == nil, "An open profile editor prevents the CV import from mutating its draft")
+        store.profileEditing = false
+        try check(store.keepCVImport(profile, sourceName: sourceName, sourceBytes: bytes, searchProfile: searchProfile,
+                                     isPartial: true, context: firstContext, originalProfile: originalProfile),
+                  "The search original and resulting application profile persist together")
+        try check(service.calls.isEmpty && store.profile.resumeData == SyntheticPDF.onePage
+                  && store.profile.resumeName == "Application CV.pdf" && store.profile.firstName == originalProfile.firstName,
+                  "Retention does not contact the account or displace its existing PDF or manual fields")
+        let persisted = try storedDraft(folder)
+        try check(persisted.searchCV?.bytes == bytes && persisted.searchCV?.filename == sourceName,
+                  "The phone draft stores exact original bytes and filename")
+        var switched = persisted
+        let server = try ApplicationServerProfile(self.server(3))
+        switched.connect(address: service.origin.absoluteString, workspace: "workspace-c", account: "other-token", server: server)
+        try check(switched.searchCV == nil && switched.workspaceDrafts.first { $0.scope == persisted.recordScope }?.searchCV?.bytes == bytes,
+                  "Pairing a new workspace parks the source bytes in the original scope only")
+        var conflicting = persisted
+        conflicting.receive(try ApplicationServerProfile(self.server(4)))
+        let (conflictStore, conflictFolder, _) = try fixture(conflicting, service: service)
+        try check(conflictStore.profileHasConflict
+                  && !conflictStore.keepCVImport(profile, sourceName: "Conflict.txt", sourceBytes: bytes, searchProfile: searchProfile,
+                                                isPartial: false, context: conflictStore.editContext, originalProfile: profile)
+                  && (try storedDraft(conflictFolder)).searchCV?.filename == sourceName,
+                  "An unresolved server profile conflict preserves the previously saved search CV")
+        let reopened = NativeApplicationsStore(folder: folder, credentials: TestTokens(),
+                                               clientFactory: { _, _ in service })
+        let saved = reopened.savedCVSearch
+        searchProfile.email = ""
+        try check(reopened.searchCVFilename == sourceName && saved?.isPartial == true && saved?.profile == searchProfile,
+                  "Cold reload retrieves only the four search fields and partial flag")
+        if let backupURL = reopened.exportWorkspace(context: reopened.workspaceActionContext) {
+            defer { try? FileManager.default.removeItem(at: backupURL) }
+            let backup = try JSONDecoder().decode(PhoneWorkspaceBackup.self, from: Data(contentsOf: backupURL))
+            try check(backup.draft.searchCV == nil && backup.draft.profile.resumeData == SyntheticPDF.onePage,
+                      "The portable backup excludes the search file and preserves normal application PDF export")
+        } else {
+            try check(false, "The local workspace backup can be created")
+        }
+        try check(!store.keepCVImport(originalProfile, sourceName: "Stale.txt", sourceBytes: bytes,
+                                      searchProfile: searchProfile, isPartial: false, context: firstContext,
+                                      originalProfile: originalProfile) && store.searchCVFilename == sourceName,
+                  "A profile edited after capture rejects the stale import")
+        try check(!store.keepCVImport(profile, sourceName: "../unsafe.txt", sourceBytes: bytes,
+                                      searchProfile: searchProfile, isPartial: false, context: store.editContext,
+                                      originalProfile: profile) && store.searchCVFilename == sourceName,
+                  "An invalid filename leaves the original untouched")
+        let oversized = Data(count: MobileApplicationPolicy.maximumSearchCVBytes + 1)
+        try check(!store.keepCVImport(profile, sourceName: "Too large.txt", sourceBytes: oversized,
+                                      searchProfile: searchProfile, isPartial: false, context: store.editContext,
+                                      originalProfile: profile) && store.searchCVFilename == sourceName,
+                  "An oversized replacement leaves the original untouched")
+        let blocked = try blockedDraftFile(folder)
+        let writeSucceeded = store.removeSearchCV(context: store.editContext)
+        try restoreBlockedDraftFile(folder, backup: blocked)
+        try check(!writeSucceeded && store.searchCVFilename == sourceName && (try storedDraft(folder)).searchCV?.bytes == bytes,
+                  "An atomic write failure preserves the original on disk and in memory")
+        try check(reopened.openPhoneWorkspace(other, context: reopened.workspaceActionContext)
+                  && reopened.searchCVFilename == nil && reopened.savedCVSearch == nil,
+                  "The restored second workspace does not inherit the original or search fields")
+        try check(!reopened.removeSearchCV(context: firstContext), "A stale workspace context cannot remove a CV")
+        try check(reopened.openPhoneWorkspace(state.recordScope, context: reopened.workspaceActionContext)
+                  && reopened.searchCVFilename == sourceName, "The parked workspace reloads its own original")
+        try check(reopened.removeSearchCV(context: reopened.editContext) && reopened.savedCVSearch == nil
+                  && reopened.profile.resumeData == SyntheticPDF.onePage,
+                  "Removing the search CV leaves the saved application PDF untouched")
+        try check(reopened.keepCVImport(reopened.profile, sourceName: sourceName, sourceBytes: bytes,
+                                        searchProfile: searchProfile, isPartial: false, context: reopened.editContext,
+                                        originalProfile: reopened.profile)
+                  && reopened.clearWorkspaceOnPhone(context: reopened.workspaceActionContext)
+                  && reopened.searchCVFilename == nil && (try storedDraft(folder)).searchCV == nil,
+                  "Clearing a workspace deletes its local search original")
+
+        let malformed = Data("%PDF-1.7\nThis synthetic byte sequence is malformed.".utf8)
+        let malformedIssue = MobileApplicationPolicy.resumeError(malformed, filename: "Malformed.pdf")
+        try check(malformedIssue != nil && malformedIssue?.contains("password") == false,
+                  "A corrupt PDF is reported as unreadable rather than password protected")
+        let encryptedData = CFDataCreateMutable(nil, 0)!
+        let consumer = CGDataConsumer(data: encryptedData)!
+        var box = CGRect(x: 0, y: 0, width: 612, height: 792)
+        let options = [kCGPDFContextUserPassword as String: "synthetic-reader",
+                       kCGPDFContextOwnerPassword as String: "synthetic-owner"] as CFDictionary
+        let pdf = CGContext(consumer: consumer, mediaBox: &box, options)!
+        pdf.beginPDFPage(nil); pdf.endPDFPage(); pdf.closePDF()
+        try check(MobileApplicationPolicy.resumeError(encryptedData as Data, filename: "Locked.pdf")?.contains("password") == true,
+                  "An actual encrypted PDF keeps the password-specific error")
+        scenarios += 1
+    }
+
+    func unpairedSearchCVLifecycle() async throws {
+        let service = TestService()
+        service.handle = { call in
+            if call.route == "session" {
+                return ["sessionToken": .string("fixture-token"), "workspaceId": .string("workspace-a"), "profile": .object(self.server(3))]
+            }
+            return self.workspace(3)
+        }
+        let (guest, folder, tokens) = try fixture(PhoneApplicationState(), service: service)
+        var criteria = PhoneApplicationProfile(); criteria.targetRoles = "Accountant"; criteria.city = "Riyadh"
+        let name = "Guest CV.txt", bytes = Data("Fictional accounting CV".utf8)
+        try check(guest.keepCVImport(guest.profile, sourceName: name, sourceBytes: bytes, searchProfile: criteria,
+                                     isPartial: true, context: guest.editContext, originalProfile: guest.profile),
+                  "A guest can keep a search CV without editing an application profile")
+        let original = try storedDraft(folder).searchCV
+        let paired = await guest.connect(address: service.origin.absoluteString, code: "PAIR")
+        try check(paired && guest.searchCVFilename == nil && guest.unpairedDraftSummary?.searchCVFilename == name
+                  && guest.unpairedDraftSummary?.hasProfile == false,
+                  "Pairing offers a search-only guest draft for review and keeps it out of the linked workspace")
+        let callsAfterPairing = service.calls.count
+        func reopen() -> NativeApplicationsStore { NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service }) }
+        let linked = reopen()
+        try check(linked.savedCVSearch == nil && linked.unpairedDraftSummary?.searchCVFilename == name,
+                  "Leaving the copy unconfirmed keeps the file separate across restart")
+        let linkedProfile = linked.profile, stale = linked.workspaceActionContext
+        let otherName = "Linked CV.txt"
+        try check(linked.keepCVImport(linkedProfile, sourceName: otherName, sourceBytes: Data("Own fictional CV".utf8),
+                                      searchProfile: linkedProfile, isPartial: false, context: linked.editContext, originalProfile: linkedProfile),
+                  "The linked workspace can retain its own search CV while a copy confirmation is pending")
+        let ownCV = try storedDraft(folder).searchCV
+        try check(!linked.importUnpairedDraft(context: stale) && linked.importUnpairedDraft(context: linked.workspaceActionContext)
+                  && (try storedDraft(folder)).searchCV == ownCV && linked.searchCVFilename == otherName,
+                  "A stale copy is refused and a fresh copy preserves the linked workspace's existing original")
+        try check(linked.removeSearchCV(context: linked.editContext) && linked.importUnpairedDraft(context: linked.workspaceActionContext),
+                  "A confirmed copy fills an empty search CV slot")
+        let persisted = try storedDraft(folder), cold = reopen()
+        try check(original?.bytes == bytes && persisted.searchCV == original
+                  && persisted.workspaceDrafts.first(where: { $0.scope.isLocal })?.searchCV == original,
+                  "Both workspaces keep the same complete guest file, identity and extracted search fields")
+        try check(cold.searchCVFilename == name && cold.savedCVSearch?.profile == criteria && cold.savedCVSearch?.isPartial == true
+                  && cold.profile == linkedProfile && !cold.profileNeedsSync && service.calls.count == callsAfterPairing,
+                  "Cold Find jobs from my CV has its saved search data without touching the linked profile or calling the service")
+        let (fileImport, _, _) = try fixture(PhoneApplicationState(), service: service)
+        let backup = PhoneWorkspaceBackup(draft: persisted.activeDraft, records: [], recordDrafts: [], submissionHolds: [])
+        try check(fileImport.mergeBackup(backup, context: fileImport.workspaceActionContext) && fileImport.savedCVSearch == nil,
+                  "A separate backup import cannot opt into copying private search CV bytes")
+        scenarios += 1
+    }
+
     func run() async throws {
+        try retainedSearchCVLifecycle()
+        try await unpairedSearchCVLifecycle()
         try await cvSectionsLifecycle()
         try await tokenCleanupTransactions()
         try await blankPairingCodeRejection()
         try await expiredConnectionKeepsDrafts()
         try await linkedInSuggestionLifecycle()
+        try await reviewAnswerDraftLifecycle()
         try await replacementReviewTransitions()
         try await savedComparisonLifecycle()
         // Both keyboard commas describe the same lists in sharing, shortcuts and portable backups.
@@ -1474,7 +1770,7 @@ private final class LifecycleSuite {
             }
             let (store, _, _) = try fixture(state, service: service)
             _ = await store.connect(address: "https://first.example", code: "PAIR")
-            try check(store.profile.firstName.isEmpty && store.profile.resumeData == nil && store.hasUnpairedDraft,
+            try check(store.profile.firstName.isEmpty && store.profile.resumeData == nil && store.unpairedDraftSummary != nil,
                       "Connecting leaves the original unpaired profile and PDF separate")
             let stale = store.workspaceActionContext
             _ = store.keepOpportunityDraft(PhoneOpportunityDraft(title: "A newer edit"))
@@ -1501,7 +1797,7 @@ private final class LifecycleSuite {
                       "Future backup schema cannot alter a phone workspace")
             try check(store.clearWorkspaceOnPhone(context: store.workspaceActionContext) && store.profile.firstName.isEmpty && !store.connected,
                       "Explicit local clear disables the connection and removes only this scope's personal draft")
-            try check(store.hasUnpairedDraft, "Clearing the connected scope preserves the separate unpaired original")
+            try check(store.unpairedDraftSummary != nil, "Clearing the connected scope preserves the separate unpaired original")
             try check(store.mergeBackup(backup, context: store.workspaceActionContext) && store.profile.firstName == local.firstName,
                       "The exported backup restores the local draft without reconnecting or approving anything")
             try check(!service.calls.contains(where: { ["profile", "submit", "advance"].contains($0.route) }),
@@ -1668,7 +1964,8 @@ private final class LifecycleSuite {
             let (store, _, _) = try fixture(try initial(), service: service)
             await store.refresh()
             try check(store.resumeReview(crossed), "The synthetic review can be inspected")
-            let submitted = await store.submitReviewed()
+            let approval = ApplicationReviewPolicy.approval(for: crossed, revision: store.revision)
+            let submitted = await store.submitReviewed(approval: approval)
             try check(!submitted && store.message == "This review no longer matches the prepared jobs. No application was sent."
                       && !service.calls.contains { $0.route == "submit" },
                       "Direct approval of contradictory posting links makes no submission request")
@@ -1709,7 +2006,7 @@ private final class LifecycleSuite {
             await store.refresh()
             try check(store.supportsApprovedJobIDs && store.resumeReview(plan), "The iPhone reads the exact-job approval capability")
             let stale = await store.submitReviewed(approval: initialConsent)
-            let empty = await store.submitReviewed()
+            let empty = await store.submitReviewed(approval: nil)
             try check(!stale && !empty && !service.calls.contains { $0.route == "submit" },
                       "An earlier or absent consent sends no request after the eligible set changes")
             plan["approvalGeneration"] = .number(1)
@@ -1773,7 +2070,8 @@ private final class LifecycleSuite {
             await store.refresh(); store.selected = ["job-1"]; await store.prepare()
             try check(store.plan == ready && service.calls.first(where: { $0.route == "prepare" })?.body?["reviewSchema"] == .number(3),
                       "Preparing with LinkedIn advertises the review field and retains the exact visible plan")
-            let submitted = await store.submitReviewed()
+            let approval = ApplicationReviewPolicy.approval(for: ready, revision: store.revision)
+            let submitted = await store.submitReviewed(approval: approval)
             try check(submitted && service.calls.first(where: { $0.route == "submit" })?.body?["reviewSchema"] == .number(3),
                       "Approval explicitly supports the LinkedIn field in the exact reviewed payload")
             try check(service.calls.filter { $0.route == "submit" }.count == 1, "LinkedIn approval never creates an extra submission")
@@ -1786,7 +2084,8 @@ private final class LifecycleSuite {
             let (store, _, _) = try fixture(initial(), service: service)
             await store.refresh()
             try check(!store.resumeReview(plan), "An omitted, different or malformed LinkedIn summary cannot be reopened for approval")
-            let submitted = await store.submitReviewed()
+            let approval = ApplicationReviewPolicy.approval(for: plan, revision: store.revision)
+            let submitted = await store.submitReviewed(approval: approval)
             try check(!submitted && !service.calls.contains(where: { $0.route == "submit" }), "Unsafe LinkedIn review data produces no application approval")
             scenarios += 1
         }
@@ -2125,7 +2424,8 @@ private final class LifecycleSuite {
             let preparing = Task { await store.prepare(searchStillCurrent: { searchDestinationOpen }) }
             try await waitUntil { refreshGate.started }
             searchDestinationOpen = false
-            let submittedWhileUnowned = await store.submitReviewed()
+            let approval = ApplicationReviewPolicy.approval(for: returned, revision: store.revision)
+            let submittedWhileUnowned = await store.submitReviewed(approval: approval)
             let earlyPosts = service.calls.filter { $0.route == "submit" }.count
             try check(!submittedWhileUnowned && earlyPosts == 0,
                       "A Search plan awaiting its final owner check must reject explicit Submit (observed \(earlyPosts) POSTs)")
@@ -2143,17 +2443,20 @@ private final class LifecycleSuite {
                 "Post-refresh cleanup stops only its exact unapproved plan and sends nothing")
             scenarios += 1
         }
-        for approvalAttempt in [false, true] {
+        for action in ["dismiss", "approve", "update choices", "interrupted update"] {
             let service = TestService()
             let job: [String: ApplicationValue] = ["id": .string("job-1"), "url": .string("https://jobs.example/one"),
                 "title": .string("Role"), "company": .string("Fixture")]
-            let returned = review("current-search-review")
+            var nextReviewID = "current-search-review"
             var plans: [[String: ApplicationValue]] = []
             var readyAttempts: [[String: ApplicationValue]] = []
+            var interruptPrepare = false
             service.handle = { call in
                 if call.route == "prepare" {
+                    if interruptPrepare { throw URLError(.networkConnectionLost) }
+                    let returned = self.review(nextReviewID)
                     plans = [returned]
-                    readyAttempts = [["id": .string("ready-attempt"), "planId": .string("current-search-review"),
+                    readyAttempts = [["id": .string("ready-attempt"), "planId": .string(nextReviewID),
                                       "state": .string("ready"), "dispatchCount": .number(0)]]
                     return ["ok": .bool(true), "plan": .object(returned)]
                 }
@@ -2175,17 +2478,40 @@ private final class LifecycleSuite {
                 "A current Search review opens after its workspace read confirms an unsubmitted ready attempt")
             try check(!service.calls.contains { $0.route == "stop" || $0.route == "submit" },
                       "Preparing a valid Search review does not stop it or submit an application")
+            if action == "interrupted update" {
+                interruptPrepare = true
+                let answer: [String: ApplicationValue] = ["consentMarketing": .bool(false)]
+                store.answers["job-1"] = answer
+                var stoppedID: String?
+                await store.prepare(replacingUnapprovedReview: true, onInterruptedReplacement: { stoppedID = $0 })
+                try check(stoppedID == "current-search-review" && store.plan == nil && store.selected == ["job-1"]
+                          && store.answers["job-1"] == answer,
+                          "An interrupted replacement reports the acknowledged Stop to the current Search owner and keeps its answer")
+                try check(service.calls.filter { $0.method == "POST" }.map(\.route) == ["prepare", "stop", "prepare"],
+                          "An interrupted replacement makes no automatic retries or submission requests")
+                scenarios += 1
+                continue
+            }
+            if action == "update choices" {
+                nextReviewID = "updated-search-review"
+                store.answers["job-1"] = ["consentMarketing": .bool(false)]
+                await store.prepare(replacingUnapprovedReview: true)
+                try check(store.plan?["id"]?.string == nextReviewID,
+                          "Answer edits can replace the still-current Search review")
+            }
             searchDestinationOpen = false
-            if approvalAttempt {
-                let submitted = await store.submitReviewed()
+            if action != "dismiss" {
+                let approval = store.plan.flatMap { ApplicationReviewPolicy.approval(for: $0, revision: store.revision) }
+                let submitted = await store.submitReviewed(approval: approval)
                 try check(!submitted, "A Search review cannot be approved after its owner closes")
             } else {
                 let retired = await store.retireLostSearchReview()
                 try check(retired, "Search dismissal retires only its own unapproved review")
             }
-            try check(store.plan == nil && service.calls.filter { $0.route == "stop" }.count == 1
-                && service.calls.contains { $0.route == "stop" && $0.body?["planId"]?.string == "current-search-review"
-                    && $0.body?["onlyIfUnapproved"] == .bool(true) }
+            let stops = service.calls.filter { $0.route == "stop" }
+            let expectedStops = action == "update choices" ? ["current-search-review", nextReviewID] : [nextReviewID]
+            try check(store.plan == nil && stops.compactMap { $0.body?["planId"]?.string } == expectedStops
+                && stops.allSatisfy { $0.body?["onlyIfUnapproved"] == .bool(true) }
                 && !service.calls.contains { $0.route == "submit" || $0.route == "advance" },
                 "A once-current Search review is held and stopped after dismissal without an approval POST")
             scenarios += 1
@@ -2243,16 +2569,21 @@ private final class LifecycleSuite {
         // Background checkpointing preserves edits; an explicit discard adopts the latest server version.
         do {
             let service = TestService(); service.handle = { _ in self.workspace(4, name: "Latest service") }
-            let (store, _, _) = try fixture(initial(), service: service)
+            var state = try initial()
+            let originalSections = [CVProfileSection(title: "Education", text: "Original synthetic history")]
+            state.profile.linkedInSections = originalSections
+            let (store, _, _) = try fixture(state, service: service)
             let context = store.editContext, original = store.profile
             var changed = original; changed.firstName = "Unsaved editor"; try changed.selectResume(pdf, filename: "Background.pdf")
+            changed.linkedInSections += [CVProfileSection(title: "Experience", text: "Checkpointed synthetic import")]
             try check(store.keepProfileDraft(changed, context: context), "Background checkpoint saves exact editor state locally")
             await store.refresh()
             try check(store.profile.firstName == "Unsaved editor" && store.profile.resumeData == pdf && store.revision == 3, "Background refresh preserves checkpointed fields, CV, and base")
-            let approved = await store.submitReviewed()
+            let approved = await store.submitReviewed(approval: nil)
             try check(!approved && !service.calls.contains(where: { $0.route == "submit" }), "Pending draft cannot approve an old review")
             try check(store.discardCheckpoint(restoring: original, wasDirty: false, context: context), "Explicit discard can resolve a checkpoint")
             try check(store.profile.firstName == "Latest service" && store.revision == 4 && !store.profileNeedsSync, "Discard uses current service profile instead of reverting its newer revision")
+            try check(store.profile.linkedInSections == originalSections, "Discard restores local LinkedIn history from the original draft")
             scenarios += 1
         }
         // An interrupted invalid replacement checkpoints the pending PDF, then relaunch restores its exact file.
@@ -2593,7 +2924,8 @@ private final class LifecycleSuite {
                   && ApplicationCVDetails(attempt: attemptA).profileRevision == 3,
                   "The earlier attempt keeps CV-A and its reviewed revision after the current profile becomes CV-B")
         try check(!store.resumeReview(planA), "Historical filename visibility does not make a stale review approvable")
-        let staleSubmit = await store.submitReviewed()
+        let staleApproval = ApplicationReviewPolicy.approval(for: planA, revision: 3)
+        let staleSubmit = await store.submitReviewed(approval: staleApproval)
         try check(!staleSubmit && !service.calls.contains { $0.route == "submit" }, "The stale review sends no approval request")
         store.selected = ["cv-job-b"]; await store.prepare()
         try check(store.plan == planB && ApplicationCVDetails(reviewItem: store.plan!["items"]!.array[0].object, plan: store.plan!).resumeName == "CV-B.pdf",
@@ -2906,7 +3238,8 @@ private final class LifecycleSuite {
         try check(store.attempts.first { $0["id"]?.string == "cv-attempt-a" }.map(ApplicationCVDetails.init(attempt:))?.resumeName == "CV-A.pdf",
                   "The unsent attempt keeps the CV-A filename after the profile becomes CV-B")
         let staleResume = store.resumeReview(planA)
-        let staleSubmit = await store.submitReviewed()
+        let staleApproval = ApplicationReviewPolicy.approval(for: planA, revision: 3)
+        let staleSubmit = await store.submitReviewed(approval: staleApproval)
         try check(!staleResume && !staleSubmit
                   && !service.calls.contains { $0.route == "submit" || $0.route == "advance" },
                   "The stale CV-A review cannot be approved or continued")
@@ -3618,6 +3951,21 @@ private final class LifecycleSuite {
                 "Connecting and its refresh keep both saved notes and stages for one posting")
             try check(store.savedDetailOpportunity(id: "local-record-job", rememberedIdentity: local.identity) == nil,
                 "An open phone bookmark does not switch to the workspace note while both records remain")
+            let bookmark = store.savedBookmark(for: serviceURL)
+            guard let bookmark, let key = store.savedComparisonKey(for: bookmark),
+                  let localRowID = localRow["id"]?.string else {
+                throw MobileApplicationError(message: "The scoped saved bookmark fixtures need both row identities")
+            }
+            try check(key.rowID == "service-designer" && key.recordScope == destinationScope
+                && store.savedDetailOpportunity(id: localRowID, rememberedIdentity: key.identity, rememberedOwner: key.owner,
+                                                rememberedRecordScope: key.recordScope)?["id"]?.string == key.rowID,
+                "A stale row identifier binds to the exact posting in the captured workspace rather than the other person's same-link record")
+            try check(store.savedDetailOpportunity(id: key.rowID, rememberedIdentity: unrelated.identity, rememberedOwner: key.owner,
+                                                   rememberedRecordScope: key.recordScope) == nil,
+                "A reused row identifier never opens another posting")
+            try check(store.savedDetailOpportunity(id: key.rowID, rememberedIdentity: unrelated.identity,
+                                                   rememberedOwner: key.owner)?["id"]?.string == key.rowID,
+                "A list-opened detail still follows its selected row when a refresh changes that row's link")
             var edited = PhoneRecordDraft(store.currentRecord(for: serviceRow)); edited.note = "Saved only on the workspace row"
             try check(store.saveRecord(edited, context: store.recordEditContext(for: serviceRow)!, now: now)
                 && store.currentRecord(for: serviceRow)?.note == edited.note
@@ -3935,10 +4283,11 @@ private final class LifecycleSuite {
             showReview = true; await store.refresh()
             try check(!store.removeLocalJob(captured) && store.jobs.count == 1, "A newly linked review prevents a stale removal confirmation")
             try check(store.resumeReview(ready), "An untouched review is initially resumable")
+            let approval = ApplicationReviewPolicy.approval(for: ready, revision: store.revision)
             var draft = PhoneRecordDraft(); draft.stage = .applied
             try check(store.saveRecord(draft, context: store.recordEditContext(for: localJob)!, now: now) && store.plan == nil, "Marking an external application invalidates its current unapproved review")
             try check(!store.resumeReview(ready), "The same recovered review cannot be approved after a private applied mark")
-            let submitted = await store.submitReviewed()
+            let submitted = await store.submitReviewed(approval: approval)
             try check(!submitted && !service.calls.contains(where: { $0.route == "submit" }), "A new manual applied mark produces no approval or submission request")
             scenarios += 1
         }
@@ -4032,7 +4381,11 @@ private final class LifecycleSuite {
             try check(refreshed && store.submissionAvailable == permitted && store.resumeReview(ready),
                       "The capability gate is exercised with a valid current ready review and synchronized profile")
             let before = try Data(contentsOf: folder.appendingPathComponent("phone-draft.json"))
-            let approved = await store.submitReviewed()
+            let withoutApproval = await store.submitReviewed(approval: nil)
+            try check(!withoutApproval && store.plan == ready && service.calls.map(\.route) == ["workspace"],
+                      "A legacy connection must receive the approval captured from its current review")
+            let approval = ApplicationReviewPolicy.approval(for: ready, revision: store.revision)
+            let approved = await store.submitReviewed(approval: approval)
             try check(approved == permitted && !store.busy, "Review approval obeys verified live capability or explicit test mode")
             let posts = service.calls.filter { $0.method == "POST" }
             if permitted {
@@ -4067,7 +4420,8 @@ private final class LifecycleSuite {
             let (store, folder, tokens) = try fixture(state, service: service)
             let refreshed = await store.refresh()
             try check(refreshed && store.resumeReview(ready), "The test provider supplies a current review before its lost approval response")
-            let approved = await store.submitReviewed()
+            let approval = ApplicationReviewPolicy.approval(for: ready, revision: store.revision)
+            let approved = await store.submitReviewed(approval: approval)
             try check(!approved, "A lost approval response never reports success")
             try check(store.approvalResultUnconfirmed && store.plan == nil,
                       "A lost approval response leaves a visible uncertain outcome and no pending phone review")
@@ -4075,11 +4429,11 @@ private final class LifecycleSuite {
             let pending = PhoneOperationJournal(folder: folder, origin: service.origin.absoluteString, workspace: workspaceID)
             let pendingIDs = try pending.pendingIDs()
             try check(!pendingIDs.isEmpty, "The failed follow-up read preserves the original mutation intent")
-            let repeated = await store.submitReviewed()
+            let repeated = await store.submitReviewed(approval: approval)
             try check(!repeated && service.calls.filter { $0.route == "submit" }.count == 1,
                       "Repeated approval cannot send a second POST after a lost response")
             let reopened = store.resumeReview(ready)
-            let reopenedApproval = await store.submitReviewed()
+            let reopenedApproval = await store.submitReviewed(approval: approval)
             try check(reopened && !reopenedApproval && service.calls.filter { $0.route == "submit" }.count == 1,
                       "Even reopening the cached plan cannot bypass the unresolved journal")
             store.acknowledgeUnconfirmedApproval()
@@ -4096,7 +4450,8 @@ private final class LifecycleSuite {
             let (scopeStore, _, _) = try fixture(initial(), service: scopeService)
             let scopeRefreshed = await scopeStore.refresh()
             try check(scopeRefreshed && scopeStore.resumeReview(ready), "The separate session opens a test review")
-            _ = await scopeStore.submitReviewed()
+            let scopeApproval = ApplicationReviewPolicy.approval(for: ready, revision: scopeStore.revision)
+            _ = await scopeStore.submitReviewed(approval: scopeApproval)
             try check(scopeStore.approvalResultUnconfirmed, "The separate session displays its lost-response warning")
             await scopeStore.disconnect()
             try check(!scopeStore.approvalResultUnconfirmed && scopeStore.plan == nil,
@@ -4134,7 +4489,8 @@ private final class LifecycleSuite {
             let refreshed = await store.refresh()
             try check(refreshed && store.resumeReview(ready),
                       "The expiring provider supplies a current ready review before approval")
-            let approved = await store.submitReviewed()
+            let approval = ApplicationReviewPolicy.approval(for: ready, revision: store.revision)
+            let approved = await store.submitReviewed(approval: approval)
             try check(!approved && !store.connected && store.plan == nil && store.approvalResultUnconfirmed,
                       "An expired follow-up read leaves the uncertain approval warning visible on the closed review")
             try check(store.message == "Synthetic session expired" && first.calls.map(\.route) == ["workspace", "submit", "workspace"],
@@ -4143,7 +4499,7 @@ private final class LifecycleSuite {
             let pendingIDs = try pending.pendingIDs()
             try check(store.reconciliationRequired && !pendingIDs.isEmpty,
                       "An expired read preserves the original scoped mutation intent")
-            let repeated = await store.submitReviewed()
+            let repeated = await store.submitReviewed(approval: approval)
             try check(!repeated && first.calls.filter { $0.route == "submit" }.count == 1,
                       "A disconnected uncertain approval cannot send a second POST")
             if recovery == "acknowledge" {
@@ -4420,7 +4776,8 @@ private final class LifecycleSuite {
             try check(advances == 0 && !service.calls.contains(where: { $0.route == "submit" }),
                       "Neither an unapproved review nor an elapsed 429 cooldown starts automatically")
             try check(store.resumeReview(held), "A cooldown review remains available for deliberate review")
-            let approved = await store.submitReviewed()
+            let approval = ApplicationReviewPolicy.approval(for: held, revision: store.revision)
+            let approved = await store.submitReviewed(approval: approval)
             try check(approved && explicitlyApproved && advances == 0, "Visible submit records a fresh server approval before continuation")
             await store.pollApprovedApplications()
             try check(advances == 1 && service.calls.filter { $0.route == "submit" }.count == 1,

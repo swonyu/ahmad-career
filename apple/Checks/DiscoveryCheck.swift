@@ -8,12 +8,16 @@ private final class DiscoveryStatusProtocol: URLProtocol {
     override func startLoading() {
         guard let url = request.url, request.httpMethod == "GET",
               let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              url.absoluteString.hasPrefix(MobileApplicationPolicy.hostedServiceOrigin + "/api/discovery/search?"),
-              let query = parts.queryItems?.first(where: { $0.name == "q" })?.value else {
+              url.absoluteString.hasPrefix(MobileApplicationPolicy.hostedServiceOrigin + "/api/discovery/"),
+              ["/api/discovery/search", "/api/discovery/saudi-cv"].contains(parts.path),
+              let query = parts.queryItems?.first(where: {
+                  $0.name == (parts.path.hasSuffix("/saudi-cv") ? "title" : "q")
+              })?.value else {
             client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL))
             return
         }
         let status: Int, body: Data
+        var headers: [String: String] = [:]
         switch query {
         case "Conflict empty":
             status = 409; body = Data()
@@ -25,13 +29,93 @@ private final class DiscoveryStatusProtocol: URLProtocol {
             status = 409; body = Data(repeating: 32, count: 4 * 1_024 * 1_024 + 1)
         case "Temporary service failure":
             status = 503; body = Data(#"{"error":{"code":"discovery_changed"}}"#.utf8)
+        case "Server search quota":
+            status = 429; body = Data(); headers["Retry-After"] = "120"
+        case "Server licensed feed quota" where parts.path.hasSuffix("/saudi-cv"):
+            status = 429; body = Data(); headers["Retry-After"] = "300"
+        case "Synthetic licensed feed" where parts.path.hasSuffix("/saudi-cv"):
+            status = 200; body = Data(#"{"ok":true,"version":1,"status":"complete","jobs":[],"limited":false}"#.utf8)
+        case "Second licensed page" where parts.path.hasSuffix("/saudi-cv") &&
+            request.value(forHTTPHeaderField: "X-Career-Saudi-CV-Pages") == "2":
+            let jobs = (1...61).map { index -> [String: Any] in
+                ["id": "headcount:sa:\(index)", "sourceId": "headcount:sa", "sourceName": "Headcount Labs",
+                 "provider": "headcount", "title": "Software Engineer", "company": "",
+                 "url": "https://careers.example.com/jobs/\(index)", "location": "Riyadh, Saudi Arabia",
+                 "country": "SA", "summary": "", "checkedAt": "2026-12-05T12:00:00Z",
+                 "stale": false, "autoApplySupported": false]
+            }
+            status = 200
+            body = try! JSONSerialization.data(withJSONObject: [
+                "ok": true, "version": 1, "status": "complete", "jobs": jobs, "limited": false
+            ])
+        case "Server search quota with no header":
+            status = 429; body = Data()
+        case "Server search quota with no wait":
+            status = 429; body = Data(); headers["Retry-After"] = "0"
         default:
             client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL))
             return
         }
-        let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: nil)!
+        let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         if !body.isEmpty { client?.urlProtocol(self, didLoad: body) }
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+
+/// Sequential offline pages for the production Oracle downloader; every request is intercepted.
+private final class OracleBoardProtocol: URLProtocol {
+    struct Page {
+        let offset: Int
+        let body: Data
+        init(offset: Int, total: Int, rows: [[String: Any]]) throws {
+            self.offset = offset
+            body = try JSONSerialization.data(withJSONObject: [
+                "count": 1, "hasMore": false, "offset": 0, "limit": 200,
+                "items": [["TotalJobsCount": total, "Offset": offset, "Limit": 100,
+                           "SiteNumber": "CX_1", "requisitionList": rows]]
+            ])
+        }
+    }
+    private static let lock = NSLock()
+    private static var pages: [Page] = []
+    private static var requestCount = 0
+    private static var servedOffsets: [Int] = []
+    static func install(_ value: [Page]) {
+        lock.lock(); defer { lock.unlock() }
+        pages = value; requestCount = 0; servedOffsets = []
+    }
+    static var observed: (requests: Int, offsets: [Int]) {
+        lock.lock(); defer { lock.unlock() }
+        return (requestCount, servedOffsets)
+    }
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        Self.lock.lock()
+        let index = Self.requestCount
+        Self.requestCount += 1
+        let page = index < Self.pages.count ? Self.pages[index] : nil
+        Self.lock.unlock()
+        guard let page, let url = request.url, request.httpMethod == "GET", request.httpBody == nil,
+              request.value(forHTTPHeaderField: "Accept") == "application/json",
+              let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              parts.scheme == "https", parts.host == "oracle-fixture.example.invalid",
+              parts.path == "/hcmRestApi/resources/latest/recruitingCEJobRequisitions",
+              let items = parts.queryItems, items.count == 3,
+              items.contains(URLQueryItem(name: "onlyData", value: "true")),
+              items.contains(URLQueryItem(name: "expand", value: "requisitionList")),
+              items.contains(URLQueryItem(name: "finder",
+                value: "findReqs;siteNumber=CX_1,limit=100,offset=\(page.offset),sortBy=POSTING_DATES_DESC")) else {
+            client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL))
+            return
+        }
+        Self.lock.lock(); Self.servedOffsets.append(page.offset); Self.lock.unlock()
+        let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
+            headerFields: ["Content-Type": "application/json", "Content-Length": String(page.body.count)])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: page.body)
         client?.urlProtocolDidFinishLoading(self)
     }
     override func stopLoading() {}
@@ -43,6 +127,8 @@ private final class DiscoveryStub: CareerDiscoveryServing {
     var catalogCalls = 0
     var catalogFailure = false
     var calls: [(DiscoveryQuery, String?)] = []
+    var licensedCVJobs: [DiscoveryJob]?
+    var latestLicensedTitles: [String] = []
     var handle: (DiscoveryQuery, String?) async throws -> DiscoveryPage
     init(_ fixture: DiscoveryPage) {
         directory = DiscoveryCatalog(ok: true, version: 1, defaultSources: [fixture.sources[0].id],
@@ -58,6 +144,10 @@ private final class DiscoveryStub: CareerDiscoveryServing {
     }
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
         calls.append((query, cursor)); return try await handle(query, cursor)
+    }
+    func saudiCVFeed(titles: [String]) async throws -> SaudiCVFeedPage? {
+        latestLicensedTitles = titles
+        return licensedCVJobs.map { SaudiCVFeedPage(ok: true, version: 1, status: "complete", jobs: $0, limited: false) }
     }
 }
 @MainActor
@@ -88,6 +178,14 @@ private final class DiscoverySuite {
         folders.append(folder)
         let file = folder.appendingPathComponent("discovery.json")
         return (CareerDiscoveryStore(file: file, service: service), file)
+    }
+    func checkHiddenSearch(_ model: CareerDiscoveryStore, preserving bytes: Data, _ message: String) throws {
+        let backup = try model.exportSnapshot()
+        try check(model.hasHiddenLegacySearch && !model.savedSearchRestoreBlocked && model.storageNotice != nil
+            && model.jobs.isEmpty && model.visibleJobs.isEmpty && model.page == nil && model.lastQuery == nil
+            && model.query.sources.isEmpty && model.searchHistory.searches.isEmpty && model.searchNewResult == nil
+            && !model.restoredResults && !model.canLoadMore && !model.hasSearchComparison && !model.showNewOnly
+            && backup == bytes, message)
     }
     func page(jobs: [DiscoveryJob]? = nil, status: String? = nil, cursor: String? = nil) -> DiscoveryPage {
         DiscoveryPage(ok: true, version: 1, generatedAt: fixture.generatedAt, status: status ?? fixture.status,
@@ -131,8 +229,11 @@ private final class DiscoverySuite {
             try check(model.error == "These results changed while you were browsing. Start a new search; the previous results are still here.",
                 "The conflict explains that the previous results were kept and a new search is required")
             let reopened = CareerDiscoveryStore(file: file, service: service)
-            try check(reopened.jobs == fixture.jobs && reopened.page?.nextCursor == nil && !reopened.canLoadMore,
-                "The invalidated token stays cleared after reopening saved results")
+            let cachedBytes = try Data(contentsOf: file)
+            let cached = try JSONSerialization.jsonObject(with: cachedBytes) as! [String: Any]
+            try check((cached["page"] as? [String: Any])?["nextCursor"] == nil,
+                "The invalidated token stays cleared in the saved page")
+            try checkHiddenSearch(reopened, preserving: cachedBytes, "Reopening preserves the saved page without exposing it")
             let callsAfterConflict = service.calls.count
             await model.search(more: true)
             try check(service.calls.count == callsAfterConflict, "More cannot send an expired cursor twice")
@@ -177,6 +278,76 @@ private final class DiscoverySuite {
                 "Recovery uses a fresh request and compares with the last persisted observation")
             scenarios += 1
         }
+    }
+
+    private func runSharedSearchCooldownCheck() async throws {
+        let name = "career.discovery.check." + UUID().uuidString
+        guard let defaults = UserDefaults(suiteName: name) else {
+            throw DiscoveryFailure(message: "The isolated cooldown preferences could not be created.")
+        }
+        defer { defaults.removePersistentDomain(forName: name) }
+        func failure(_ words: String, using wire: CareerDiscoveryClient) async throws -> DiscoveryFailure {
+            do { _ = try await wire.search(DiscoveryQuery(keywords: words), cursor: nil) }
+            catch let issue as DiscoveryFailure { return issue }
+            throw DiscoveryFailure(message: "The HTTP cooldown fixture should not return a page.")
+        }
+        let wire = CareerDiscoveryClient(protocolClasses: [DiscoveryStatusProtocol.self], cooldownDefaults: defaults)
+        let started = Date()
+        let first = try await failure("Server search quota", using: wire)
+        guard let deadline = first.retryAfter else { throw DiscoveryFailure(message: "HTTP 429 did not keep its deadline.") }
+        try check(first.statusCode == 429 && deadline >= started.addingTimeInterval(120),
+                  "The public request budget captures the full provider deadline")
+        let relaunched = CareerDiscoveryClient(protocolClasses: [DiscoveryStatusProtocol.self], cooldownDefaults: defaults)
+        let blocked = try await failure("Temporary service failure", using: relaunched)
+        try check(blocked.statusCode == 429 && blocked.retryAfter == deadline,
+                  "Another query still gets the same deadline after reopening instead of reaching its synthetic HTTP 503")
+        do {
+            _ = try await relaunched.catalog()
+            throw DiscoveryFailure(message: "The transport fixture has no source-catalog response.")
+        } catch let error as URLError {
+            try check(error.code == .unsupportedURL, "The source directory can still reach its transport during the search cooldown")
+        }
+
+        let licensed = try await relaunched.saudiCVFeed(titles: ["Synthetic licensed feed"])
+        try check(licensed?.status == "complete", "The public search hold does not stop the licensed feed")
+        let continued = try await relaunched.saudiCVFeed(titles: ["Second licensed page"])
+        try check(continued?.jobs.count == 61 && continued?.limited == false,
+                  "The iPhone opts into pagination and accepts complete results past the first 60")
+        let licensedStarted = Date()
+        let licensedDeadline: Date
+        do {
+            _ = try await relaunched.saudiCVFeed(titles: ["Server licensed feed quota"])
+            throw DiscoveryFailure(message: "The licensed fixture should return HTTP 429.")
+        } catch let issue as DiscoveryFailure {
+            guard issue.statusCode == 429, let retry = issue.retryAfter else { throw issue }
+            licensedDeadline = retry
+        }
+        try check(licensedDeadline >= licensedStarted.addingTimeInterval(300), "The licensed feed retains its own provider deadline")
+        let reopenedBoth = CareerDiscoveryClient(protocolClasses: [DiscoveryStatusProtocol.self], cooldownDefaults: defaults)
+        do {
+            _ = try await reopenedBoth.saudiCVFeed(titles: ["Synthetic licensed feed"])
+            throw DiscoveryFailure(message: "The licensed hold should prevent the successful transport fixture.")
+        } catch let issue as DiscoveryFailure {
+            try check(issue.statusCode == 429 && issue.retryAfter == licensedDeadline,
+                      "A different CV still honors the original licensed-feed deadline after reopening")
+        }
+        let stillPublic = try await failure("Temporary service failure", using: reopenedBoth)
+        try check(stillPublic.retryAfter == deadline, "The longer licensed-feed hold never extends the public search hold")
+        defaults.set(Date().addingTimeInterval(-1), forKey: "career.discovery.saudiCV.retryAfter")
+        let afterLicensedHold = CareerDiscoveryClient(protocolClasses: [DiscoveryStatusProtocol.self], cooldownDefaults: defaults)
+        let resumed = try await afterLicensedHold.saudiCVFeed(titles: ["Synthetic licensed feed"])
+        try check(resumed?.status == "complete", "The licensed feed reaches the service again after its deadline")
+
+        let separate = CareerDiscoveryClient(protocolClasses: [DiscoveryStatusProtocol.self])
+        let zero = try await failure("Server search quota with no wait", using: separate)
+        let unblocked = try await failure("Temporary service failure", using: separate)
+        try check(zero.statusCode == 429 && unblocked.statusCode == 503,
+                  "An explicit zero-second delay permits another search")
+        let fallbackStarted = Date()
+        let fallback = try await failure("Server search quota with no header", using: separate)
+        try check(fallback.statusCode == 429 && (fallback.retryAfter ?? .distantPast) >= fallbackStarted.addingTimeInterval(60),
+                  "An HTTP 429 without a Retry-After value falls back to one service window")
+        scenarios += 1
     }
     private func runHistoryChecks() async throws {
         let query = DiscoveryQuery(keywords: "Designer", location: "Toronto")
@@ -347,20 +518,17 @@ private final class DiscoverySuite {
             scenarios += 1
         }
         do {
-            // Establish a mature baseline, then load the same search with the
-            // entire board history at capacity. More adds one genuinely new ID.
+            // Establish the full board baseline through the live synthetic store.
             let service = DiscoveryStub(historyPage([1, 2]))
             let (seed, file) = store(service)
-            seed.query = query; await seed.search()
-            let backup = try seed.exportSnapshot()
-            var full = try JSONSerialization.jsonObject(with: backup) as! [String: Any]
-            var history = full["searchHistory"] as! [String: Any]
-            var searches = history["searches"] as! [[String: Any]]
-            var boards = searches[0]["boards"] as! [[String: Any]]
-            boards[0]["seenIds"] = (1...1_000).map { historyJob($0).id }
-            searches[0]["boards"] = boards; history["searches"] = searches; full["searchHistory"] = history
-            let fullBytes = try JSONSerialization.data(withJSONObject: full)
-            try seed.importSnapshot(fullBytes)
+            seed.query = query
+            for firstID in stride(from: 1, through: 1_000, by: 50) {
+                let page = historyPage(Array(firstID..<(firstID + 50)))
+                service.handle = { _, _ in page }
+                await seed.search()
+            }
+            try check(seed.searchHistory.searches.first?.boards.first?.seenIds.count == 1_000,
+                "The live observations reach the documented board history capacity")
             service.handle = { _, _ in self.historyPage([1, 2], matched: 3, cursor: "more") }; await seed.search()
             try check(seed.hasSearchComparison && seed.searchNewResult?.baselineReset == false, "A mature baseline permits the local comparison before the cap")
             seed.showNewOnly = true
@@ -368,9 +536,10 @@ private final class DiscoverySuite {
             try check(seed.searchNewResult?.baselineReset == true && seed.searchNewResult?.comparedSourceIds.isEmpty == true
                 && seed.newJobIDs.isEmpty && !seed.hasSearchComparison && !seed.showNewOnly && seed.visibleJobs.count == 3,
                 "A board-cap reset during More clears badges, comparison controls and New-only filtering")
+            let cachedBytes = try Data(contentsOf: file)
             let reopened = CareerDiscoveryStore(file: file, service: service)
-            try check(reopened.searchNewResult?.baselineReset == true && !reopened.hasSearchComparison && reopened.visibleJobs.count == 3,
-                "Restart preserves the reset notice without suppressing any of the accumulated jobs")
+            try checkHiddenSearch(reopened, preserving: cachedBytes,
+                "Restart hides the legacy reset and rows while preserving the saved backup")
             scenarios += 1
         }
         do {
@@ -386,17 +555,14 @@ private final class DiscoverySuite {
             try CareerDiscoveryStore.validateBackup(legacyBytes)
             try legacyBytes.write(to: file, options: .atomic)
             let reopened = CareerDiscoveryStore(file: file, service: service)
-            try check(!reopened.savedSearchRestoreBlocked && reopened.searchNewResult?.baselineReset == true
-                && reopened.searchNewResult?.coverageLimited == true && reopened.searchNewResult?.comparedSourceIds.isEmpty == true
-                && reopened.newJobIDs.isEmpty && !reopened.hasSearchComparison && !reopened.showNewOnly
-                && reopened.visibleJobs.map(\.id) == [historyJob(2).id, historyJob(3).id],
-                "Legacy reset snapshots are accepted but never display obsolete counts or badges")
+            try checkHiddenSearch(reopened, preserving: legacyBytes,
+                "A valid legacy reset snapshot keeps the original bytes and exposes no obsolete markers")
             let retainedBytes = try Data(contentsOf: file)
             try check(retainedBytes == legacyBytes, "Reading legacy reset metadata does not rewrite original stored bytes")
             let imported = store(service).0
             try imported.importSnapshot(legacyBytes)
-            try check(imported.searchNewResult == reopened.searchNewResult && imported.visibleJobs == reopened.visibleJobs,
-                "Legacy import and restart agree on safe reset presentation")
+            try checkHiddenSearch(imported, preserving: legacyBytes,
+                "Legacy import hides the same obsolete reset data and retains the exact backup")
             scenarios += 1
         }
         do {
@@ -410,24 +576,29 @@ private final class DiscoverySuite {
             service.handle = { _, _ in self.historyPage([], source: "lever:global:other-history", status: "unavailable") }; await model.search()
             try check(model.jobs == retainedJobs && model.searchHistory == retainedHistory && model.searchNewResult == retainedResult && model.storageNotice == nil,
                       "Failed coverage from another board keeps the successful default-source markers and history")
+            let cachedBytes = try Data(contentsOf: file)
             let reopened = CareerDiscoveryStore(file: file, service: service)
-            try check(reopened.jobs == retainedJobs && reopened.searchHistory == retainedHistory && reopened.searchNewResult == retainedResult && reopened.newJobCount == 1
-                && reopened.query == model.query && reopened.page?.sources.first?.id == historySource && !reopened.savedSearchRestoreBlocked,
-                      "Restart retains the earlier employer coverage alongside the newer unsent draft")
+            var expectedDraft = model.query
+            expectedDraft.sources = []
+            try check(reopened.query == expectedDraft, "Restart keeps the newer draft without its legacy board filters")
+            try checkHiddenSearch(reopened, preserving: cachedBytes, "The backup retains the earlier employer coverage and markers")
             let backup = try reopened.exportSnapshot(), imported = store(service).0
             try imported.importSnapshot(backup)
-            try check(imported.searchHistory == retainedHistory && imported.searchNewResult == retainedResult && imported.jobs == retainedJobs, "Workspace export/import retains exact historical markers and their successful source identity")
+            try checkHiddenSearch(imported, preserving: cachedBytes, "Workspace export and import retain exact historical marker evidence")
             var priorEnvelope = try JSONSerialization.jsonObject(with: backup) as! [String: Any]
             let unavailable = historyPage([], source: "lever:global:other-history", status: "unavailable")
             priorEnvelope["page"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(unavailable))
             let olderSnapshot = store(service).0
-            try olderSnapshot.importSnapshot(JSONSerialization.data(withJSONObject: priorEnvelope))
-            try check(olderSnapshot.jobs == retainedJobs && olderSnapshot.searchHistory == retainedHistory && olderSnapshot.searchNewResult == retainedResult,
-                      "An older saved search with an unavailable coverage envelope still validates its earlier default-source result")
+            let priorBytes = try JSONSerialization.data(withJSONObject: priorEnvelope)
+            try olderSnapshot.importSnapshot(priorBytes)
+            try checkHiddenSearch(olderSnapshot, preserving: priorBytes,
+                "A legacy unavailable envelope keeps its earlier default-source evidence in the backup")
             var legacy = try JSONSerialization.jsonObject(with: backup) as! [String: Any]
             for key in ["searchHistory", "newResult", "lastSearchSourceIds"] { legacy.removeValue(forKey: key) }
-            let old = store(service).0; try old.importSnapshot(JSONSerialization.data(withJSONObject: legacy))
-            try check(old.searchHistory.searches.isEmpty && old.searchNewResult == nil && old.jobs == retainedJobs, "An older snapshot without history opens unchanged and does not invent new markers")
+            let legacyBytes = try JSONSerialization.data(withJSONObject: legacy)
+            let old = store(service).0
+            try old.importSnapshot(legacyBytes)
+            try checkHiddenSearch(old, preserving: legacyBytes, "A legacy snapshot without history is preserved without inventing markers")
             var malformed = try JSONSerialization.jsonObject(with: backup) as! [String: Any]
             var invalidResult = malformed["newResult"] as! [String: Any]; invalidResult["newIds"] = ["another-owner-or-unobserved-id"]; malformed["newResult"] = invalidResult
             var rejected = false
@@ -450,8 +621,12 @@ private final class DiscoverySuite {
             try check(model.searchHistory.searches.isEmpty && model.searchNewResult == nil && !model.showNewOnly, "A different account scope cannot inherit another scope's baseline or filter")
             service.handle = { _, _ in self.historyPage([2, 3]) }; await model.search()
             try check(model.searchNewResult?.newIds.isEmpty == true, "The other scope establishes its own silent first baseline")
+            let parkedBytes = try Data(contentsOf: file)
+            let original = try JSONSerialization.jsonObject(with: cachedBytes) as! NSDictionary
+            let parked = try JSONSerialization.jsonObject(with: parkedBytes) as! NSDictionary
+            try check(parked == original, "Switching workspaces saves the same original observation history")
             model.attach(to: PhoneRecordScope())
-            try check(model.searchHistory == retainedHistory && model.searchNewResult == retainedResult, "Returning to the original scope reopens its original observation history")
+            try checkHiddenSearch(model, preserving: parkedBytes, "Returning to the original scope recovers its own hidden observation history")
             scenarios += 1
         }
         do {
@@ -501,7 +676,12 @@ private final class DiscoverySuite {
         do {
             let service = DiscoveryStub(first); let (model, _) = store(service)
             service.handle = { _, cursor in cursor == nil ? first : second }
+            try check(model.reviewMatchCount(at: model.searchRevision) == nil,
+                      "A Chat review needs a completed search")
             await model.search()
+            try check(model.reviewMatchCount(at: model.searchRevision) == 55,
+                      "Chat sees the full current match count before any cursor fetch")
+            let searchSession = model.searchSessionID
             let snapshot = try await model.currentSearchApplicationSnapshot()
             try check(snapshot.totalMatches == 55 && snapshot.jobs == all && snapshot.supported.count == 55,
                       "The frozen current search includes all 55 verified jobs, not just the first page")
@@ -516,10 +696,25 @@ private final class DiscoverySuite {
             try check(firstBatch.count == 20 && secondBatch.count == 20
                 && CurrentSearchApplicationPolicy.nextBatch(snapshot.jobs, excluding: fortyKeys).count == 15,
                 "More than twenty results advance through bounded, non-overlapping review batches")
+            let twentyOne = Array(all.prefix(21))
+            let firstTwenty = CurrentSearchApplicationPolicy.nextBatch(twentyOne, excluding: [])
+            let finalOne = CurrentSearchApplicationPolicy.nextBatch(twentyOne, excluding: Set(firstTwenty.map { MobileApplicationPolicy.jobIdentity($0.url) }))
+            try check(firstTwenty.count == 20 && finalOne.count == 1
+                && Set(firstTwenty.map(\.id)).isDisjoint(with: Set(finalOne.map(\.id))),
+                "Twenty-one verified jobs split into an explicit batch of twenty and one")
+            await model.search(more: true)
+            try check(model.jobs == all && model.searchSessionID == searchSession,
+                      "Paging retains the same Search session after adding the missing rows")
+            try check(model.reviewMatchCount(at: snapshot.searchRevision) == nil
+                && model.reviewMatchCount(at: model.searchRevision) == 55,
+                "A retained Chat link must use the latest exact revision for review")
             await model.search()
             try check(model.query == snapshot.query && model.jobs == Array(all.prefix(50))
-                && model.searchRevision != snapshot.searchRevision,
+                && model.searchSessionID != searchSession && model.searchRevision != snapshot.searchRevision,
                 "A fresh search with identical filters retires the earlier application snapshot")
+            try check(model.reviewMatchCount(at: snapshot.searchRevision) == nil
+                && model.reviewMatchCount(at: model.searchRevision) == 55,
+                "A delayed Chat request must not open a later search with identical filters")
             scenarios += 1
         }
         do {
@@ -748,6 +943,20 @@ private final class DiscoverySuite {
                       && gate([currentLive, receipt("uncertain", url: urlB, nested: urlC)], acceptedIDs: onlyA, saved: jobs),
                       "Only an unresolved row that actually names the accepted role postpones the next batch")
             let jobsWithoutA = jobs.filter { $0["id"]?.string != "job-a" }
+            let approvedBatches: [String: Set<String>] = ["plan-1": onlyA, "plan-2": [MobileApplicationPolicy.jobIdentity(urlB)]]
+            try check(ApplicationPostingIdentity.approvedReceiptIdentity(currentTest, jobs: jobs,
+                        submittedBatches: approvedBatches) == idA
+                      && ApplicationPostingIdentity.approvedReceiptIdentity(
+                        receipt("rejected", nested: urlA, jobID: "job-a"), jobs: jobsWithoutA,
+                        submittedBatches: approvedBatches) == idA
+                      && ApplicationPostingIdentity.approvedReceiptIdentity(previous, jobs: jobs,
+                        submittedBatches: approvedBatches) == nil
+                      && ApplicationPostingIdentity.approvedReceiptIdentity(crossed, jobs: jobs,
+                        submittedBatches: approvedBatches) == nil
+                      && ApplicationPostingIdentity.approvedReceiptIdentity(
+                        receipt("confirmed", url: urlA, plan: "plan-2", evidence: "live"), jobs: jobs,
+                        submittedBatches: approvedBatches) == nil,
+                      "Batch activity retains matching known and legacy receipts and excludes older, crossed or unapproved postings")
             try check(gate([receipt("confirmed", url: urlA, nested: urlA, jobID: "job-a", evidence: "live", application: "recovered")],
                            acceptedIDs: onlyA, saved: jobsWithoutA),
                       "A verified receipt still settles when its saved job is gone and its links agree")
@@ -859,6 +1068,26 @@ private final class DiscoverySuite {
             try check(!eligible([dispatched]) && !eligible([wrongPlan]) && !eligible([ambiguous])
                       && !eligible([missingCount]) && !eligible([unsent, cancelled]) && !eligible([]),
                       "Dispatch, another plan, ambiguous posting, missing evidence, duplicate and missing attempts block re-review")
+            func repairBlockedBatch(_ attempts: [[String: ApplicationValue]]) -> Bool {
+                CurrentSearchApplicationPolicy.unsentBatchCanBeReviewedAgain(
+                    planID: "plan-a", batchIdentities: identities, readyIdentities: [],
+                    attempts: attempts, jobs: jobs, allowNoReadyItems: true)
+            }
+            try check(repairBlockedBatch([]) && !repairBlockedBatch([unsent])
+                      && !repairBlockedBatch([cancelled]) && !repairBlockedBatch([dispatched]),
+                      "A verified profile repair can retry a fully blocked batch only when none of its jobs had an attempt")
+            func retryStopped(_ attempts: [[String: ApplicationValue]], ready: Set<String> = [identityA]) -> Bool {
+                CurrentSearchApplicationPolicy.unsentBatchCanBeReviewedAgain(
+                    planID: "plan-a", batchIdentities: identities, readyIdentities: ready,
+                    attempts: attempts, jobs: jobs, allowNoReadyItems: true, afterConfirmedStop: true)
+            }
+            var olderCancelled = cancelled; olderCancelled["planId"] = .string("older-plan")
+            var olderDispatched = olderCancelled; olderDispatched["dispatchCount"] = .number(1)
+            try check(retryStopped([cancelled, olderCancelled]) && retryStopped([olderCancelled], ready: []),
+                      "A verified stopped batch can retry even after earlier edits left never-dispatched cancelled attempts")
+            try check(!retryStopped([unsent]) && !retryStopped([olderCancelled]) && !retryStopped([cancelled, olderDispatched])
+                      && !retryStopped([cancelled, ambiguous]) && !retryStopped([cancelled, cancelled]),
+                      "Retry needs the current cancellation and refuses any evidence of dispatch, a live attempt, or ambiguous history")
             scenarios += 1
         }
     }
@@ -1024,8 +1253,13 @@ private final class DiscoverySuite {
                 "Only the matching retained board or repeated posting loses freshness; original evidence stays intact")
             try check(model.jobs[1] == originalB && model.jobs[1].sourceName == model.jobs[0].sourceName,
                 "A different board with the same display name stays fresh")
+            let cachedBytes = try Data(contentsOf: file)
             let reopened = CareerDiscoveryStore(file: file, service: service)
-            try check(reopened.jobs == model.jobs, "Retained-row freshness survives the actual saved-search restart")
+            let cached = try JSONSerialization.jsonObject(with: cachedBytes) as! [String: Any]
+            let retainedJobs = try JSONDecoder().decode([DiscoveryJob].self,
+                from: JSONSerialization.data(withJSONObject: cached["jobs"]!))
+            try check(retainedJobs == model.jobs, "The backup retains exact earlier employer rows and freshness")
+            try checkHiddenSearch(reopened, preserving: cachedBytes, "Restart hides prior rows and preserves the backup intact")
             scenarios += 1
         }
         do {
@@ -1185,8 +1419,15 @@ private final class DiscoverySuite {
                 && model.query.location == "Riyadh" && model.query.remoteOnly && model.catalog?.defaultSources == previousDefaults
                 && service.calls.isEmpty && model.jobs.isEmpty && model.lastQuery == nil,
                 "Explicit selection keeps other filters and defaults and never starts Search")
+            let cachedBytes = try Data(contentsOf: file)
             let reopened = CareerDiscoveryStore(file: file, service: service)
-            try check(reopened.query.sources == model.query.sources, "The explicit source choice survives local restart")
+            var expectedDraft = model.query
+            expectedDraft.sources = []
+            try check(reopened.query == expectedDraft && service.calls.isEmpty,
+                "Restart keeps draft criteria without exposing legacy board choices or searching")
+            if count > 0 {
+                try checkHiddenSearch(reopened, preserving: cachedBytes, "The selected board choice remains recoverable in its original backup")
+            }
             scenarios += 1
         }
 
@@ -1294,9 +1535,10 @@ private final class DiscoverySuite {
     }
     private func runEmployerTypeChecks() throws {
         let sample = fixture.jobs[0]
-        func posting(_ summary: String, title: String = "Fictional role", company: String = "Fictional employer") -> DiscoveryJob {
-            DiscoveryJob(id: sample.id, sourceId: sample.sourceId, sourceName: sample.sourceName,
-                provider: sample.provider, title: title, company: company, url: sample.url,
+        func posting(_ summary: String, title: String = "Fictional role", company: String = "Fictional employer",
+                     url: String? = nil, sourceId: String? = nil) -> DiscoveryJob {
+            DiscoveryJob(id: sample.id, sourceId: sourceId ?? sample.sourceId, sourceName: sample.sourceName,
+                provider: sample.provider, title: title, company: company, url: url ?? sample.url,
                 location: sample.location, country: sample.country, remote: sample.remote, summary: summary,
                 publishedAt: sample.publishedAt, updatedAt: sample.updatedAt, checkedAt: sample.checkedAt, stale: sample.stale)
         }
@@ -1320,6 +1562,25 @@ private final class DiscoverySuite {
             try check(DiscoveryPresentation.employerType(posting(summary)) == .government,
                 "An explicit employer government statement in the posting supplies the government label")
         }
+        for summary in [
+            "We are a privately held company with a Riyadh office.",
+            "Employer type: private-sector company.",
+            "نحن شركة خاصة مقرّها الرياض."
+        ] {
+            try check(DiscoveryPresentation.employerType(posting(summary)) == .privateSector,
+                      "An explicit private-sector claim supplies the private label")
+        }
+        for url in ["https://job-boards.greenhouse.io/tamara/jobs/12345", "https://apply.workable.com/foodics/j/FA123/"] {
+            try check(DiscoveryPresentation.employerType(posting("", url: url)) == .privateSector,
+                      "A verified private employer's own board supplies evidence without a description")
+        }
+        let nahdi = "https://efan.fa.em3.oraclecloud.com/hcmUI/CandidateExperience/en/sites/"
+        try check(DiscoveryPresentation.employerType(posting("", url: nahdi + "CX_1/job/123", sourceId: "oracle:nahdi")) == .privateSector
+            && DiscoveryPresentation.employerType(posting("", url: nahdi + "CX_7001/job/123", sourceId: "headcount:sa")) == .privateSector
+            && DiscoveryPresentation.employerType(posting("", url: nahdi + "CX_2/job/123", sourceId: "headcount:sa")) == nil
+            && DiscoveryPresentation.employerType(posting("", url: nahdi + "CX_1/job/123", sourceId: "oracle:other")) == nil
+            && DiscoveryPresentation.employerType(posting("", url: nahdi.replacingOccurrences(of: "oraclecloud.com", with: "oraclecloud.com.example.org") + "CX_1/job/123", sourceId: "oracle:nahdi")) == nil,
+                  "Only known Nahdi recruitment sites and confirmed source identities carry the private-sector label")
         for candidate in [
             posting("The employer posted an opening.", title: "Government Relations", company: "Startup Government Agency"),
             posting("We serve government clients and startup founders."),
@@ -1332,6 +1593,10 @@ private final class DiscoverySuite {
             posting("In this industry, another employer says \"we are a government agency\"."),
             posting("We are not a startup. Later our client says we are a startup."),
             posting("We are not a government agency; another employer says we are a government agency."),
+            posting("Employer type: private-sector client, agencies only."),
+            posting("We serve a private-sector employer."),
+            posting("We are a government agency. We are a privately held company."),
+            posting("", company: "Foodics", url: "https://careers.example.org/foodics/j/FA123/"),
             posting("We are a startup building software. We are a government agency serving citizens."),
             posting("")
         ] {
@@ -1354,8 +1619,734 @@ private final class DiscoverySuite {
             "An older result without employer-type evidence remains readable and unlabeled")
         scenarios += 1
     }
+    private func runSaudiWorksiteEvidenceChecks() throws {
+        let fixtures: [(String, String?, Bool)] = [
+            ("Dubai, United Arab Emirates", "SA", false), ("دبي، الإمارات العربية المتحدة", "SA", false),
+            ("Lyon, France", "SA", false), ("La Brea, Trinidad and Tobago", "SA", false),
+            ("Sarajevo, Bosnia & Herzegovina", "SA", false), ("Riyadh, UAE", "SA", false), ("Dubai", "SA", false),
+            ("Outside Riyadh, Saudi Arabia", "SA", true), ("خارج الرياض، السعودية", nil, true),
+            ("Outside Riyadh", nil, false), ("Outside of the Kingdom of Saudi Arabia", "SA", false),
+            ("خارج المملكة العربية السعودية", "SA", false), ("Remote within Saudi Arabia", "SA", true),
+            ("Riyadh or Dubai, UAE", nil, true), ("Dubai, UAE / Jeddah", "SA", true),
+            ("Riyadh, Saudi Arabia", "AE", false), ("Remote", nil, false), ("Olaya", "SA", true),
+            ("Bahrain Causeway, Khobar", "SA", true), ("Riyadh - UAE", "SA", false),
+            ("Dubai UAE", "SA", false), ("Cairo, EG", "SA", false), ("دبي الإمارات العربية المتحدة", "SA", false),
+            ("United Arab Emirates – Dubai, Riyadh", "SA", false)
+        ]
+        for (location, country, expected) in fixtures {
+            try check(SaudiJobLocation.containsSaudiWorksite(location, country: country) == expected,
+                      "Saudi worksite evidence agrees with the fictional posting at " + location)
+        }
+        let riyadh = SaudiJobLocation.preferredCityMatcher(for: "Riyadh")
+        for location in ["Outside Riyadh, Saudi Arabia", "خارج الرياض، السعودية",
+                         "Outside of the Riyadh, Saudi Arabia", "باستثناء مدينة الرياض، السعودية",
+                         "Riyadh, UAE; Jeddah, Saudi Arabia", "الرياض، الإمارات العربية المتحدة؛ جدة، السعودية"] {
+            let sites = SaudiJobLocation.saudiWorksites(location, country: "SA")
+            try check(!sites.isEmpty && riyadh.map { !SaudiJobLocation.matchesCity(sites, using: $0) } == true,
+                      "The Saudi-wide and preferred-city filters share verified worksite alternatives at " + location)
+        }
+        scenarios += 1
+    }
+    private func runOracleDownloaderChecks() async throws {
+        let now = Date()
+        let formatter = ISO8601DateFormatter()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Riyadh")!
+        let today = calendar.startOfDay(for: now)
+        let cutoff = calendar.date(byAdding: .day, value: -29, to: today)!
+        func day(_ offset: Int) -> String {
+            formatter.string(from: calendar.date(byAdding: .day, value: offset, to: today)!)
+        }
+        func row(_ id: Int, _ overrides: [String: Any] = [:]) -> [String: Any] {
+            var value: [String: Any] = [
+                "Id": String(id), "Title": "Software Engineer", "PrimaryLocation": "Riyadh, Saudi Arabia",
+                "PrimaryLocationCountry": "SA", "PostedDate": day(-1), "PostingEndDate": day(2)
+            ]
+            value.merge(overrides) { _, replacement in replacement }
+            return value
+        }
+        let first = [
+            row(1001),
+            row(1002, ["PrimaryLocation": "Dubai, UAE", "PrimaryLocationCountry": "AE"]),
+            row(1003, ["PrimaryLocationCountry": "AE"]),
+            row(1004, ["PostedDate": formatter.string(from: cutoff.addingTimeInterval(-1))]),
+            row(1005, ["PostedDate": formatter.string(from: cutoff)]),
+            row(1006, ["PostedDate": NSNull()]),
+            row(1007, ["PostedDate": day(1)]),
+            row(1008, ["PostingEndDate": day(-1)]),
+            row(1009, ["Title": "Registered Nurse"]),
+            row(1010, ["PrimaryLocation": "Outside Saudi Arabia"]),
+            row(1011, ["PostedDate": "not-a-date"]),
+            row(1012, ["PrimaryLocation": "Remote", "PrimaryLocationCountry": NSNull()])
+        ]
+        let parsedFirst = [1001, 1004, 1005, 1006, 1009]
+        let matchedFirst = [1001, 1005]
+        let cases: [(name: String, total: Int, offsets: [Int], rows: [[[String: Any]]],
+                     parsed: [Int], matched: [Int], incomplete: Bool)] = [
+            ("short-then-complete", 13, [0, 12], [first, [row(1101)]],
+             parsedFirst + [1101], matchedFirst + [1101], false),
+            ("empty-continuation", 13, [0, 12], [first, []],
+             parsedFirst, matchedFirst, true),
+            ("three-page-cap", 15, [0, 12, 13], [first, [row(1101)], [row(1201)]],
+             parsedFirst + [1101, 1201], matchedFirst + [1101, 1201], true),
+            ("repeated-final-row", 13, [0, 12], [first, [row(1001)]],
+             parsedFirst + [1001], matchedFirst, true),
+            ("repeated-id-becomes-eligible", 13, [0, 12], [first, [row(1003)]],
+             parsedFirst + [1003], matchedFirst + [1003], true),
+            ("repeated-ids-become-cv-eligible", 15, [0, 12], [first, [row(1004), row(1006), row(1009)]],
+             parsedFirst + [1004, 1006, 1009], matchedFirst + [1004, 1006, 1009], true),
+            ("repeated-page-stalls", 99, [0, 12], [first, first],
+             parsedFirst + parsedFirst, matchedFirst, true),
+            ("overlap-with-progress", 15, [0, 12, 14], [first, [row(1001), row(1101)], [row(1201)]],
+             parsedFirst + [1001, 1101, 1201], matchedFirst + [1101, 1201], true)
+        ]
+        let source = "oracle:synthetic-nahdi"
+        func ids(_ values: [Int]) -> [String] { values.map { source + ":" + String($0) } }
+        for test in cases {
+            let pages = try zip(test.offsets, test.rows).map {
+                try OracleBoardProtocol.Page(offset: $0.0, total: test.total, rows: $0.1)
+            }
+            OracleBoardProtocol.install(pages)
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.protocolClasses = [OracleBoardProtocol.self]
+            configuration.urlCache = nil
+            configuration.httpShouldSetCookies = false
+            configuration.urlCredentialStorage = nil
+            configuration.timeoutIntervalForRequest = 2
+            configuration.timeoutIntervalForResource = 5
+            let session = URLSession(configuration: configuration)
+            defer { session.invalidateAndCancel() }
+
+            let snapshot = await SaudiCVEmployerBoards.oracle(boardID: "synthetic-nahdi",
+                origin: "https://oracle-fixture.example.invalid", site: "CX_1",
+                employer: "Fictional Oracle employer", session: session, now: now)
+            let observed = OracleBoardProtocol.observed
+            try check(observed.requests == test.offsets.count && observed.offsets == test.offsets,
+                "\(test.name): the real downloader sends the exact bounded requests, including raw-row offsets")
+            try check(snapshot.jobs.map(\.id) == ids(test.parsed) && snapshot.incomplete == test.incomplete,
+                "\(test.name): the downloader retains exactly the accepted source rows and truthful coverage")
+            try check(snapshot.jobs.allSatisfy {
+                $0.sourceId == source && $0.provider == "oracle" && $0.country == "SA"
+                    && $0.company == "Fictional Oracle employer"
+                    && $0.url == "https://oracle-fixture.example.invalid/hcmUI/CandidateExperience/en/sites/CX_1/job/"
+                        + String($0.id.split(separator: ":").last!)
+            }, "\(test.name): parsed postings retain their source, Saudi evidence and constructed job URLs")
+            try check(snapshot.paginationIncomplete == test.incomplete,
+                "\(test.name): the downloader reports exact pagination coverage")
+
+            // Reuse the fictional dates, worksites and titles in the licensed payload.
+            let service = DiscoveryStub(fixture)
+            service.licensedCVJobs = snapshot.jobs.map { job in
+                let id = String(job.id.split(separator: ":").last!)
+                return DiscoveryJob(id: "headcount:sa:" + id, sourceId: "headcount:sa",
+                    sourceName: "Headcount Labs", provider: "headcount", title: job.title, company: "",
+                    url: "https://careers.example.invalid/jobs/" + id, location: job.location,
+                    country: job.country, remote: job.remote, summary: "", publishedAt: job.publishedAt,
+                    updatedAt: job.updatedAt, checkedAt: job.checkedAt, stale: job.stale)
+            }
+            var profile = PhoneApplicationProfile()
+            profile.headline = "Software Engineer"; profile.city = "Riyadh"
+            var directLoads = 0
+            let search = CVJobSearch(profile: profile, service: service, includeSaudiBoards: true, directBoards: {
+                directLoads += 1
+                return snapshot
+            })
+            await search.start()
+            let licensedMatches = test.matched.map { "headcount:sa:" + String($0) }.sorted()
+            try check(search.matchingJobs.map(\.id).sorted() == licensedMatches && search.otherJobs.isEmpty,
+                "\(test.name): licensed CV results enforce Saudi location, the exact 30-day boundary, known dates and relevance")
+            try check(directLoads == 0 && service.catalogCalls == 0 && service.calls.isEmpty
+                && service.latestLicensedTitles.first == "Software Engineer",
+                "\(test.name): CV Start reads the licensed feed without reaching the Oracle board")
+            try check(!search.incomplete && search.coverageWarning == nil && !search.isLoading && !search.canLoadMore,
+                "\(test.name): Oracle paging gaps do not affect the complete licensed response")
+            print("PASS Oracle \(test.name): offsets=\(observed.offsets), downloaded=\(snapshot.jobs.count), licensed CV matches=\(search.matchingJobs.count), Oracle incomplete=\(snapshot.incomplete)")
+            scenarios += 1
+        }
+    }
+
+    private func runSaudiPostingChecks() throws {
+        let firstNahdiPage = SaudiCVEmployerBoards.oraclePageProgress(offset: 0, returnedCount: 28,
+            total: 29, limit: 100, hasRemainingPageBudget: true)
+        let finalNahdiPage = SaudiCVEmployerBoards.oraclePageProgress(offset: 28, returnedCount: 1,
+            total: 29, limit: 100, hasRemainingPageBudget: true)
+        let emptyBeforeTotal = SaudiCVEmployerBoards.oraclePageProgress(offset: 28, returnedCount: 0,
+            total: 29, limit: 100, hasRemainingPageBudget: true)
+        let exhaustedBudget = SaudiCVEmployerBoards.oraclePageProgress(offset: 200, returnedCount: 28,
+            total: 500, limit: 100, hasRemainingPageBudget: false)
+        try check(firstNahdiPage == .next(28) && finalNahdiPage == .complete
+            && emptyBeforeTotal == .incomplete && exhaustedBudget == .incomplete,
+            "Nahdi's 28-of-29 first response advances by actual rows, retrieves the final row, and keeps empty or exhausted pages partial")
+        let syntheticJobCount = 21
+        let offsets = SaudiCVEmployerBoards.sapTilePageOffsets()
+        let syntheticOffsets = offsets.filter { $0 < syntheticJobCount }
+        try check(syntheticOffsets == [0, 5, 10, 15, 20]
+            && offsets.count == SaudiCVEmployerBoards.sapTileMaximumPages && offsets.last == 55,
+            "A synthetic 21-job Saudia board reaches page five while the request plan remains capped at twelve pages")
+        let now = ISO8601DateFormatter().date(from: "2026-12-06T12:00:00Z")!
+        let origin = "https://careers.zatca.gov.sa"
+        func posting(_ address: String, posted: String = "Fri Dec 04 02:00:00 UTC 2026",
+                     deadline: String? = "Thu Dec 10 21:00:00 UTC 2026", host: String? = nil) -> SaudiCVEmployerBoards.Snapshot {
+            let closing = deadline.map { "<meta itemprop=\"validThrough\" content=\"\($0)\">" } ?? ""
+            let markup = """
+            <meta itemprop="streetAddress" content="\(address)">
+            <meta itemprop="datePosted" content="\(posted)">
+            \(closing)
+            """
+            return SaudiCVEmployerBoards.sapTileResult(html: markup, postingID: "1",
+                url: (host ?? origin) + "/job/Example/1/", title: "Operations supervisor", source: "zatca",
+                employer: "Example", now: now)
+        }
+        let current = posting("Riyadh, SA")
+        try check(current.jobs.count == 1 && !current.incomplete &&
+            current.jobs.first.map { DiscoveryPresentation.employerType($0) == .government && CVJobSearch.recentlyPosted($0, now: now) } == true,
+            "A current Saudi job on the official government feed is recognized and dated")
+        var earlier = current.jobs[0]
+        earlier.stale = true
+        try check(DiscoveryPresentation.detailExternalLinkKey(job: current.jobs[0], restored: false) == "Open official government posting"
+            && DiscoveryPresentation.detailExternalLinkKey(job: current.jobs[0], restored: true) == "Open employer posting"
+            && DiscoveryPresentation.detailExternalLinkKey(job: earlier, restored: false) == "Open employer posting",
+            "The verified government action names its official origin only for current results")
+        try check(posting("Dubai, AE").jobs.isEmpty &&
+            posting("Riyadh, SA", deadline: "Sat Dec 05 21:00:00 UTC 2026").jobs.isEmpty &&
+            posting("Riyadh, SA", posted: "unknown").jobs.isEmpty,
+            "Other countries and closed or undated roles do not enter the Saudi results")
+        let noDeadline = posting("Riyadh, SA", deadline: nil)
+        let invalidDeadline = posting("Riyadh, SA", deadline: "unknown")
+        try check(noDeadline.jobs.count == 1 && invalidDeadline.jobs.isEmpty && invalidDeadline.incomplete &&
+            [noDeadline.jobs[0].provider, "oracle"].allSatisfy {
+                DiscoveryPresentation.detailFreshnessKey(stale: false, restored: false, provider: $0) == "Application availability unverified"
+            }, "Listing presence and a future closing date never imply that applications were verified")
+        try check(posting("Riyadh, SA", host: "https://careers.zatca.gov.sa.example.org").jobs.first
+            .map(SaudiCVEmployerBoards.isGovernmentPosting) == false,
+            "A matching source label cannot confer government status on a different host")
+        let selfClaim = DiscoveryJob(id: "fictional-government-claim", sourceId: "sap:zatca", sourceName: "Fictional government board",
+            provider: "sap", title: "Examiner", company: "Fictional employer", url: "https://careers.zatca.gov.sa.example.org/job/Example/1/",
+            location: "Riyadh", country: "SA", remote: false, summary: "We are a government agency.",
+            publishedAt: nil, updatedAt: nil, checkedAt: fixture.generatedAt, stale: false)
+        try check(DiscoveryPresentation.employerType(selfClaim) == .government &&
+            DiscoveryPresentation.detailExternalLinkKey(job: selfClaim, restored: false) == "Apply on the employer’s website",
+            "The employer's government self-description cannot give its action an official label")
+        scenarios += 1
+    }
+    private func runLicensedRefreshCheck() async throws {
+        let service = DiscoveryStub(fixture)
+        let stamp = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-3_600))
+        func job(_ url: String) -> DiscoveryJob {
+            DiscoveryJob(id: "headcount:sa:synthetic", sourceId: "headcount:sa", sourceName: "Headcount Labs",
+                provider: "headcount", title: "Software Engineer", company: "Example", url: url,
+                location: "Riyadh, Saudi Arabia", country: "SA", remote: nil, summary: "", publishedAt: stamp,
+                updatedAt: nil, checkedAt: stamp, stale: false, autoApplySupported: false)
+        }
+        var profile = PhoneApplicationProfile()
+        profile.headline = "Software Engineer"
+        let search = CVJobSearch(profile: profile, service: service)
+        let previous = job("https://example.org/jobs/previous")
+        service.licensedCVJobs = [previous]
+        await search.start()
+        try check(search.matchingJobs.contains(previous), "A current licensed listing appears automatically from the CV")
+        let original = try JSONEncoder().encode(job("https://example.org/jobs/replacement"))
+        var wire = try JSONSerialization.jsonObject(with: original) as! [String: Any]
+        wire["publishedPay"] = ["min": 12_000, "max": 16_000, "currency": "SAR", "interval": "month"]
+        let replacement = try JSONDecoder().decode(DiscoveryJob.self, from: JSONSerialization.data(withJSONObject: wire))
+        try check(previous.publishedPay == nil &&
+                    replacement.publishedPay == PublishedPostingPay(min: 12_000, max: 16_000, currency: "SAR", interval: "month"),
+                  "Existing feeds and the additive published pay field both decode on the phone")
+        service.licensedCVJobs = [replacement]
+        await search.retry()
+        try check(search.matchingJobs.filter { $0.provider == "headcount" } == [replacement],
+                  "A new employer URL replaces the old representation of the same listing")
+        service.licensedCVJobs = []
+        await search.retry()
+        try check(search.matchingJobs.allSatisfy { $0.provider != "headcount" },
+                  "A closed listing disappears when the licensed source returns a fresh empty page")
+        scenarios += 1
+    }
+    private func runBilingualCVLocationRankingCheck() async throws {
+        let service = DiscoveryStub(fixture)
+        let now = Date()
+        func job(_ id: String, _ location: String, age: TimeInterval) -> DiscoveryJob {
+            let stamp = ISO8601DateFormatter().string(from: now.addingTimeInterval(-age))
+            return DiscoveryJob(id: "headcount:sa:" + id, sourceId: "headcount:sa", sourceName: "Headcount Labs",
+                provider: "headcount", title: "Software Engineer", company: "Example", url: "https://example.org/jobs/" + id,
+                location: location, country: "SA", remote: nil, summary: "", publishedAt: stamp,
+                updatedAt: nil, checkedAt: stamp, stale: false, autoApplySupported: false)
+        }
+        let riyadh = job("riyadh", "Riyadh, Saudi Arabia", age: 7_200)
+        let jeddah = job("jeddah", "جِدَّة، السعودية", age: 3_600)
+        let province = job("kharj", "Al Kharj, Riyadh Province, Saudi Arabia", age: 1_800)
+        service.licensedCVJobs = [province, jeddah, riyadh]
+
+        var profile = PhoneApplicationProfile()
+        profile.headline = "Software Engineer"
+        for (city, expected) in [("الرياض", riyadh), ("Jeddah", jeddah)] {
+            profile.city = city
+            let search = CVJobSearch(profile: profile, service: service)
+            await search.start()
+            let ranked = search.matchingJobs.filter { $0.provider == "headcount" }
+            try check(ranked.first == expected && ranked.count == 3,
+                      "The CV city is prioritized across languages while matches from other Saudi cities remain visible")
+            try check(search.results.contains { $0.job == expected && $0.inCVCity && $0.basis == .title("Software Engineer") },
+                      "The matching city and title are independently available to the job detail")
+        }
+        scenarios += 1
+    }
+    private func runBilingualCVOccupationsCheck() async throws {
+        let service = DiscoveryStub(fixture)
+        let stamp = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-3_600))
+        func job(_ id: String, _ title: String, inSaudi: Bool = true) -> DiscoveryJob {
+            DiscoveryJob(id: "headcount:sa:" + id, sourceId: "headcount:sa", sourceName: "Headcount Labs",
+                provider: "headcount", title: title, company: "", url: "https://example.org/jobs/" + id,
+                location: inSaudi ? "Riyadh, Saudi Arabia" : "Dubai, UAE", country: inSaudi ? "SA" : "AE",
+                remote: nil, summary: "", publishedAt: stamp,
+                updatedAt: nil, checkedAt: stamp, stale: false, autoApplySupported: false)
+        }
+
+        let pairs = [
+            ("Software Engineer", "مُهندِسة البَرمجيات", "Senior Software Developer"),
+            ("Software Developer", "مطور البرمجيات", "مطورة الأعمال"),
+            ("Business Developer", "مطورة الأعمال", "Backend Developer"),
+            ("Accountant", "مُحـاسِبة", "Accountant Assistant"),
+            ("محللة البيانات", "Data Analyst, Riyadh", "Assistant Data Analyst"),
+            ("Cybersecurity Analyst", "مُحلل الأَمْن السيبراني", "Cybersecurity Engineer"),
+            ("مهندسة مدنية", "Civil Engineer", "Mechanical Engineer"),
+            ("Registered Nurse", "ممرضة مسجلة", "مساعدة ممرضة مسجلة"),
+            ("HR Specialist", "أخصائية الموارد البشرية", "Human Resources Director"),
+            ("Project Manager", "مديرة المشاريع", "Assistant Project Manager")
+        ]
+        for (target, title, nearMiss) in pairs {
+            let expected = job("equivalent", title)
+            service.licensedCVJobs = [expected, job("near-miss", nearMiss)]
+            var profile = PhoneApplicationProfile()
+            profile.targetRoles = target
+            let search = CVJobSearch(profile: profile, service: service)
+            await search.start()
+            try check(search.matchingJobs.filter { $0.provider == "headcount" } == [expected],
+                      "An equivalent job title matches \(target) without promoting \(nearMiss)")
+            if ["Software Developer", "Business Developer"].contains(target) {
+                try check(search.otherJobs.allSatisfy { $0.title != nearMiss },
+                          "Business and software development never appear as each other’s related roles")
+            }
+            try check(search.results.first { $0.job == expected }?.basis == .equivalentTitle(target),
+                      "The equivalent title keeps its own explanation for \(target)")
+            try check(service.latestLicensedTitles.first == target && service.latestLicensedTitles.count >= 2 &&
+                      service.latestLicensedTitles.count <= 6, "The licensed request prioritizes \(target) plus a localized alias")
+        }
+
+        let accountant = job("staff", "Internal Accountant")
+        let tamheer = job("tamheer", "مُحاسب - تمهير")
+        let coOp = job("co-op", "محاسبة - التدريب التعاوني")
+        let graduate = job("graduate", "محاسب – برنامج تطوير الخريجين")
+        let internship = job("intern", "Accountant Intern")
+        let unrelatedTamheer = job("tamheer-data", "Tamheer Data Analyst")
+        service.licensedCVJobs = [accountant, tamheer, coOp, graduate, internship, unrelatedTamheer]
+        var profile = PhoneApplicationProfile()
+        profile.targetRoles = "Accountant"
+        let professional = CVJobSearch(profile: profile, service: service)
+        await professional.start()
+        try check(professional.matchingJobs.filter { $0.provider == "headcount" } == [accountant],
+                  "A normal occupation target keeps professional openings separate from programs")
+        try check(Set(professional.otherJobs.filter { $0.provider == "headcount" }.map(\.id)) ==
+                    Set([tamheer, coOp, graduate, internship].map(\.id)) &&
+                    professional.results.first { $0.job == accountant }?.program == nil &&
+                    Set(professional.results.compactMap(\.program)) == Set(SaudiTrainingProgram.allCases),
+                  "Relevant training is labeled, unrelated Tamheer is hidden, and internal is not intern")
+
+        let board = fixture.sources[0]
+        func sharedPosting(_ number: Int, _ title: String, inSaudi: Bool = true) -> DiscoveryJob {
+            DiscoveryJob(id: "shared-training-\(number)", sourceId: board.id, sourceName: board.name, provider: board.provider,
+                title: title, company: "Fictional employer", url: board.boardUrl + "/jobs/\(number)",
+                location: inSaudi ? "Riyadh" : "Dubai, UAE", country: inSaudi ? "SA" : "AE", remote: false,
+                summary: "Prior Tamheer experience preferred.", publishedAt: stamp, updatedAt: nil, checkedAt: stamp, stale: false)
+        }
+        let shared: [(DiscoveryJob, SaudiTrainingProgram?)] = [(sharedPosting(2001, accountant.title), nil),
+            (sharedPosting(2002, tamheer.title), .tamheer), (sharedPosting(2003, coOp.title), .coOp),
+            (sharedPosting(2004, graduate.title), .graduate), (sharedPosting(2005, internship.title), .internship)]
+        let foreign = sharedPosting(2006, "Accountant Co-op", inSaudi: false)
+        let sharedRows = shared.map(\.0) + [foreign]
+        let boardStatus = DiscoverySourceStatus(id: board.id, name: board.name, provider: board.provider, boardUrl: board.boardUrl,
+            status: "fresh", checkedAt: stamp, availableCount: sharedRows.count, matchedCount: sharedRows.count, limited: false, error: nil)
+        let hostedPage = DiscoveryPage(ok: true, version: 1, generatedAt: stamp, status: "complete", jobs: sharedRows,
+            sources: [boardStatus], nextCursor: nil, totalMatches: sharedRows.count, limited: false, notice: "Fictional programs")
+        let manualService = DiscoveryStub(hostedPage)
+        let (manual, _) = store(manualService)
+        manual.query.keywords = "Accountant"
+        await manual.search()
+        let licensed = shared.enumerated().map { index, entry in
+            job("shared-training-\(index + 2001)", entry.0.title)
+        }
+        let foreignLicensed = job("shared-training-2006", foreign.title, inSaudi: false)
+        manualService.licensedCVJobs = licensed + [foreignLicensed]
+        let manualCalls = manualService.calls.count
+        let sharedCV = CVJobSearch(profile: profile, service: manualService)
+        await sharedCV.start()
+        for ((posted, program), licensedJob) in zip(shared, licensed) {
+            let manualJob = manual.jobs.first { $0.id == posted.id }
+            let cvJob = sharedCV.results.first { $0.job.id == licensedJob.id }
+            try check(manualJob == posted && cvJob?.job == licensedJob && cvJob?.program == program &&
+                      manualJob.flatMap(CVJobSearch.trainingProgram(for:)) == program,
+                      "Manual board and licensed CV title classification agree for \(posted.title)")
+        }
+        try check(manual.jobs.contains(foreign) && CVJobSearch.trainingProgram(for: foreign) == nil &&
+                  !sharedCV.results.contains(where: { $0.job.id == foreignLicensed.id }),
+                  "A foreign co-op has no Saudi-program disclosure and stays out of the Saudi CV results")
+        try check(manualService.calls.count == manualCalls && sharedCV.results.allSatisfy { $0.job.provider == "headcount" },
+                  "CV Start leaves the manual board untouched")
+        try check(DiscoveryPresentation.trainingGuidance(for: .tamheer)?.url.absoluteString ==
+                    "https://www.hrdf.org.sa/products-and-services/programs/individuals/training/graduate-development/" &&
+                  DiscoveryPresentation.trainingGuidance(for: .coOp)?.url.absoluteString ==
+                    "https://www.hrdf.org.sa/products-and-services/programs/individuals/training/cooperative-training/" &&
+                  DiscoveryPresentation.trainingGuidance(for: .graduate) == nil &&
+                  DiscoveryPresentation.trainingGuidance(for: .internship) == nil,
+                  "Only the relevant programs offer their fixed public HRDF guidance")
+
+        for (target, expected) in [("Tamheer Accountant", tamheer), ("Accountant Co-op", coOp),
+                                   ("Accountant Graduate Programme", graduate), ("Accountant Internship", internship)] {
+            profile.targetRoles = target
+            let program = CVJobSearch(profile: profile, service: service)
+            await program.start()
+            try check(program.results.filter { $0.job.provider == "headcount" }.map(\.job) == [expected] &&
+                        program.matchingJobs.contains(expected), "An explicit program targets both its type and occupation: \(target)")
+        }
+        profile.targetRoles = String(repeating: "invalid ", count: 21) + ", Accountant, accountant, Data Analyst"
+        let alternate = CVJobSearch(profile: profile, service: service)
+        await alternate.start()
+        try check(Array(service.latestLicensedTitles.prefix(2)) == ["Accountant", "Data Analyst"],
+                  "An overlong or case-duplicate target does not consume the alternate role")
+
+        let software = job("computer-science-software", "Software Engineer")
+        let teacher = job("computer-science-teacher", "Computer Science Teacher")
+        let unrelated = job("computer-science-accountant", "Accountant")
+        service.licensedCVJobs = [software, teacher, unrelated]
+        for field in ["Computer Science", "علوم الحاسب"] {
+            profile.targetRoles = field
+            let degreeOnly = CVJobSearch(profile: profile, service: service)
+            await degreeOnly.start()
+            try check(degreeOnly.matchingJobs.isEmpty && degreeOnly.otherJobs == [software],
+                      "A \(field) education-only CV finds related software roles without direct or unrelated matches")
+            try check(service.latestLicensedTitles.contains("backend engineer"),
+                      "A \(field) education-only CV broadens the licensed search to software roles")
+        }
+        scenarios += 18
+    }
+
+    private func runHealthcareCVChecks() async throws {
+        let service = DiscoveryStub(fixture)
+        let stamp = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-3_600))
+        func job(_ id: String, _ title: String, _ employer: String) -> DiscoveryJob {
+            DiscoveryJob(id: id, sourceId: "headcount:sa", sourceName: "Headcount Labs",
+                provider: "headcount", title: title, company: employer, url: "https://example.org/jobs/" + id,
+                location: "Riyadh, Saudi Arabia", country: "SA", remote: nil, summary: "", publishedAt: stamp,
+                updatedAt: nil, checkedAt: stamp, stale: false, autoApplySupported: false)
+        }
+        let hospital = "Example Hospital"
+        let director = job("director", "Director of Hospital Operations", hospital)
+        let arabic = job("arabic", "مدير العمليات الصحية", hospital)
+        let procurement = job("procurement", "Procurement Manager", hospital)
+        let trainee = job("trainee", "Medical Procurement Intern", hospital)
+        let supplyTrainee = job("supply-trainee", "Supply Chain Trainee", "Example Logistics")
+        let supplyChain = job("supply-chain", "Senior Supply Chain Analyst", "Example Logistics")
+        let procurementDirector = job("procurement-director", "Procurement and Supply Chain Director", "Example Group")
+        let salesLogistics = job("sales-logistics", "Sales and Logistics Manager", "Example Group")
+        let coOp = job("co-op", "Healthcare Operations Co-op", hospital)
+        let genericOperations = job("generic", "Operations Manager", hospital)
+        let retail = job("retail", "Retail Logistics Manager", "Example Retail")
+        let sales = job("sales", "Healthcare Sales Operations Manager", hospital)
+        let loyalty = job("loyalty", "Loyalty Product Operations Senior Specialist", hospital)
+        let constructionLogistics = job("construction-logistics", "Construction Manager (Logistics)", "Example Group")
+        let hospitalConstructionLogistics = job("hospital-construction-logistics", "Construction Manager (Logistics)", hospital)
+        let logisticsConstruction = job("logistics-construction", "Logistics Manager (Construction)", "Example Group")
+        let managerLogistics = job("manager-logistics", "Manager (Logistics)", "Example Group")
+        let operationsLogistics = job("operations-logistics", "Operations Manager (Logistics)", "Example Group")
+        let procurementConsultant = job("procurement-consultant",
+                                        "Principal Consultant / Associate Director (Procurement) - Saudi National", "Example Group")
+        service.licensedCVJobs = [director, arabic, procurement, trainee, supplyTrainee, supplyChain,
+                                 procurementDirector, salesLogistics, coOp, genericOperations, retail, sales, loyalty,
+                                 constructionLogistics, hospitalConstructionLogistics, logisticsConstruction,
+                                 managerLogistics, operationsLogistics, procurementConsultant]
+
+        var profile = PhoneApplicationProfile()
+        profile.targetRoles = "Healthcare Operations"
+        let operations = CVJobSearch(profile: profile, service: service)
+        await operations.start()
+        let direct = Set(operations.matchingJobs.map { $0.id })
+        try check(direct == Set([director.id, arabic.id]) && operations.otherJobs == [genericOperations],
+                  "Clinical role equivalents match in both languages, while generic hospital operations stays related")
+        try check(operations.results.allSatisfy {
+            $0.basis == ($0.job == genericOperations ? .relatedRole : .healthcareOperations)
+        }, "Related openings and healthcare-equivalent matches keep distinct explanations")
+
+        profile.targetRoles = "Healthcare Supply Operations"
+        let supply = CVJobSearch(profile: profile, service: service)
+        await supply.start()
+        try check(supply.matchingJobs == [procurement] &&
+                    Set(supply.otherJobs.map(\.id)) == Set([supplyChain.id, procurementDirector.id,
+                                                               logisticsConstruction.id, managerLogistics.id,
+                                                               operationsLogistics.id, procurementConsultant.id]),
+                  "Healthcare procurement is direct and broader supply-chain roles stay related while unrelated roles and training are hidden (direct: \(supply.matchingJobs.map(\.id)), related: \(supply.otherJobs.map(\.id)))")
+        try check(service.latestLicensedTitles.contains("supply chain")
+                    && service.latestLicensedTitles.contains("hospital supply chain")
+                    && !service.latestLicensedTitles.contains("logistics"),
+                  "The licensed feed searches broad supply-chain titles and healthcare terms")
+
+        let variants = [
+            "Specialist (Procurement)", "Senior Specialist (Procurement)",
+            "Analyst (Supply Chain)", "Specialist (Healthcare Procurement)",
+            "أخصائي (مشتريات)", "محلل (سلاسل الإمداد)"
+        ].enumerated().map { job("supply-variant-\($0.offset)", $0.element, hospital) }
+        let variantService = DiscoveryStub(fixture)
+        variantService.licensedCVJobs = variants + [hospitalConstructionLogistics]
+        let supplyVariants = CVJobSearch(profile: profile, service: variantService)
+        await supplyVariants.start()
+        try check(Set(supplyVariants.matchingJobs.map(\.id)) == Set(variants.map(\.id)) &&
+                    supplyVariants.otherJobs.isEmpty,
+                  "Hospital procurement specialists and analysts in English and Arabic stay direct; construction logistics stays hidden")
+
+        profile.targetRoles = "Healthcare Operations Co-op"
+        let training = CVJobSearch(profile: profile, service: service)
+        await training.start()
+        try check(training.matchingJobs == [coOp], "An explicit training search finds the co-op without promoting full-time roles")
+        scenarios += 1
+    }
+
+    func runMatchExplanationChecks() async throws {
+        let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("AhmadCareer")
+        func copy(_ language: String) throws -> [String: String] {
+            let data = try Data(contentsOf: resources.appendingPathComponent(language + ".lproj/Localizable.strings"))
+            return try PropertyListSerialization.propertyList(from: data, format: nil) as! [String: String]
+        }
+        let english = try copy("en"), arabic = try copy("ar")
+        let matching = "Jobs matching your CV", related = "Related jobs in Saudi Arabia", open = "Open jobs in Saudi Arabia"
+        let cases: [(String, String, CVJobSearch.MatchBasis, String, String, String, String)] = [
+            ("Software Engineer", "Software Engineer", .title("Software Engineer"), matching, "وظائف تناسب سيرتك الذاتية", "Match", "مطابقة"),
+            ("مهندس برمجيات", "Software Engineer", .equivalentTitle("مهندس برمجيات"), matching, "وظائف تناسب سيرتك الذاتية", "Match", "مطابقة"),
+            ("Software Engineer", "Backend Engineer", .relatedRole, related, "وظائف ذات صلة في السعودية", "Related", "ذات صلة"),
+            ("Computer Science", "Software Engineer", .relatedRole, related, "وظائف ذات صلة في السعودية", "Related", "ذات صلة"),
+            ("علوم الحاسب", "Software Engineer", .relatedRole, related, "وظائف ذات صلة في السعودية", "Related", "ذات صلة"),
+            ("", "Payroll Analyst", .saudiOpening, open, "الوظائف المتاحة في السعودية", "Open role", "متاحة")
+        ]
+        let stamp = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-3_600))
+        for (target, title, basis, key, arabicLabel, englishCaption, arabicCaption) in cases {
+            let service = DiscoveryStub(fixture)
+            let empty = page(jobs: [], status: "complete")
+            service.handle = { _, _ in empty }
+            let job = DiscoveryJob(id: "headcount:sa:explanation", sourceId: "headcount:sa", sourceName: "Headcount Labs",
+                provider: "headcount", title: title, company: "Fictional Employer", url: "https://example.org/jobs/explanation",
+                location: "Riyadh, Saudi Arabia", country: "SA", remote: nil,
+                summary: "A doctoral degree and five years of experience are required.", publishedAt: stamp,
+                updatedAt: nil, checkedAt: stamp, stale: false, autoApplySupported: false)
+            service.licensedCVJobs = [job]
+            var profile = PhoneApplicationProfile()
+            profile.targetRoles = target
+            let search = CVJobSearch(profile: profile, service: service)
+            await search.start()
+            try check(search.results.count == 1, "The fictional current Saudi posting is retained for \(target)")
+            let result = search.results[0]
+            try check(result.basis == basis && result.basis.direct == basis.direct,
+                      "The role basis stays separate from unverified degree requirements for \(target)")
+            let label = result.basis.labelKey
+            print("MATCH_EXPLANATION target=\(target.isEmpty ? "<no role>" : target) direct=\(result.basis.direct) label=\(label) caption=\(english[result.basis.shortLabelKey, default: ""])/\(arabic[result.basis.shortLabelKey, default: ""])")
+            try check(label == key && english[label] == key,
+                      "The English row explains \(target.isEmpty ? "an opening with no CV role" : target) accurately")
+            try check(arabic[label] == arabicLabel,
+                      "The Arabic row explains \(target.isEmpty ? "an opening with no CV role" : target) accurately")
+            try check(english[result.basis.shortLabelKey, default: ""] == englishCaption,
+                      "The English visible badge agrees with its match explanation for \(target.isEmpty ? "an opening with no CV role" : target)")
+            try check(arabic[result.basis.shortLabelKey, default: ""] == arabicCaption,
+                      "The Arabic visible badge agrees with its match explanation for \(target.isEmpty ? "an opening with no CV role" : target)")
+            scenarios += 1
+        }
+    }
+
+    // Fictional rows have the same redacted shape as the licensed CV feed.
+    func runSaudiPrivateWorkflowChecks() async throws {
+        let now = Date()
+        let formatter = ISO8601DateFormatter()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Riyadh")!
+        let today = calendar.startOfDay(for: now)
+        let cutoff = calendar.date(byAdding: .day, value: -29, to: today)!
+        let recent = formatter.string(from: today)
+        let origin = "https://www.afuturewithus.com"
+        func row(_ id: Int, title: String = "Software Engineer", location: String = "Riyadh, Saudi Arabia",
+                 country: String? = "SA", published: String?, stale: Bool = false,
+                 source: String = "headcount:sa", url: String? = nil) -> DiscoveryJob {
+            let licensed = source == "headcount:sa"
+            return DiscoveryJob(id: source + ":" + String(id), sourceId: source,
+                sourceName: licensed ? "Headcount Labs" : "Fictional private workflow employer",
+                provider: licensed ? "headcount" : "sap", title: title,
+                company: licensed ? "" : "Fictional private workflow employer",
+                url: url ?? origin + "/job/Fictional-Software-Engineer/\(id)/",
+                location: location, country: country, remote: false, summary: "", publishedAt: published,
+                updatedAt: nil, checkedAt: formatter.string(from: now), stale: stale)
+        }
+        let service = DiscoveryStub(fixture)
+        let licensedJobs = [
+            row(1001, published: recent),
+            row(1002, location: "Jeddah, Saudi Arabia", published: formatter.string(from: cutoff)),
+            row(1003, location: "Dubai, UAE", country: "AE", published: recent),
+            row(1004, country: "AE", published: recent),
+            row(1005, published: formatter.string(from: cutoff.addingTimeInterval(-1))),
+            row(1006, published: nil),
+            row(1007, published: formatter.string(from: calendar.date(byAdding: .day, value: 1, to: today)!)),
+            row(1008, title: "Registered Nurse", published: recent),
+            row(1009, location: "Remote", country: nil, published: recent),
+            row(1091, published: recent, url: "https://careers.example.invalid/job/Fictional-Software-Engineer/1091/")
+        ]
+        service.licensedCVJobs = licensedJobs
+        let legacyJobs = [
+            row(1090, published: recent, source: "sap:sama",
+                url: "https://careers.sama.gov.sa/job/Fictional-Software-Engineer/1090/"),
+            row(1092, published: recent, source: "sap:al-futtaim")
+        ]
+        var profile = PhoneApplicationProfile()
+        profile.headline = "Software Engineer"; profile.city = "Riyadh"
+        var directLoads = 0
+        let search = CVJobSearch(profile: profile, service: service, includeSaudiBoards: true, directBoards: {
+            directLoads += 1
+            return SaudiCVEmployerBoards.Snapshot(jobs: legacyJobs)
+        })
+        await search.start()
+        let matched = search.matchingJobs.map(\.id).sorted()
+        let privateMatches = search.results.filter { $0.employerType == .privateSector }.map(\.job.id).sorted()
+        print("Saudi private workflow: matched=\(matched), private=\(privateMatches), incomplete=\(search.incomplete)")
+        try check(matched == ["headcount:sa:1001", "headcount:sa:1002", "headcount:sa:1091"]
+            && search.otherJobs.isEmpty,
+            "Licensed first run preserves Saudi location, the inclusive 30-day cutoff, known dates and CV relevance")
+        try check(privateMatches == ["headcount:sa:1001", "headcount:sa:1002"],
+            "Verified posting links support private status while an unconfirmed employer remains unclassified")
+        try check(search.results.first { $0.job.id == "headcount:sa:1001" }?.inCVCity == true
+            && search.results.first { $0.job.id == "headcount:sa:1002" }?.inCVCity == false,
+            "Verified private status does not change the preferred-city evidence")
+        try check(directLoads == 0 && service.catalogCalls == 0 && service.calls.isEmpty
+            && service.latestLicensedTitles.first == "Software Engineer",
+            "First run requests the CV role from the licensed feed without opening other boards")
+        try check(!search.incomplete && search.coverageWarning == nil && !search.isLoading && !search.canLoadMore,
+            "A complete licensed response finishes automatic discovery without another page")
+        try check(DiscoveryPresentation.employerType(legacyJobs[0]) == .government
+            && DiscoveryPresentation.employerType(legacyJobs[1]) == .privateSector,
+            "Verified legacy posting links retain their standalone employer classification")
+
+        service.licensedCVJobs = licensedJobs + legacyJobs + [row(1010, published: recent, stale: true)]
+        let mixedSearch = CVJobSearch(profile: profile, service: service)
+        await mixedSearch.start()
+        try check(mixedSearch.matchingJobs.map(\.id).sorted() == matched && mixedSearch.otherJobs.isEmpty
+            && mixedSearch.incomplete,
+            "Unexpected legacy and stale feed rows stay hidden and mark source coverage incomplete")
+
+        let multiRoleService = DiscoveryStub(fixture)
+        let explicitTitles = ["Healthcare Operations", "Software Engineer", "Financial Analyst",
+                              "Marketing Manager", "Data Engineer", "Civil Engineer"]
+        let profileTitles = Array(explicitTitles.prefix(3)) + ["financial analyst"]
+            + Array(explicitTitles.dropFirst(3)) + ["Mechanical Engineer"]
+        profile.targetRoles = profileTitles.joined(separator: ", ")
+        let finance = row(1011, title: "Financial Analyst", published: recent)
+        let marketing = row(1012, title: "Healthcare Marketing Manager", published: recent)
+        multiRoleService.licensedCVJobs = [
+            finance, marketing,
+            row(1013, title: "Healthcare Sales Operations Manager", published: recent),
+            row(1014, title: "Mechanical Engineer", published: recent)
+        ]
+        let multiRoleSearch = CVJobSearch(profile: profile, service: multiRoleService)
+        await multiRoleSearch.start()
+        try check(multiRoleService.latestLicensedTitles == explicitTitles,
+                  "Licensed search requests up to six distinct explicit roles before aliases")
+        try check(multiRoleSearch.matchingJobs.map(\.id).sorted() == [finance.id, marketing.id]
+            && multiRoleSearch.otherJobs.isEmpty,
+            "Later explicit roles match without admitting unrelated healthcare sales or the seventh target")
+
+        let rejected: [(source: String, url: String)] = [
+            ("sap:other", origin + "/job/Fictional-Software-Engineer/1200/"),
+            ("sap:al-futtaim", "https://www.afuturewithus.com.example.invalid/job/Fictional/1200/"),
+            ("sap:al-futtaim", "http://www.afuturewithus.com/job/Fictional/1200/"),
+            ("sap:al-futtaim", "https://user@www.afuturewithus.com/job/Fictional/1200/"),
+            ("sap:al-futtaim", "https://www.afuturewithus.com:443/job/Fictional/1200/"),
+            ("sap:al-futtaim", origin + "/search/?q=Fictional"),
+            ("sap:al-futtaim", origin + "/job/Fictional/not-a-number/"),
+            ("sap:al-futtaim", origin + "/job/Fictional%2Frole/1200/"),
+            ("sap:al-futtaim", origin + "/job/%2E%2E/1200/"),
+            ("headcount:sa", "https://careers.example.invalid/job/Fictional/1200/")
+        ]
+        for value in rejected {
+            try check(DiscoveryPresentation.employerType(row(1200, published: recent,
+                source: value.source, url: value.url)) == nil,
+                "Unverified source or posting URL cannot assert Al-Futtaim private status: " + value.url)
+        }
+        scenarios += 1
+    }
+
+    func runSmartRecruitersCardTermsChecks() throws {
+        let examples = [
+            ("Full-time", "entry_level", "Full-time", "Entry level"),
+            ("Contract", "mid_senior_level", "Contract", "Mid to senior"),
+            ("Part-time", "associate", "Part-time", "Associate level"),
+            ("Full-time", "director", "Full-time", "Director level"),
+            ("Full-time", "executive", "Full-time", "Executive level")
+        ]
+        for (type, level, expectedType, expectedLevel) in examples {
+            let row: [String: Any] = ["typeOfEmployment": ["label": type], "experienceLevel": ["id": level]]
+            let terms = SaudiCVEmployerBoards.smartRecruitersCardTerms(row)
+            try check(terms.employment == expectedType && terms.seniority == expectedLevel,
+                      "SmartRecruiters published card terms retain their provider meaning")
+        }
+        let unknown = SaudiCVEmployerBoards.smartRecruitersCardTerms([
+            "typeOfEmployment": ["label": "Unstated"], "experienceLevel": ["id": "not_applicable"]
+        ])
+        try check(unknown.employment == nil && unknown.seniority == nil,
+                  "Missing or inapplicable employer metadata is not invented on a card")
+        scenarios += 1
+    }
+
+    func runWorkableCardTermsChecks() throws {
+        let examples = [
+            ("Full-time", "Entry level", "Full-time", "Entry level"),
+            ("Contract", "Mid-Senior level", "Contract", "Mid to senior"),
+            ("Part-time", "Associate", "Part-time", "Associate level"),
+            ("Full-time", "Director", "Full-time", "Director level"),
+            ("Full-time", "Executive", "Full-time", "Executive level"),
+            ("Internship", "Internship", "Internship", "Internship")
+        ]
+        for (type, level, expectedType, expectedLevel) in examples {
+            let terms = SaudiCVEmployerBoards.workableCardTerms(["employment_type": type, "experience": level])
+            try check(terms.employment == expectedType && terms.seniority == expectedLevel,
+                      "Workable published card terms retain their provider meaning")
+        }
+        let unknown = SaudiCVEmployerBoards.workableCardTerms([
+            "employment_type": "Unstated", "experience": "Not Applicable"
+        ])
+        try check(unknown.employment == nil && unknown.seniority == nil,
+                  "Workable inapplicable metadata is not invented on a card")
+        scenarios += 1
+    }
+
     func run() async throws {
+        try await runSaudiPrivateWorkflowChecks()
+        try runSmartRecruitersCardTermsChecks()
+        try runWorkableCardTermsChecks()
+        try await runMatchExplanationChecks()
+        try runSaudiWorksiteEvidenceChecks()
+        try await runOracleDownloaderChecks()
         try runEmployerTypeChecks()
+        try await runHealthcareCVChecks()
+        try runSaudiPostingChecks()
+        try await runLicensedRefreshCheck()
+        try await runBilingualCVLocationRankingCheck()
+        try await runBilingualCVOccupationsCheck()
+        var profile = PhoneApplicationProfile()
+        try check(DiscoveryQuery().fillingFromProfile(profile) == nil,
+                  "A saved-profile search needs a role instead of silently searching every job")
+        profile.headline = " Software Engineer | Quality Assurance "
+        profile.city = " Riyadh "
+        profile.email = "fictional@example.invalid"
+        try check(DiscoveryQuery().fillingFromProfile(profile) == DiscoveryQuery(keywords: "Software Engineer", location: "Riyadh"),
+                  "The editable search uses only the saved headline and city when no target role is set")
+        profile.targetRoles = "مهندس برمجيات، اختبار البرمجيات"
+        let requested = DiscoveryQuery(sources: ["lever:global:synthetic-history"], location: "جدة", remoteOnly: true)
+        try check(requested.fillingFromProfile(profile) == DiscoveryQuery(sources: requested.sources, keywords: "مهندس برمجيات",
+                                                                         location: "جدة", remoteOnly: true),
+                  "An Arabic target role takes precedence while the requested city, boards and remote filter stay selected")
+        scenarios += 1
         let sample = fixture.jobs[0]
         func dated(_ published: String?, _ updated: String?) -> DiscoveryJob {
             DiscoveryJob(id: sample.id, sourceId: sample.sourceId, sourceName: sample.sourceName,
@@ -1385,6 +2376,7 @@ private final class DiscoverySuite {
         try await runCurrentSearchApplicationChecks()
         try await runHistoryChecks()
         try await runPagingFailureChecks()
+        try await runSharedSearchCooldownCheck()
         do {
             let now = Date(timeIntervalSince1970: 1_795_262_400) // 21 Nov 2026, noon UTC
             for seconds in [0, 60, 3_601, 7_200, 86_400, 20_000_000_000] as [Int64] {
@@ -1452,9 +2444,10 @@ private final class DiscoverySuite {
             await reopened.search()
             reopened.query.keywords = "Failed new query"
             service.handle = { _, _ in throw URLError(.notConnectedToInternet) }; await reopened.search()
+            let cachedBytes = try Data(contentsOf: file)
             let failed = CareerDiscoveryStore(file: file, service: service)
-            try check(failed.query.keywords == "Failed new query" && failed.jobs == fixture.jobs && failed.restoredResults,
-                      "A failed search preserves both the newest fields and older attributed results across relaunch")
+            try check(failed.query.keywords == "Failed new query", "Relaunch preserves the newest entered search fields")
+            try checkHiddenSearch(failed, preserving: cachedBytes, "Relaunch preserves older attributed results in the original backup")
             scenarios += 1
         }
         do {
@@ -1463,6 +2456,7 @@ private final class DiscoverySuite {
             let b = PhoneRecordScope(origin: "https://second.example", workspaceID: "b")
             model.query.keywords = "Unpaired search"
             model.attach(to: a); model.query.keywords = "Private A"; await model.search()
+            let expectedA = try JSONSerialization.jsonObject(with: model.exportSnapshot()) as! NSDictionary
             let gate = DiscoveryGate(); service.handle = { _, _ in try await gate.wait() }
             let pending = Task { await model.search() }; try await waitUntil { gate.started }
             model.attach(to: b)
@@ -1470,8 +2464,11 @@ private final class DiscoverySuite {
             gate.finish(fixture); await pending.value
             try check(model.jobs.isEmpty && model.query.keywords.isEmpty, "A delayed A result cannot populate workspace B")
             model.query.keywords = "Private B"; model.attach(to: a)
-            try check(model.query.keywords == "Private A" && model.jobs == fixture.jobs && model.restoredResults,
-                      "Returning to A restores its exact previous search without refetching")
+            let backupA = try model.exportSnapshot()
+            let recoveredA = try JSONSerialization.jsonObject(with: backupA) as! NSDictionary
+            try check(model.query.keywords == "Private A" && expectedA == recoveredA,
+                "Returning to A recovers its own saved search fields and attributed backup")
+            try checkHiddenSearch(model, preserving: backupA, "Returning to A keeps its legacy results out of the app")
             let reopened = CareerDiscoveryStore(file: file, service: service); reopened.attach(to: b)
             try check(reopened.query.keywords == "Private B" && reopened.jobs.isEmpty, "B's unfinished search persists independently across relaunch")
             reopened.attach(to: PhoneRecordScope())
@@ -1484,12 +2481,13 @@ private final class DiscoverySuite {
             try model.clearCurrentScope()
             try check(model.query.keywords.isEmpty && model.jobs.isEmpty, "Explicit search clear removes fields and results for the active scope")
             try model.importSnapshot(backup)
-            try check(model.query.keywords == "Exported search" && model.jobs == fixture.jobs && !model.canLoadMore,
-                      "Search backup restores attributed results without reusable pagination authority")
+            try check(model.query.keywords == "Exported search", "Import retains the saved search text")
+            try checkHiddenSearch(model, preserving: backup, "Import retains attributed results without displaying them or restoring pagination")
             var future = try JSONSerialization.jsonObject(with: backup) as! [String: Any]; future["schemaVersion"] = 99
             var refused = false
             do { try model.importSnapshot(JSONSerialization.data(withJSONObject: future)) } catch { refused = true }
-            try check(refused && model.jobs == fixture.jobs && model.query.keywords == "Exported search", "Unknown search backup versions preserve the current data")
+            try check(refused && model.query.keywords == "Exported search", "Unknown search backup versions preserve the current search fields")
+            try checkHiddenSearch(model, preserving: backup, "An unsupported backup cannot replace the retained original")
             scenarios += 1
         }
         do {
@@ -1526,8 +2524,9 @@ private final class DiscoverySuite {
             try check(actual.query.sources == ["lever:eu:example-board"], "Directory response cannot overwrite explicit board choices")
             await actual.search()
             try check(actual.jobs.count == 2 && actual.page?.status == "partial", "Public fixture becomes attributed results including partial coverage")
+            let cachedBytes = try Data(contentsOf: file)
             let restored = CareerDiscoveryStore(file: file, service: service)
-            try check(restored.jobs == actual.jobs && restored.restoredResults && !restored.canLoadMore, "Cached results survive relaunch and require a fresh search before pagination")
+            try checkHiddenSearch(restored, preserving: cachedBytes, "The saved employer-board result remains backup-only after relaunch")
             try check(service.calls.count == 1 && model.jobs.isEmpty, "Restoration makes no automatic search or cross-workspace mutation")
             scenarios += 1
         }
@@ -1547,6 +2546,31 @@ private final class DiscoverySuite {
             service.handle = { _, _ in self.fixture }; await model.search()
             gate.finish(page(jobs: [])); await old.value
             try check(model.jobs == fixture.jobs && !model.isSearching, "Cancelled noncooperative response cannot replace a newer successful search")
+            scenarios += 1
+        }
+        do {
+            let service = DiscoveryStub(fixture)
+            let (model, file) = store(service)
+            await model.search()
+            let savedResults = try Data(contentsOf: file)
+            let gate = DiscoveryGate()
+            var transportCancelled = false
+            service.handle = { _, _ in
+                let response = try await gate.wait()
+                transportCancelled = Task.isCancelled
+                return response
+            }
+            let request = Task { await model.search() }
+            try await waitUntil { gate.started }
+            request.cancel()
+            gate.finish(page(jobs: []))
+            await request.value
+            let persistedResults = try Data(contentsOf: file)
+            try check(transportCancelled, "Cancelling the caller signals its employer-board transport")
+            try check(model.jobs == fixture.jobs && persistedResults == savedResults,
+                      "A late response to a cancelled caller cannot replace visible or stored jobs")
+            try check(!model.isSearching && model.error == "Search stopped. Previous results are kept.",
+                      "Caller cancellation clears the busy state for a manual retry")
             scenarios += 1
         }
         do {
@@ -1781,14 +2805,18 @@ private final class DiscoverySuite {
             let service = DiscoveryStub(fixture); let (model, file) = store(service)
             service.handle = { _, _ in self.page(jobs: [], status: "complete") }
             await model.search()
+            let cachedBytes = try Data(contentsOf: file)
             let restored = CareerDiscoveryStore(file: file, service: service)
-            try check(restored.jobs.isEmpty && restored.restoredResults && restored.page?.status == "complete", "A saved empty search is historical after relaunch")
+            try checkHiddenSearch(restored, preserving: cachedBytes, "Even an empty legacy search page stays backup-only after relaunch")
             service.handle = { _, _ in throw URLError(.notConnectedToInternet) }
             await restored.search()
-            try check(restored.restoredResults && restored.jobs.isEmpty && restored.error != nil, "A failed refresh keeps an empty saved search historical")
+            try check(restored.error != nil, "The standalone store transport exposes a failed refresh")
+            try checkHiddenSearch(restored, preserving: cachedBytes, "A failed transport request preserves the hidden backup")
             service.handle = { _, _ in self.fixture }
             await restored.search()
-            try check(!restored.restoredResults && restored.jobs == self.fixture.jobs, "A successful new search replaces the historical empty page")
+            let retainedBytes = try restored.exportSnapshot()
+            try check(!restored.restoredResults && restored.jobs == self.fixture.jobs && retainedBytes == cachedBytes,
+                "The standalone store transport produces a new in-memory response without rewriting the hidden backup")
             for status in ["fresh", "cached", "stale", "unavailable"] {
                 for historical in [false, true] {
                     try check(DiscoveryPresentation.sourceAvailabilityKey(status: status, restored: historical) != "Checked now", "Freshness copy never says the check just happened")
@@ -1847,7 +2875,7 @@ private final class DiscoverySuite {
             scenarios += 1
         }
         do {
-            let service = DiscoveryStub(fixture); let (model, _) = store(service)
+            let service = DiscoveryStub(fixture); let (model, file) = store(service)
             service.handle = { _, _ in self.page(status: "complete") }
             model.query.keywords = "earlier complete"; await model.search()
             let earlierQuery = model.query, earlierJobs = model.jobs
@@ -1875,9 +2903,10 @@ private final class DiscoverySuite {
             model.attach(to: PhoneRecordScope(origin: "https://scope-reset.example", workspaceID: "other"))
             try check(!model.canRetrySubmittedSearch && model.jobs.isEmpty && model.lastQuery == nil,
                 "Changing workspace clears the earlier workspace's failed-attempt retry state")
+            let parkedBytes = try Data(contentsOf: file)
             model.attach(to: PhoneRecordScope())
-            try check(!model.canRetrySubmittedSearch && model.jobs == [fixture.jobs[0]],
-                "Restoring the prior complete snapshot does not restore transient failed-attempt authority")
+            try check(!model.canRetrySubmittedSearch, "Returning to the prior scope leaves transient retry authority cleared")
+            try checkHiddenSearch(model, preserving: parkedBytes, "The prior complete snapshot remains in the owner’s backup")
             scenarios += 1
         }
         do {
@@ -2060,7 +3089,7 @@ private final class DiscoverySuite {
         let greenhouse = DiscoveryPolicy.canonicalBoard(greenhouseURL)!
         func render(_ identity: DiscoveryBoardIdentity, _ employer: String?, arabic: Bool) -> String {
             DiscoveryPresentation.directBoardLinkLabel(employer: employer, identity: identity) { key, arguments in
-                let pattern = arabic ? "فتح صفحة وظائف جهة العمل لـ {0}" : key
+                let pattern = arabic && key == "Open employer board for {0}" ? "فتح صفحة وظائف جهة العمل لـ {0}" : key
                 let value = arguments[0]
                 let visible = arabic ? "\u{2068}" + value + "\u{2069}" : value
                 return pattern.replacingOccurrences(of: "{0}", with: visible)
@@ -2135,10 +3164,10 @@ private final class DiscoverySuite {
         let arabicGlobal = DiscoveryPresentation.directoryBoardLine(name: "East Studio", boardUrl: globalURL, isolate: true)
         let arabicEurope = DiscoveryPresentation.directoryBoardLine(name: "East Studio", boardUrl: europeURL, isolate: true)
         try check(arabicGlobal != arabicEurope
-            && arabicGlobal.hasPrefix("\u{2068}") && arabicGlobal.hasSuffix("\u{2069}")
-            && arabicEurope.hasPrefix("\u{2068}") && arabicEurope.hasSuffix("\u{2069}")
-            && arabicGlobal.contains(global.boardUrl) && arabicEurope.contains(europe.boardUrl),
-            "Arabic board lines isolate each host so the shared name cannot reorder the URL")
+            && arabicGlobal.hasPrefix("\u{2067}\u{2068}") && arabicGlobal.hasSuffix("\u{2069}\u{2069}")
+            && arabicEurope.hasPrefix("\u{2067}\u{2068}") && arabicEurope.hasSuffix("\u{2069}\u{2069}")
+            && arabicGlobal.contains("\u{2066}" + global.boardUrl) && arabicEurope.contains("\u{2066}" + europe.boardUrl),
+            "Arabic board lines isolate the employer and host separately in reading order")
         try check(DiscoveryPresentation.directoryBoardLine(name: "", boardUrl: "not a board", isolate: true).isEmpty,
             "An unrecognized posting adds no blank Arabic isolate to the result row")
         let saudiNames = ["North Studio", "East Studio", "South Studio for Product Engineering and Digital Careers in Riyadh"]
@@ -2190,7 +3219,11 @@ struct DiscoveryCheck {
             let fixture = try JSONDecoder().decode(DiscoveryPage.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
             let suite = DiscoverySuite(fixture)
             defer { for folder in suite.folders { try? FileManager.default.removeItem(at: folder) } }
-            try await suite.run()
+            if CommandLine.arguments.dropFirst(2).contains("--saudi-private-workflow") {
+                try await suite.runSaudiPrivateWorkflowChecks()
+            } else {
+                try await suite.run()
+            }
             print("PASS \(suite.assertions) public discovery assertions across \(suite.scenarios) scenarios")
         } catch { fputs(error.localizedDescription + "\n", stderr); exit(1) }
     }

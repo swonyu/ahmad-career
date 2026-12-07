@@ -131,6 +131,7 @@ function boardHarness({ url = "https://jobs.lever.co/synthetic-new", sources = [
   const searches = [], filterWrites = [], context = {
     ...model, ...sourceHelpers, ...sourceIdentity, z: require("zod").z, Error, URL, require, exports: {}, customBoard: url, boardsTouched: true,
     filters: { query: "Engineer مهندس", location: "Riyadh", remoteOnly: true, sources: [...sources] }, catalog: null, notice: null,
+    rightsScope: false,
     setBoardsTouched(value) { context.boardsTouched = value; },
     setCustomBoard(value) { context.customBoard = value; },
     setFilters(value) { context.filters = value; context.filterDraftRef.current = value; filterWrites.push(plain(value)); },
@@ -256,9 +257,23 @@ test("manual Prepare keeps an unanswered permission distinct from an explicit No
   }
 });
 
-test("the Saudi preset preserves explicit boards and other filters and waits for Search", () => {
-  const button = findNode(node => ts.isJsxElement(node) && node.openingElement.tagName.getText(tree) === "button"
+function saudiGroupButton() {
+  return findNode(node => ts.isJsxElement(node) && node.openingElement.tagName.getText(tree) === "button"
     && node.getText(tree).includes('t("Select Saudi employers only")'));
+}
+function saudiGroupOffer(button) {
+  let node = button;
+  while (node.parent) {
+    const parent = node.parent;
+    if (ts.isParenthesizedExpression(parent) && parent.expression === node) { node = parent; continue; }
+    if (ts.isBinaryExpression(parent) && parent.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken && parent.right === node) return parent.left.getText(tree);
+    node = parent;
+  }
+  assert.fail("The Saudi group control must use the production offer condition");
+}
+
+test("the Saudi preset preserves explicit boards and other filters and waits for Search", () => {
+  const button = saudiGroupButton();
   const group = ["greenhouse:brkz", "lever:global:soum"];
   const existing = "https://job-boards.eu.greenhouse.io/brkz";
   const custom = "lever:global:custom";
@@ -283,6 +298,74 @@ test("the Saudi preset preserves explicit boards and other filters and waits for
     assert.equal(context.boardsTouched, Boolean(expected));
     if (!expected) assert.equal(context.notice.error, true);
   }
+});
+
+test("a Saudi employer group of zero to three canonical boards never searches before Search", () => {
+  const button = saudiGroupButton();
+  const offer = saudiGroupOffer(button);
+  const action = attribute(button, "onClick");
+  assert.equal(attribute(button, "type"), "button");
+  assert.equal(action.includes("searchJobs"), false);
+  const saudiBoards = [
+    ["greenhouse", "global", "tamara", "Tamara"],
+    ["greenhouse", "global", "brkz", "BRKZ"],
+    ["lever", "global", "soum", "Soum"],
+  ].map(([provider, region, board, name]) => {
+    const record = sourceIdentity.sourceRecord(provider, region, board, name);
+    assert.equal(sourceIdentity.parseDiscoverySourceIdentity(record.boardUrl).id, record.id);
+    return { ...record, employerCountry: "SA" };
+  });
+  const decoys = [
+    { ...sourceIdentity.sourceRecord("greenhouse", "global", "canonical", "Canonical") },
+    { id: "greenhouse:not-listed", name: "Mismatched Saudi URL", boardUrl: "https://jobs.lever.co/different-board", employerCountry: "SA" },
+    { ...sourceIdentity.sourceRecord("lever", "global", "other", "Lowercase country"), employerCountry: "sa" },
+  ];
+  const custom = "lever:global:custom";
+  const tamaraAlias = "https://job-boards.eu.greenhouse.io/tamara";
+  const ids = saudiBoards.map(board => board.id);
+  const cases = [
+    { count: 0, sources: [], offered: false },
+    { count: 0, sources: [custom], offered: false },
+    { count: 1, sources: [], offered: true, expected: ids.slice(0, 1) },
+    { count: 1, sources: [custom, "greenhouse:a", "greenhouse:b"], offered: true, expected: [custom, "greenhouse:a", "greenhouse:b", ids[0]] },
+    { count: 1, sources: ["greenhouse:a", "greenhouse:b", "greenhouse:c", "lever:global:d"], offered: true, expected: null },
+    { count: 3, sources: [], offered: true, expected: ids },
+    { count: 3, sources: [custom], offered: true, expected: [custom, ...ids] },
+    { count: 3, sources: [custom, tamaraAlias], offered: true, expected: [custom, tamaraAlias, ids[1], ids[2]] },
+    { count: 3, sources: [custom, "greenhouse:a"], offered: true, expected: null },
+  ];
+  for (const { count, sources, offered, expected } of cases) {
+    const {context, searches, filterWrites} = boardHarness({ sources });
+    const before = plain(context.filters);
+    context.catalog = { maxSources: 4, defaults: ["greenhouse:canonical"], sources: [...saudiBoards.slice(0, count), ...decoys] };
+    context.boardsTouched = false;
+    context.usingSuggestedBoards = vm.runInContext(declaration("usingSuggestedBoards"), context);
+    context.saudiEmployers = vm.runInContext(declaration("saudiEmployers"), context);
+    context.offered = vm.runInContext(offer, context);
+    assert.deepEqual(context.saudiEmployers.map(board => board.id), ids.slice(0, count));
+    assert.equal(Boolean(context.offered), offered);
+    assert.equal(context.usingSuggestedBoards, sources.length === 0);
+    if (!offered) {
+      assert.equal(filterWrites.length, 0);
+      assert.equal(context.boardsTouched, false);
+    } else {
+      install(context, "selectEmployers", action)();
+      assert.deepEqual(filterWrites, expected ? [{ ...before, sources: expected }] : []);
+      assert.equal(context.boardsTouched, Boolean(expected));
+      if (!expected) assert.equal(context.notice.error, true);
+      else assert.equal(context.notice, null);
+    }
+    assert.equal(searches.length, 0);
+    assert.deepEqual(plain(context.filters), expected ? { ...before, sources: expected } : before);
+  }
+  const missing = boardHarness();
+  missing.context.catalog = null;
+  missing.context.boardsTouched = false;
+  missing.context.saudiEmployers = vm.runInContext(declaration("saudiEmployers"), missing.context);
+  assert.deepEqual(plain(missing.context.saudiEmployers), []);
+  assert.equal(Boolean(vm.runInContext(offer, missing.context)), false);
+  assert.equal(missing.searches.length, 0);
+  assert.equal(missing.filterWrites.length, 0);
 });
 
 test("Enter in the employer-board field adds exactly one board through the real action and never searches", () => {
@@ -331,6 +414,14 @@ test("title and location keep ordinary search submission without adding the cust
     assert.deepEqual(h.searches[0].sources, ["lever:global:synthetic-old"]);
     assert.equal(h.context.customBoard, "https://jobs.lever.co/synthetic-new");
   }
+});
+
+test("the public rights gate suppresses a search submit even if the form event is dispatched", () => {
+  assert.match(read("app/phone/PhoneApp.tsx"), /const rightsScope = true/);
+  const h = boardHarness();
+  h.context.rightsScope = true;
+  h.context.submitSearch({ preventDefault() {} });
+  assert.equal(h.searches.length, 0);
 });
 
 

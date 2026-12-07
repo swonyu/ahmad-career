@@ -15,7 +15,8 @@ function execute(file, loader = require) {
   const source = fs.readFileSync(path.join(project, file), 'utf8');
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS,
     target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
-  const context = { exports: {}, require: loader, Date, Error, URL, URLSearchParams, Map, Set, TextEncoder, TextDecoder };
+  const context = { exports: {}, require: loader, Date, Error, URL, URLSearchParams, Map, Set, TextEncoder, TextDecoder,
+    setTimeout: (...args) => globalThis.setTimeout(...args), clearTimeout: (...args) => globalThis.clearTimeout(...args), structuredClone };
   vm.runInNewContext(code, context, { filename: file });
   return context.exports;
 }
@@ -127,6 +128,28 @@ test('a changed displayed search cannot be silently replaced by a new first page
   const shown = page([job(0)], null, 1);
   await assert.rejects(auto.freezeCurrentSearch(page([job(1)], null, 1), filters,
     async () => assert.fail('No cursor was returned'), () => {}, () => {}, shown), /could not be completed safely/);
+});
+
+test('a rejected or already-sent stop is not eligible for another automatic review', () => {
+  const jobs = [0, 1, 2, 3, 4].map(job);
+  const frozen = { filters, generatedAt: stamp, status: 'complete', limited: false, totalMatches: jobs.length,
+    sources: [source], jobs, duplicateResults: 0 };
+  const attempt = (index, state, extra = {}) => ({ url: job(index).url, state, planId: 'closed', ...extra });
+  const workspace = { ...emptyWorkspace(), recoverablePlans: [
+    { id: 'closed', stopped: true, expiresAt: '2026-12-03T00:00:00.000Z' },
+  ], attempts: [
+    attempt(0, 'cancelled', { dispatchCount: 0, dispatchedAt: null }),
+    attempt(1, 'cancelled', { dispatchCount: 1, dispatchedAt: null }),
+    attempt(2, 'cancelled', { dispatchCount: 0, dispatchedAt: stamp }),
+    attempt(3, 'cancelled'),
+    attempt(4, 'rejected', { dispatchCount: 1, dispatchedAt: stamp }),
+  ] };
+  const selected = auto.selectCurrentSearchJobs(frozen, [], workspace, Date.parse(stamp));
+  assert.deepEqual(Array.from(selected.dispositions, item => item.kind),
+    ['eligible', 'uncertain', 'uncertain', 'uncertain', 'uncertain']);
+  assert.equal(selected.eligible.length, 1);
+  assert.equal(selected.eligible[0].id, 'synthetic-0');
+  assert.equal(selected.uncertain, 4);
 });
 
 test('dispositions separate stale, manual, uncertain, active and expired reviews', () => {
@@ -298,9 +321,9 @@ const requirementCode = ts.transpileModule(`${requirement.getText(componentTree)
   { compilerOptions: { module: ts.ModuleKind.None, target: ts.ScriptTarget.ES2022 } }).outputText;
 const requirementContext = {};
 vm.createContext(requirementContext); vm.runInContext(requirementCode, requirementContext);
-function renderPanel(capture, language, workspace = null, planItems = new Map()) {
+function renderPanel(capture, language, workspace = null, planItems = new Map(), rightsScope = true) {
   const t = (key, values) => i18n.translate(key, language, values);
-  const context = { React, t, language, formatNumber: i18n.formatNumber, presentEmployerRequirement: requirementContext.present,
+  const context = { React, t, language, rightsScope, formatNumber: i18n.formatNumber, presentEmployerRequirement: requirementContext.present,
     displayTime: value => i18n.formatDateTime(value, language),
     autoSearch: capture, autoPlanItems: planItems, autoReadyCount: 0,
     autoDispositionsOpen: true, autoOpenReviews: [], setAutoDispositionsOpen() {}, setAutoOpenReviews() {},
@@ -319,19 +342,19 @@ const approval = phoneComponent.body.statements.filter(ts.isVariableStatement)
 assert(approval, 'The production current-search approval handler must exist');
 const approvalCode = ts.transpileModule(`globalThis.approveAutoSearch=${approval.getText(phoneTree)};`,
   { compilerOptions: { module: ts.ModuleKind.None, target: ts.ScriptTarget.ES2022 } }).outputText;
-function approvalHarness({ confirmed = ['plan-a', 'plan-b'], changedDigest = false, firstReason = 'complete', stopBeforeSubmit = false } = {}) {
-  const plans = ['plan-a', 'plan-b'].map((id, index) => ({ id, digest: `digest-${index}`,
+function approvalHarness({ confirmed = ['plan-a', 'plan-b'], changedDigest = false, firstReason = 'complete', stopBeforeSubmit = false, planRows = null, attempts = [], afterFirst = null } = {}) {
+  const plans = planRows ?? ['plan-a', 'plan-b'].map((id, index) => ({ id, digest: `digest-${index}`,
     profileRevision: 1, items: [{ state: 'ready' }] }));
   const capture = { id: 'frozen-search', scope: 'synthetic-scope', accountId: 'synthetic-owner',
     workspaceId: 'synthetic-workspace', phase: 'prepared', plans, confirmedPlanIds: confirmed };
   const workspace = { accountId: 'synthetic-owner', workspaceId: 'synthetic-workspace', capabilities: { liveEnabled: true },
-    profile: { revision: 1 }, jobs: [], recoverablePlans: plans.map(plan => ({ ...plan })), attempts: [] };
+    profile: { revision: 1 }, jobs: [], recoverablePlans: plans.map(plan => ({ ...plan })), attempts: attempts.map(item => ({ ...item })) };
   if (changedDigest) workspace.recoverablePlans[1].digest = 'changed';
-  const posts = [], stops = [], context = { autoSearchRef: { current: capture }, stopRequestedRef: { current: false },
+  const posts = [], stops = [], notices = [], context = { autoSearchRef: { current: capture }, stopRequestedRef: { current: false },
     account: { id: 'synthetic-owner' }, formChanged: false, document: { visibilityState: 'visible' },
     local: () => ({ scope: 'synthetic-scope', profileDirty: false, jobs: [], records: [] }), online: () => workspace,
     run: async (_label, action) => action(5), assertCurrent() {}, checkReview() {},
-    setStopRequested() {}, setAutoSending() {}, setBatchPlanId() {}, setNotice() {},
+    setStopRequested() {}, setAutoSending() {}, setBatchPlanId() {}, setNotice(notice) { notices.push(notice?.text ?? ''); },
     editAutoSearch(_id, transform) { context.autoSearchRef.current = transform(context.autoSearchRef.current); },
     async beginBatch() { if (stopBeforeSubmit) context.stopRequestedRef.current = true; return {}; }, async finishBatch() {},
     async holdStop() {}, async confirmStopped() {}, workspaceFromResponse: value => value, async putWorkspace() {},
@@ -341,10 +364,14 @@ function approvalHarness({ confirmed = ['plan-a', 'plan-b'], changedDigest = fal
       assert.equal(route, '/api/phone/submit'); posts.push(options.body); return {};
     },
     async acceptPlanResult() { return workspace; },
-    async runApprovedBatch() { return { reason: posts.length === 1 ? firstReason : 'complete' }; },
+    async runApprovedBatch() {
+      const first = posts.length === 1;
+      if (first && afterFirst) afterFirst(workspace, context);
+      return { reason: first ? firstReason : 'complete' };
+    },
   };
   vm.createContext(context); vm.runInContext(approvalCode, context);
-  return { approve: context.approveAutoSearch, posts, stops };
+  return { approve: context.approveAutoSearch, posts, stops, notices, workspace, capture: context.autoSearchRef };
 }
 
 test('actual approval handler requires consent for every exact digest before the first submit', async () => {
@@ -377,11 +404,18 @@ test('actual review UI reports all zero-support dispositions in English and Arab
   const capture = { id: 'synthetic', scope: 'guest', accountId: null, workspaceId: null,
     frozen, selection, plans: [], confirmedPlanIds: [], preparedJobs: 0, phase: 'captured' };
   for (const language of ['en', 'ar']) {
-    const html = renderPanel(capture, language);
-    assert.match(html, /Synthetic role 0/);
-    assert.match(html, /Synthetic role 1/);
-    assert.match(html, new RegExp(i18n.translate('No current result can be sent automatically. Open the original job results to apply on employer sites or save jobs for your records.', language).slice(0, 20)));
-    assert(!html.includes(i18n.translate('Approve and submit these exact reviews', language)));
+    const t = key => i18n.translate(key, language);
+    for (const rightsScope of [true, false]) {
+      const html = renderPanel(capture, language, null, new Map(), rightsScope);
+      assert.match(html, /Synthetic role 0/);
+      assert.match(html, /Synthetic role 1/);
+      assert.match(html, /https:\/\/jobs\.lever\.co\/synthetic\/0/);
+      assert(html.includes(t(rightsScope
+        ? 'No current result can be sent automatically. Use the employer links in this summary to apply directly.'
+        : 'No current result can be sent automatically. Open the original job results to apply on employer sites or save jobs for your records.')));
+      assert.equal(html.includes(t('View original search results')), !rightsScope);
+      assert(!html.includes(t('Approve and submit these exact reviews')));
+    }
   }
 });
 
@@ -665,4 +699,287 @@ test('one employer’s saved Yes or No is not reused for another employer', () =
   for (const row of many) oversized = model.saveEmployerAnswer(oversized, key,
     model.employerAnswerIdentity(row), { comments: 'x'.repeat(5000) });
   assert.throws(() => model.employerReviewRequest(workspaceId, many, oversized, key), /message is too long/);
+});
+
+const dispatch = execute('app/phone/dispatch.ts', name => name === '../components/api' ? { APIError } : name === './model' ? model : require(name));
+const batchPlan = (id, digest, count) => ({ id, digest, profileRevision: 1, items: Array.from({ length: count }, () => ({ state: 'ready' })) });
+const twentyThenOne = [batchPlan('plan-20', 'digest-20', 20), batchPlan('plan-1', 'digest-1', 1)];
+const confirmedReceipt = { id: 'receipt-20', planId: 'plan-20', url: 'https://jobs.lever.co/synthetic/20', state: 'confirmed',
+  applicationId: 'synthetic-20', resumeName: 'Synthetic-CV-A.pdf', profileRevision: 1, dispatchCount: 1, evidenceMode: 'test' };
+
+function twentyOneApproval(afterFirst) {
+  return approvalHarness({ confirmed: ['plan-20', 'plan-1'], planRows: twentyThenOne, attempts: [confirmedReceipt], afterFirst });
+}
+
+test('21-job approval keeps the first receipt and requires another review after a CV change', async () => {
+  const run = twentyOneApproval(workspace => {
+    workspace.profile = { revision: 2, resume: { name: 'Synthetic-CV-B.pdf', mime: 'application/pdf', size: 32, sha256: 'bb'.repeat(32) } };
+    workspace.recoverablePlans = workspace.recoverablePlans.filter(plan => plan.id !== 'plan-1');
+  });
+  await run.approve();
+  assert.deepEqual(run.posts.map(post => post.planId), ['plan-20']);
+  assert.deepEqual(run.stops, []);
+  assert.equal(run.capture.current.phase, 'paused');
+  assert.equal(run.notices.at(-1), 'This review changed or expired. Prepare a new review.');
+  assert.deepEqual(run.workspace.attempts, [confirmedReceipt]);
+  await assert.rejects(run.approve(), /every exact current-search review/);
+  assert.deepEqual(run.posts.map(post => post.planId), ['plan-20']);
+});
+
+test('21-job Stop after the first batch leaves its receipt and stops the unsent job', async () => {
+  const run = twentyOneApproval((_workspace, context) => { context.stopRequestedRef.current = true; });
+  await run.approve();
+  assert.deepEqual(run.posts.map(post => [post.planId, post.approved, post.reviewSchema]), [['plan-20', true, 3]]);
+  assert.deepEqual(run.stops, ['plan-1']);
+  assert.equal(run.capture.current.phase, 'stopped');
+  assert.deepEqual(run.workspace.attempts, [confirmedReceipt]);
+  await assert.rejects(run.approve(), /every exact current-search review/);
+  assert.equal(run.posts.length, 1);
+});
+
+test('changing an employer answer pauses the prepared search and clears its approvals', async () => {
+  function findAnswerEditor(node) {
+    if (ts.isVariableDeclaration(node) && node.name.getText(phoneTree) === 'editAnswer') return node.initializer;
+    return ts.forEachChild(node, findAnswerEditor);
+  }
+  const editor = findAnswerEditor(phoneComponent);
+  assert(editor, 'the actual employer field editor must be wired');
+  const sharedEditor = phoneComponent.body.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'editEmployerAnswer');
+  const code = ts.transpileModule((sharedEditor?.getText(phoneTree) ?? '') + '\n' +
+    'globalThis.changeAnswer=' + editor.getText(phoneTree) + ';',
+  { compilerOptions: { module: ts.ModuleKind.None, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const batch = twentyOneApproval();
+  const jobs = Array.from({ length: 21 }, (_, index) => job(index));
+  batch.capture.current.selection = { eligible: jobs };
+  const activeAnswerKey = 'synthetic-scope';
+  const lastIdentity = model.employerAnswerIdentity(jobs[20]);
+  const context = { activeAnswerKey, autoSearchRef: batch.capture, answerIdentity: lastIdentity,
+    employerAnswers: model.saveEmployerAnswer(model.emptyEmployerAnswers(), activeAnswerKey, lastIdentity, { consentMarketing: true }),
+    employerAnswerIdentity: model.employerAnswerIdentity, saveEmployerAnswer: model.saveEmployerAnswer,
+    savedEmployerAnswer: model.savedEmployerAnswer, same: (a, b) => JSON.stringify(a) === JSON.stringify(b),
+    setEmployerAnswers(change) { context.employerAnswers = change(context.employerAnswers); },
+    setReviewAccepted() {}, setNotice() {},
+    editAutoSearch(id, change) {
+      assert.equal(id, batch.capture.current.id);
+      batch.capture.current = change(batch.capture.current);
+    },
+  };
+  vm.createContext(context);
+  vm.runInContext(code, context);
+  context.changeAnswer({ consentMarketing: true });
+  context.answerIdentity = model.employerAnswerIdentity(job(23));
+  context.changeAnswer({ consentMarketing: false });
+  assert.equal(batch.capture.current.phase, 'prepared');
+  context.answerIdentity = lastIdentity;
+  context.changeAnswer({ consentMarketing: false });
+  assert.equal(batch.capture.current.phase, 'paused');
+  assert.deepEqual(hostCopy(batch.capture.current.confirmedPlanIds), []);
+  assert.equal(model.savedEmployerAnswer(context.employerAnswers, lastIdentity, activeAnswerKey).consentMarketing, false);
+  await assert.rejects(batch.approve(), /every exact current-search review/);
+  assert.deepEqual(batch.posts, []);
+});
+
+test('21 eligible jobs stay duplicate-safe across confirmed, cancelled, uncertain and expired reviews', () => {
+  const jobs = Array.from({ length: 21 }, (_, index) => job(index));
+  const frozen = { filters, generatedAt: stamp, status: 'complete', limited: false, totalMatches: 21,
+    sources: [source], jobs, duplicateResults: 0 };
+  const confirmed = jobs.slice(0, 20).map((item, index) => ({ url: item.url, state: 'confirmed', planId: 'plan-20', applicationId: `synthetic-${index}` }));
+  const workspace = { ...emptyWorkspace(), capabilities: { liveEnabled: true }, attempts: confirmed };
+  const selected = auto.selectCurrentSearchJobs(frozen, [], workspace, Date.parse(stamp));
+  assert.deepEqual(Array.from(selected.eligible, item => item.url), [job(20).url]);
+  assert.equal(selected.alreadyTracked, 20);
+  const cancelled = confirmed.map(item => ({ ...item, state: 'cancelled', applicationId: undefined, dispatchCount: 0 }));
+  assert.equal(auto.selectCurrentSearchJobs(frozen, [], { ...workspace, attempts: cancelled }, Date.parse(stamp)).eligible.length, 21);
+  const uncertain = [...confirmed, { url: job(20).url, state: 'uncertain', planId: 'plan-1' }];
+  const blocked = auto.selectCurrentSearchJobs(frozen, [], { ...workspace, attempts: uncertain }, Date.parse(stamp));
+  assert.equal(blocked.eligible.length, 0);
+  assert.equal(blocked.uncertain, 1);
+  const ready = { url: job(20).url, state: 'ready', planId: 'plan-1' };
+  const live = { ...workspace, attempts: [...confirmed, ready], activePlanIds: ['plan-1'],
+    recoverablePlans: [{ id: 'plan-1', stopped: false, expiresAt: '2026-12-03T00:00:00.000Z' }] };
+  assert.equal(auto.selectCurrentSearchJobs(frozen, [], live, Date.parse(stamp)).eligible.length, 0);
+  const expired = { ...live, activePlanIds: [], recoverablePlans: [{ id: 'plan-1', stopped: false, expiresAt: '2026-12-01T00:00:00.000Z' }] };
+  const again = auto.selectCurrentSearchJobs(frozen, [], expired, Date.parse(stamp));
+  assert.deepEqual(Array.from(again.eligible, item => item.url), [job(20).url]);
+  assert.equal(again.expiredReviews, 1);
+  assert.equal(again.alreadyTracked, 20);
+});
+
+test('21-job capacity still fits the final job after the first review consumes one slot', () => {
+  const jobs = Array.from({ length: 21 }, (_, index) => job(index));
+  const open = auto.currentSearchCapacity(jobs, { ...emptyWorkspace(), workspaceUsage: { jobs: 179, plans: 98, attempts: 479, remainingServiceAttempts: 21 } });
+  assert.equal(open.requiredPlans, 2);
+  assert.equal(open.enough, true);
+  for (const usage of [
+    { jobs: 180, plans: 98, attempts: 479, remainingServiceAttempts: 21 },
+    { jobs: 179, plans: 99, attempts: 479, remainingServiceAttempts: 21 },
+    { jobs: 179, plans: 98, attempts: 480, remainingServiceAttempts: 21 },
+    { jobs: 179, plans: 98, attempts: 479, remainingServiceAttempts: 20 },
+  ]) assert.equal(auto.currentSearchCapacity(jobs, { ...emptyWorkspace(), workspaceUsage: usage }).enough, false, JSON.stringify(usage));
+  const remainder = auto.currentSearchCapacity([job(20)], { ...emptyWorkspace(), workspaceUsage: { jobs: 199, plans: 99, attempts: 499, remainingServiceAttempts: 1 } });
+  assert.equal(remainder.requiredPlans, 1);
+  assert.equal(remainder.enough, true);
+  assert.equal(auto.currentSearchCapacity([job(20)], { ...emptyWorkspace(), workspaceUsage: { jobs: 200, plans: 99, attempts: 499, remainingServiceAttempts: 1 } }).enough, false);
+  assert.deepEqual(Array.from(auto.currentSearchChunks(jobs), chunk => chunk.length), [20, 1]);
+});
+
+const continuationId = number => `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
+function continuationFixture(count) {
+  const planId = continuationId(900);
+  const profile = { firstName: 'Synthetic', lastName: 'Applicant', email: 'synthetic@example.test', phone: '', city: '', country: '',
+    headline: '', skills: [], targetRoles: [], targetCountries: [], workModes: [], experienceLevel: 'any', website: '', linkedin: '', resume: null, revision: 1 };
+  const jobs = Array.from({ length: count }, (_, index) => ({ id: continuationId(index + 1), title: `Synthetic ${index}`, company: 'Fixture',
+    url: `https://jobs.lever.co/fixture/${continuationId(index + 1)}`, location: '', country: '' }));
+  const plan = { id: planId, digest: 'a'.repeat(64), profileRevision: 1, createdAt: '2020-01-01T00:00:00.000Z', expiresAt: '2999-01-01T00:00:00.000Z',
+    approvedAt: '2020-01-01T00:00:00.000Z', stopped: false, items: jobs.map(item => ({ jobId: item.id, job: { ...item }, title: item.title, company: item.company,
+      state: 'ready', reason: '', payloadSummary: { name: 'Synthetic Applicant', email: profile.email, phone: '', website: '', comments: '', consentStore: true, consentMarketing: false },
+      resume: null, privacyPolicyUrl: null, requirementsRevision: 'synthetic-v1', retryAt: null })) };
+  return { ok: true, accountId: 'synthetic-owner', accountEmail: profile.email, confirmedEmail: profile.email, emailUpdateRequired: false, deleting: false,
+    workspaceId: continuationId(901), mode: 'test', profile, jobs, attempts: jobs.map((item, index) => ({ id: continuationId(index + 100), planId, jobId: item.id,
+      title: item.title, company: item.company, url: item.url, state: 'ready', createdAt: '2020-01-01T00:00:00.000Z', mode: 'test', evidenceMode: 'test', error: null, dispatchCount: 0 })),
+    capabilities: { liveEnabled: false, mode: 'test', coverage: 'Synthetic only' }, recoverablePlans: [plan], activePlanIds: [planId] };
+}
+function confirmNext(workspace, index) {
+  const next = structuredClone(workspace);
+  const plan = next.recoverablePlans[0];
+  const item = plan.items[index];
+  const attempt = next.attempts.find(value => value.jobId === item.jobId);
+  item.state = 'confirmed'; item.applicationId = `synthetic-${index}`; item.retryAt = null;
+  attempt.state = 'confirmed'; attempt.applicationId = item.applicationId; attempt.dispatchCount++;
+  if (!plan.items.some(value => value.state === 'ready' || value.state === 'rate_limited')) next.recoverablePlans = [];
+  if (!plan.items.some(value => value.state === 'ready' || value.state === 'dispatching')) next.activePlanIds = [];
+  return next;
+}
+async function paced(action) {
+  const original = globalThis.setTimeout; const delays = [];
+  globalThis.setTimeout = (callback, delay, ...args) => {
+    if (delay === 1000) { delays.push(delay); return original(callback, 0, ...args); }
+    return original(callback, delay, ...args);
+  };
+  try { return { value: await action(), delays }; }
+  finally { globalThis.setTimeout = original; }
+}
+
+test('a completed 20-job review returns complete so the twenty-first job is a separate approval', async () => {
+  const planId = continuationId(900);
+  let calls = 0;
+  const { value, delays } = await paced(() => dispatch.continueApprovedPlan(continuationFixture(20), planId, {
+    advance: async current => {
+      const next = confirmNext(current, calls++);
+      if (calls === 20) next.profile = { ...next.profile, revision: 2 };
+      return next;
+    },
+    stop: async () => assert.fail('Stop was not requested'), validate() {}, isVisible: () => true, shouldStop: () => false,
+  }));
+  assert.equal(calls, 20);
+  assert.equal(delays.length, 19);
+  assert.equal(value.reason, 'complete');
+  assert.equal(value.workspace.profile.revision, 2);
+  assert.equal(value.workspace.attempts.length, 20);
+  assert.ok(value.workspace.attempts.every(row => row.state === 'confirmed' && row.dispatchCount === 1));
+  const finalPlan = continuationId(902);
+  let finalCalls = 0;
+  const finalWorkspace = continuationFixture(1);
+  finalWorkspace.recoverablePlans[0].id = finalPlan;
+  finalWorkspace.attempts[0].planId = finalPlan;
+  finalWorkspace.activePlanIds = [finalPlan];
+  const final = await dispatch.continueApprovedPlan(finalWorkspace, finalPlan, {
+    advance: async current => { finalCalls++; return confirmNext(current, 0); },
+    stop: async () => assert.fail('Stop was not requested'), validate() {}, isVisible: () => true, shouldStop: () => false,
+  });
+  assert.equal(finalCalls, 1);
+  assert.equal(final.reason, 'complete');
+  assert.equal(final.workspace.attempts[0].applicationId, 'synthetic-0');
+});
+
+async function prepareTwentyOne(scenario) {
+  const eligibleJobs = Array.from({ length: 21 }, (_, index) => job(index));
+  const profile = { firstName: 'Synthetic', lastName: 'Applicant', email: 'synthetic@example.test', phone: '', website: '', linkedin: '',
+    resume: { name: 'Synthetic-CV-A.pdf', mime: 'application/pdf', size: 32, sha256: 'aa'.repeat(32) }, revision: 4 };
+  const workspaceId = '00000000-0000-4000-8000-000000000021';
+  const room = { jobs: 21, plans: 2, attempts: 21, remainingServiceAttempts: 100 };
+  const base = { ...emptyWorkspace(), accountId: 'synthetic-owner', workspaceId, confirmedEmail: profile.email,
+    capabilities: { liveEnabled: true }, profile, workspaceUsage: { jobs: 0, plans: 0, attempts: 0, remainingServiceAttempts: 100 } };
+  const frozen = { filters, generatedAt: stamp, status: 'complete', limited: false, totalMatches: 21, sources: [source], jobs: eligibleJobs, duplicateResults: 0 };
+  const selection = auto.selectCurrentSearchJobs(frozen, [], { ...base, capabilities: { liveEnabled: true } });
+  assert.equal(selection.eligible.length, 21);
+  const capture = { id: 'synthetic-21', scope: 'synthetic-scope', accountId: 'synthetic-owner', workspaceId, frozen, selection,
+    plans: [], confirmedPlanIds: [], preparedJobs: 0, phase: 'captured' };
+  const prepares = []; const preparedPlans = []; let reads = 0; let requestedIds = []; let saved = 0;
+  const context = {
+    run: async (_label, action) => action(1),
+    autoSearchRef: { current: capture },
+    local: () => ({ scope: 'synthetic-scope', records: [], jobs: [], profileDirty: false, profile }),
+    online: () => base,
+    account: { id: 'synthetic-owner' },
+    workspaceRef: { current: base },
+    assertCurrent() {},
+    same: (left, right) => JSON.stringify(left) === JSON.stringify(right),
+    selectCurrentSearchJobs: auto.selectCurrentSearchJobs,
+    currentSearchCapacity: auto.currentSearchCapacity,
+    prepareCurrentSearchChunks: auto.prepareCurrentSearchChunks,
+    formChanged: false,
+    setTimeout: (...args) => globalThis.setTimeout(...args),
+    employerAnswers: { profileKey: 'synthetic', byIdentity: {} },
+    profileAnswerKey: () => 'synthetic',
+    employerReviewRequest(_id, rows) { requestedIds = rows.map(row => row.remoteId); return { ids: requestedIds }; },
+    phoneAPI: async (route, options = {}) => {
+      if (route === '/api/phone/jobs') {
+        return { job: { id: `00000000-0000-4000-8000-${String(++saved).padStart(12, '0')}`,
+          url: options.body.url, title: options.body.title, company: options.body.company, location: options.body.location, country: options.body.country || 'SA' } };
+      }
+      if (route === '/api/phone/prepare') {
+        const ids = requestedIds.slice();
+        prepares.push(ids.length);
+        const plan = { id: `00000000-0000-4000-8000-${String(100 + prepares.length).padStart(12, '0')}`, digest: `digest-${prepares.length}`,
+          profileRevision: profile.revision, items: ids.map(id => ({ jobId: id })) };
+        preparedPlans.push(plan);
+        return { plan };
+      }
+      if (route === '/api/phone/workspace') {
+        reads += 1;
+        let usage = room; let nextProfile = profile;
+        if (reads >= 2 && scenario === 'capacity') usage = { jobs: 21, plans: 100, attempts: 500, remainingServiceAttempts: 0 };
+        if (reads >= 2 && scenario === 'remainder') usage = { jobs: 21, plans: 99, attempts: 480, remainingServiceAttempts: 1 };
+        if (reads >= 2 && scenario === 'cv') nextProfile = { ...profile, revision: 5, resume: { ...profile.resume, name: 'Synthetic-CV-B.pdf', sha256: 'bb'.repeat(32) } };
+        return { ...base, profile: nextProfile, workspaceUsage: usage, recoverablePlans: preparedPlans.map(plan => ({ ...plan })) };
+      }
+      throw new Error(`unexpected ${options.method ?? 'GET'} ${route}`);
+    },
+    workspaceFromResponse: value => value,
+    editAutoSearch(_id, transform) { context.autoSearchRef.current = transform(context.autoSearchRef.current); },
+    setNotice() {},
+    putWorkspace: async () => {},
+    jobIdentity: model.jobIdentity,
+    hasHistoricalText: () => false,
+    jobSchema: { parse: value => value },
+    planSchema: { parse: value => value },
+    checkReview() {},
+    profileEssentials: () => ({ name: true, email: true, cv: true }),
+  };
+  vm.createContext(context);
+  vm.runInContext(prepareCode, context);
+  return { prepare: context.prepareAutoSearch, prepares, capture: context.autoSearchRef };
+}
+
+test('21-job preparation creates the batch of twenty and the final job when remaining capacity still fits', async () => {
+  const happy = await prepareTwentyOne('happy');
+  await happy.prepare();
+  assert.deepEqual(happy.prepares, [20, 1]);
+  assert.equal(happy.capture.current.phase, 'prepared');
+  const remainder = await prepareTwentyOne('remainder');
+  await remainder.prepare();
+  assert.deepEqual(remainder.prepares, [20, 1]);
+  assert.equal(remainder.capture.current.phase, 'prepared');
+});
+
+test('21-job preparation does not create the final review after a capacity drop or CV replacement', async () => {
+  const dropped = await prepareTwentyOne('capacity');
+  await assert.rejects(dropped.prepare(), /exceeds the workspace review capacity/);
+  assert.deepEqual(dropped.prepares, [20]);
+  assert.equal(dropped.capture.current.phase, 'paused');
+  const replaced = await prepareTwentyOne('cv');
+  await assert.rejects(replaced.prepare(), /prepared reviews changed/);
+  assert.deepEqual(replaced.prepares, [20]);
+  assert.equal(replaced.capture.current.phase, 'paused');
 });

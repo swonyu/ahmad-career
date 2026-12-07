@@ -1098,6 +1098,8 @@ private final class RecoverySuite {
         store.selected = ["local-compare-b"]; store.answers = ["local-compare-b": ["note": .string("Apply sentinel")]]
         let path = folder.appendingPathComponent("phone-draft.json"), priorBytes = try Data(contentsOf: path)
         let keys = [store.savedComparisonKey(for: a)!, store.savedComparisonKey(for: b)!]
+        try check(store.savedComparisonChoices == Dictionary(uniqueKeysWithValues: keys.map { ($0.rowID, $0) }),
+                  "Two distinct Saved rows expose the same scoped choices the comparison sheet accepts")
         let pair = store.savedComparisonItems(keys)!
         try check(pair.map(\.job.location) == ["Riyadh", "Jeddah"] && pair.map(\.job.url) == [a["url"]!.string!, b["url"]!.string!],
                   "Same-title same-employer roles retain separate city and employer-link identities")
@@ -1120,6 +1122,10 @@ private final class RecoverySuite {
         let (duplicate, _, _) = try fixture(duplicateState, service: TestService())
         try check(duplicate.savedComparisonItems([duplicate.savedComparisonKey(for: a)!, duplicate.savedComparisonKey(for: alias)!]) == nil,
                   "Two saved rows for the same canonical posting cannot masquerade as two openings")
+        var duplicateOnlyState = PhoneApplicationState(); duplicateOnlyState.jobs = [a, alias]
+        let (duplicateOnly, _, _) = try fixture(duplicateOnlyState, service: TestService())
+        try check(duplicateOnly.savedOpportunities.count == 2 && duplicateOnly.savedComparisonChoices.isEmpty,
+                  "Two bookmarks for the same application link do not make comparison available")
         var conflictState = state, conflict = recordA
         conflict.id = UUID().uuidString; conflict.stage = .offer; conflict.followUpOn = "2026-12-20"
         conflictState.applicationRecords.append(conflict)
@@ -1127,6 +1133,24 @@ private final class RecoverySuite {
         let uncertain = conflicted.savedComparisonItem(for: conflicted.savedComparisonKey(for: a)!)!
         try check(uncertain.conflictingRecords && uncertain.stage == nil && uncertain.followUpOn == nil,
                   "Competing private versions remain explicitly unresolved rather than choosing a stage or earliest date")
+        scenarios += 1
+
+        var singleState = PhoneApplicationState(); singleState.jobs = [a]
+        let singleService = TestService(), (single, _, _) = try fixture(singleState, service: singleService)
+        try check(single.savedComparisonChoices.isEmpty && single.savedComparisonKey(for: a) != nil,
+                  "The only bookmark stays available to open directly without a comparison choice")
+        let secondURL = b["url"]!.string!
+        let added = await single.addJob(url: secondURL, title: "QA Engineer", company: "Synthetic Beacon",
+                                        location: "Jeddah", country: "SA")
+        guard added, let id = single.savedBookmark(for: secondURL)?["id"]?.string,
+              let removal = single.removalContext(id) else {
+            throw MobileApplicationError(message: "The offline second bookmark must be available to remove")
+        }
+        try check(single.savedComparisonChoices.count == 2 && single.savedComparisonChoices[id] != nil,
+                  "Saving a second distinct opening makes both choices available")
+        try check(single.removeLocalJob(removal) && single.savedComparisonChoices.isEmpty
+                  && single.savedOpportunities.count == 1 && singleService.calls.isEmpty,
+                  "Removing the unrecorded second bookmark hides comparison and keeps the first bookmark offline")
         scenarios += 1
 
         // An older record snapshot must retain newly known facts when its bookmark is deliberately removed.

@@ -53,6 +53,7 @@ enum LinkedInSignInStatus {
 enum PhoneLoginProvider: String, CaseIterable {
     case google, linkedin
 
+    var name: String { self == .google ? "Google" : "LinkedIn" }
     var title: String { self == .google ? "Sign in with Google" : "Sign in with LinkedIn" }
 
     func isAvailable(in status: [String: ApplicationValue]?) -> Bool? {
@@ -72,7 +73,9 @@ enum MobileApplicationPolicy {
     // JavaScript String.trim() is used by the service for uploaded filenames and search keys.
     static let serviceWhitespace = CharacterSet(charactersIn: "\u{9}\u{a}\u{b}\u{c}\u{d}\u{20}\u{a0}\u{1680}\u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2007}\u{2008}\u{2009}\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}\u{feff}")
     static let maximumResumeBytes = 5 * 1024 * 1024
+    static let maximumSearchCVBytes = 12 * 1024 * 1024
     static let hostedServiceOrigin = "https://career-finder-service.jazzy-drake-8323.chatgpt.site"
+    static let headcountSourceName = "Headcount Labs"
     /// English and Arabic keyboards use different commas for the same profile lists.
     static func profileListItems(_ text: String) -> [String] {
         text.split(whereSeparator: { $0 == "," || $0 == "،" })
@@ -118,11 +121,13 @@ enum MobileApplicationPolicy {
               host.range(of: #"^[0-9.]+$"#, options: .regularExpression) == nil else { return nil }
 
         let privatePath = #"^(?:invites?|invitations?|candidates?|applicants?|auth|session|reset|verify|magic-link|personal-invite|password[-_]reset)(?:[-_].*)?$"#
+        let saudiPhone = #"(?<!\p{Nd})(?:(?:\+|[0٠۰]{2})?[9٩۹][6٦۶]{2}|[0٠۰])[()._-]*[15١٥۱۵](?:[()._-]*\p{Nd}){8}(?!\p{Nd})"#
         for raw in parts.percentEncodedPath.split(separator: "/") {
             guard let segment = raw.removingPercentEncoding, segment != ".", segment != "..",
                   !segment.unicodeScalars.contains(where: unsafeShareLinkScalar),
                   segment.range(of: #"[@%/\\]|https?:"#, options: [.regularExpression, .caseInsensitive]) == nil,
-                  segment.range(of: privatePath, options: [.regularExpression, .caseInsensitive]) == nil else { return nil }
+                  segment.range(of: privatePath, options: [.regularExpression, .caseInsensitive]) == nil,
+                  segment.range(of: saudiPhone, options: .regularExpression) == nil else { return nil }
         }
         let postingKeys: Set<String> = ["jobid", "ghjid", "job", "postingid", "requisitionid", "reqid", "positionid", "vacancyid", "jobreqid", "source", "leversource", "leverorigin"]
         let attributionKeys: Set<String> = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id"]
@@ -131,11 +136,15 @@ enum MobileApplicationPolicy {
             let postingKey = key.filter { $0 != "_" && $0 != "-" }
             guard postingKeys.contains(postingKey) || attributionKeys.contains(key),
                   let value = item.value,
-                  value.range(of: #"^[a-zA-Z0-9._~-]{1,150}\z"#, options: .regularExpression) != nil else { return nil }
+                  value.range(of: #"^[a-zA-Z0-9._~-]{1,150}\z"#, options: .regularExpression) != nil,
+                  value.range(of: saudiPhone, options: .regularExpression) == nil else { return nil }
         }
         parts.scheme = "https"; parts.host = host; parts.port = nil; parts.fragment = nil
         if parts.path.isEmpty { parts.path = "/" }
         guard let address = parts.url?.absoluteString, address.utf16.count <= 2_048 else { return nil }
+        if sourceName == headcountSourceName {
+            return "\(headcountSourceName) (https://headcountlabs.com), ODbL 1.0\n\(address)"
+        }
         let fields = [title, company, sourceName ?? ""].map {
             $0.replacingOccurrences(of: #"[\r\n\t]+"#, with: " ", options: .regularExpression)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -244,7 +253,10 @@ enum MobileApplicationPolicy {
             return "Use a short PDF filename without path characters."
         }
         #if canImport(PDFKit)
-        guard let document = PDFDocument(data: data), !document.isLocked, !document.isEncrypted else {
+        guard let document = PDFDocument(data: data) else {
+            return "This PDF could not be read. Export a new copy and choose it again. Your previous CV is kept."
+        }
+        guard !document.isLocked, !document.isEncrypted else {
             return "This PDF cannot be read without a password. Export an unencrypted PDF CV and choose it again. Your previous CV is kept."
         }
         guard (1...200).contains(document.pageCount) else { return "Choose a readable PDF CV with between 1 and 200 pages." }
@@ -268,37 +280,43 @@ enum MobileApplicationPolicy {
     /// cancellation is NSUserCancelledError and is left unchanged.
     static let unavailableResumeMessage = "This PDF could not be opened from Files. If it is still only in iCloud, download it there and choose it again. Your previous CV is kept."
     static func readResume(at url: URL) throws -> Data {
+        let bytes = try readCVBytes(at: url, limit: maximumResumeBytes, unavailableMessage: unavailableResumeMessage)
+        if let error = resumeError(bytes, filename: url.lastPathComponent) { throw MobileApplicationError(message: error) }
+        return bytes
+    }
+    static func readCVBytes(at url: URL, limit: Int, unavailableMessage: String) throws -> Data {
         let file: FileHandle
         do { file = try FileHandle(forReadingFrom: url) }
         catch {
             if isFileSelectionCancelled(error) { throw error }
-            throw MobileApplicationError(message: unavailableResumeMessage)
+            throw MobileApplicationError(message: unavailableMessage)
         }
         defer { try? file.close() }
         var bytes = Data()
         do {
-            while bytes.count <= maximumResumeBytes {
-                let chunk = try file.read(upToCount: min(64 * 1024, maximumResumeBytes + 1 - bytes.count)) ?? Data()
+            while bytes.count <= limit {
+                let chunk = try file.read(upToCount: min(64 * 1024, limit + 1 - bytes.count)) ?? Data()
                 if chunk.isEmpty { break }
                 bytes.append(chunk)
             }
         } catch {
             if isFileSelectionCancelled(error) { throw error }
-            throw MobileApplicationError(message: unavailableResumeMessage)
+            throw MobileApplicationError(message: unavailableMessage)
         }
-        if let error = resumeError(bytes, filename: url.lastPathComponent) { throw MobileApplicationError(message: error) }
         return bytes
     }
     static func isFileSelectionCancelled(_ error: Error) -> Bool {
         let value = error as NSError
         return value.domain == NSCocoaErrorDomain && value.code == NSUserCancelledError
     }
+    private static let receiptModes: Set<String> = ["live", "test"]
+
     static func isVerified(_ value: [String: ApplicationValue]) -> Bool {
         value["state"]?.string == "confirmed"
             && value["_careerHistoricalApplicationId"]?.bool != true
             && value["provider"]?.string == "lever"
-            && ["live", "test"].contains(value["evidenceMode"]?.string ?? "")
-            && !(value["applicationId"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+            && receiptModes.contains(value["evidenceMode"]?.string ?? "")
+            && (value["applicationId"]?.string).map(validProviderReceiptID) == true
             && !hasMalformedReceiptEvidence(value)
     }
     /// Presentation only: unsupported receipt evidence cannot establish a confirmation or a safe stop.
@@ -411,13 +429,33 @@ enum MobileApplicationPolicy {
         if value["_careerHistoricalApplicationId"]?.bool == true { return false }
         return filledReceiptText(value["applicationId"])
     }
+    /// Provider IDs are opaque. Keep legacy punctuation and Unicode, but never
+    /// treat controls or a wholly invisible value as receipt evidence.
+    static func validProviderReceiptID(_ id: String) -> Bool {
+        let scalars = id.unicodeScalars
+        return !scalars.contains { $0.properties.generalCategory == .control }
+            && scalars.contains {
+                !$0.properties.isWhitespace && !$0.properties.isDefaultIgnorableCodePoint
+                    && $0.properties.generalCategory != .format
+            }
+    }
+
     private static func hasMalformedReceiptEvidence(_ value: [String: ApplicationValue]) -> Bool {
+        let mode = value["mode"] ?? .null
+        let evidenceMode = value["evidenceMode"] ?? .null
+        if mode != .null && !receiptModes.contains(mode.string ?? "") { return true }
+        if evidenceMode != .null && !receiptModes.contains(evidenceMode.string ?? "") { return true }
+        if mode != .null && evidenceMode != .null && mode != evidenceMode { return true }
         for key in ["dispatchedAt", "confirmedAt"] {
             guard let field = value[key], field != .null else { continue }
             guard let text = field.string else { return true }
             if !text.isEmpty && date(text) == nil { return true }
         }
-        if let field = value["applicationId"], field != .null, field.string == nil { return true }
+        if let field = value["applicationId"], field != .null {
+            guard let id = field.string else { return true }
+            // An old blank field can mean that no receipt ID was supplied.
+            if !id.unicodeScalars.allSatisfy({ $0.properties.isWhitespace }), !validProviderReceiptID(id) { return true }
+        }
         return false
     }
     private static func filledReceiptText(_ value: ApplicationValue?) -> Bool {
@@ -1146,6 +1184,9 @@ final class MobileApplicationClient: MobileApplicationServing {
         var request = URLRequest(url: url); request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("2", forHTTPHeaderField: "X-Career-Read-Version")
+        if route == "workspace" && method == "GET" {
+            request.setValue("1", forHTTPHeaderField: "X-Career-Review-Inputs")
+        }
         if let bearer { request.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization") }
         if let body { request.setValue("application/json", forHTTPHeaderField: "Content-Type"); request.httpBody = try JSONEncoder().encode(body) }
         #if DEBUG
@@ -1422,6 +1463,25 @@ struct CVProfileSection: Codable, Equatable {
     var text: String
 }
 
+enum SaudiTrainingProgram: String, CaseIterable {
+    case tamheer = "Tamheer"
+    case coOp = "Co-op"
+    case graduate = "Graduate program"
+    case internship = "Internship"
+
+    // The provider query uses the first English and Arabic phrases.
+    var titles: [String] {
+        switch self {
+        case .tamheer: return ["Tamheer", "تمهير", "Tamheer Program", "برنامج تمهير"]
+        case .coOp: return ["Co-op", "تدريب تعاوني", "التدريب التعاوني", "coop", "cooperative training"]
+        case .graduate:
+            return ["Graduate program", "برنامج الخريجين", "graduate programme", "graduate development program",
+                    "graduate development programme", "graduate trainee", "برنامج تطوير الخريجين", "برنامج حديثي التخرج"]
+        case .internship: return ["Internship", "تدريب صيفي", "intern", "internships", "متدرب", "متدربة"]
+        }
+    }
+}
+
 struct PhoneApplicationProfile: Codable, Equatable {
     var firstName = "", lastName = "", email = "", phone = "", city = "", country = ""
     var headline = "", skills = "", targetRoles = "", targetCountries = "", website = "", linkedin = ""
@@ -1435,13 +1495,16 @@ struct PhoneApplicationProfile: Codable, Equatable {
     var resumeSHA256: String?
     /// Parsed CV content stays in this phone's draft. It is never included in the service profile payload.
     var cvSections: [CVProfileSection] = []
+    /// The profile PDF is a separate source and never becomes the application CV.
+    var linkedInSections: [CVProfileSection] = []
     /// Local-only completion for the exact saved PDF and reader revision. Bump the revision when autofill changes.
     var cvAutofillMarker: String?
-    private static let cvAutofillReaderRevision = "2026-12-03-30"
+    private static let cvAutofillReaderRevision = "2026-12-05-contact-location"
     init() {}
     private enum CodingKeys: String, CodingKey {
         case firstName, lastName, email, phone, city, country, headline, skills, targetRoles, targetCountries, website, linkedin
         case experienceLevel, remote, hybrid, onsite, resumeName, resumeData, resumeChanged, resumeRemoved, resumeSize, resumeSHA256, cvSections, cvAutofillMarker
+        case linkedInSections
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -1458,12 +1521,13 @@ struct PhoneApplicationProfile: Codable, Equatable {
         resumeChanged = try c.decode(Bool.self, forKey: .resumeChanged); resumeRemoved = try c.decode(Bool.self, forKey: .resumeRemoved)
         resumeSize = try c.decodeIfPresent(Int.self, forKey: .resumeSize); resumeSHA256 = try c.decodeIfPresent(String.self, forKey: .resumeSHA256)
         cvSections = try c.decodeIfPresent([CVProfileSection].self, forKey: .cvSections) ?? []
+        linkedInSections = try c.decodeIfPresent([CVProfileSection].self, forKey: .linkedInSections) ?? []
         cvAutofillMarker = try c.decodeIfPresent(String.self, forKey: .cvAutofillMarker)
     }
     var hasContent: Bool {
         [firstName, lastName, email, phone, city, country, headline, skills, targetRoles, targetCountries, website, linkedin]
             .contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-            || resumeData != nil || !resumeName.isEmpty || resumeRemoved
+            || resumeData != nil || !resumeName.isEmpty || resumeRemoved || !linkedInSections.isEmpty
     }
     var needsCVAutofill: Bool {
         guard resumeData != nil, let digest = resumeSHA256?.lowercased(), !digest.isEmpty else { return false }
@@ -1509,8 +1573,9 @@ struct PhoneApplicationProfile: Codable, Equatable {
         resumeName = other.resumeName; resumeSize = other.resumeSize; resumeSHA256 = other.resumeSHA256
         resumeData = nil; resumeChanged = false; resumeRemoved = false
     }
-    /// A service response contains only CV metadata; keep local sections for the exact same PDF.
+    /// Call with data from the same workspace. The LinkedIn import belongs to the profile; CV sections belong to the PDF.
     mutating func retainCVSections(from previous: PhoneApplicationProfile) {
+        linkedInSections = previous.linkedInSections
         guard !resumeRemoved, !previous.resumeRemoved,
               let digest = resumeSHA256?.lowercased(), !digest.isEmpty,
               digest == previous.resumeSHA256?.lowercased() else {
@@ -1567,6 +1632,7 @@ struct PhoneApplicationProfile: Codable, Equatable {
         resumeSize = object["resume"]?.object["size"]?.integer
         resumeSHA256 = object["resume"]?.object["sha256"]?.string
         cvSections = []
+        linkedInSections = []
         // Server metadata never reconstructs or substitutes résumé bytes.
         resumeData = nil; resumeChanged = false; resumeRemoved = false
     }

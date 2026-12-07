@@ -1,0 +1,65 @@
+{
+  "reviewedAt": "2026-12-06T14:05:37.016904+03:00",
+  "implementationCommit": "6ae8373b0085e2fece59686c7aa17968f1b7f920",
+  "sourceReceiptVerifiedAgainstGit": true,
+  "hostRegressionRuns": 1,
+  "hostRegressionResult": "RESULT area20 assertions=26 passed=26 failed=0 accepted=11 jeddah=4 riyadh=3",
+  "changedFiles": [
+    "apple/AhmadCareer/NativeDiscoveryViews.swift",
+    "apple/AhmadCareer/ar.lproj/Localizable.strings",
+    "apple/AhmadCareer/en.lproj/Localizable.strings",
+    "apple/Checks/CVCityControlsCheck.swift",
+    "apple/Checks/check-cv-city-controls.py",
+    "apple/Checks/run-cv-reader-acceptance.py",
+    "apple/UITests/CareerFinderCVReaderUITests.swift",
+    "docs/area20-city-switch-worker22/baseline-source.json"
+  ],
+  "changedFileSHA256": {
+    "apple/AhmadCareer/NativeDiscoveryViews.swift": "6ef6b630d707e2dac666185fcd37fa5f65fb88926ebc96df008ad34629d6764b",
+    "apple/AhmadCareer/ar.lproj/Localizable.strings": "c7f5cee9992357b75a3422fe855646b793d40163f38bf3d6eff54c21b806648d",
+    "apple/AhmadCareer/en.lproj/Localizable.strings": "29633584815853e172a53602d1417d4b59e200b65b522cca627a5f3c7cb70501",
+    "apple/Checks/CVCityControlsCheck.swift": "e542cf7803963aa98a0baf8787534f43efb357bc4995d12dd8d264d3f05a4960",
+    "apple/Checks/check-cv-city-controls.py": "fb1e409db23bce6521f6e08c140da4c32faa1b2ab11540b71414f747f16b7007",
+    "apple/Checks/run-cv-reader-acceptance.py": "087bbd10e12ea099640fb12de6ed386fb14a99a40a3260e841665d238ee66583",
+    "apple/UITests/CareerFinderCVReaderUITests.swift": "201bf260d7951049b070eebf150d1949396c978b2fd7e350f03d009570533ab2",
+    "docs/area20-city-switch-worker22/baseline-source.json": "e18f0e3731eb61267dc221912128a92a066f8238cc4027ff9e6286585ee8d398"
+  },
+  "localizationPlistLint": {
+    "en": "passed",
+    "ar": "passed"
+  },
+  "pythonSyntax": "passed",
+  "gitDiffWhitespace": "passed after removing trailing blank lines in the two new checks",
+  "swiftSyntaxParse": {
+    "mode": "Swift frontend parse with iOS conditional target only; not native build or typecheck",
+    "exitCode": 0,
+    "target": "arm64-apple-ios26.0-simulator",
+    "warning": "using sysroot for macOS 27.2 but targeting arm64-apple-ios26.0.0-simulator"
+  },
+  "independentSourceReview": {
+    "decision": "reported foreign-CV-choice finding fixed and re-read; no remaining blocking source finding",
+    "finding": "Jeddah, UAE in a CV city field could supply a canonical choice without a loaded Saudi worksite",
+    "resolution": "Gate CV matcher on the existing Saudi worksite parser; host assertion now passes for Dubai and Jeddah, UAE"
+  },
+  "nativeAcceptance": {
+    "status": "not run; no slot allocated",
+    "preparedCase": "testCVResultsCityChoiceAndReset",
+    "fullNativeBuild": false,
+    "simulatorUsed": false,
+    "simulatorLockTouched": false,
+    "physicalPhoneUsed": false,
+    "newScreenshots": 0
+  },
+  "preservedCheckpoints": {
+    "area20Implementation": "8500fb0481f2e215072a8eb9f6a5d51b1935a6bc",
+    "area20Evidence": "b44f0f9b9836f7c634769c7dba713274d13a800c",
+    "area02Evidence": "7517685147b0f8e7f1e2deb78724508d5d48c04a"
+  },
+  "limits": [
+    "Narrowing of already accepted loaded results, not expanded provider coverage.",
+    "One selected city at a time, not competitor multi-select parity.",
+    "Other-city suggestions use 21 app-owned city labels; unmatched raw CV-city action remains available.",
+    "No new iPhone build, render, menu fit, VoiceOver, or Dynamic Type acceptance.",
+    "No private CV, live application, new account, paid access, Qwen, Good-spender, merge or release."
+  ]
+}

@@ -105,6 +105,30 @@ class NativeLocalizationAcceptanceTest {
         return CareerStrings(context.createConfigurationContext(config))
     }
 
+    @Test fun rightsScopedDiscoveryOffersSavedInsteadOfManualSearchInBothLanguages() {
+        for ((language, notice) in listOf(
+            "en" to "CV matching is available only in the iPhone app. You can still save a job link yourself.",
+            "ar" to "مطابقة السيرة الذاتية متاحة في تطبيق iPhone فقط. لا يزال بإمكانك حفظ رابط وظيفة بنفسك."
+        )) {
+            display(language)
+            compose.onNodeWithTag("navigation-jobs").revealNavigationTab().performClick()
+            compose.onNodeWithTag("jobs-discover-tab").performClick()
+            compose.onNodeWithTag("discovery.sourceScope").assertTextEquals(notice)
+            compose.onNodeWithText(strings(language)("Search jobs")).assertDoesNotExist()
+            compose.onNodeWithText(strings(language)("Search LinkedIn")).assertDoesNotExist()
+            val openSaved = hasText(strings(language)("Open Saved")) and hasClickAction()
+            compose.onNodeWithTag("discovery-list").performScrollToNode(openSaved)
+            val openSavedButton = compose.onNode(openSaved).performScrollTo()
+            assertFullyVisible(openSavedButton)
+            openSavedButton.performClick()
+            compose.onNodeWithTag("jobs-saved-tab").assertIsSelected()
+            val addLink = hasText(strings(language)("Add a job link")) and hasClickAction()
+            compose.onNodeWithTag("jobs-list").performScrollToNode(addLink)
+            compose.onNode(addLink).assertIsDisplayed()
+        }
+        assertEquals(0, service.calls)
+    }
+
     private fun capture(name: String) {
         compose.waitForIdle()
         val instrumentation = InstrumentationRegistry.getInstrumentation()

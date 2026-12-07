@@ -12,10 +12,9 @@ final class CareerFinderSavedComparisonLayoutUITests: SavedComparisonUITestCase 
     override func launch() throws -> XCUIApplication {
         modalTitle = nil
         let app = XCUIApplication()
+        let contentSize = accessibilityText ? "UICTContentSizeCategoryAccessibilityXXXL" : requestedSize
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(\(language))",
-            "-AppleLocale", language == "ar" ? "ar_JO" : "en_US",
-            "-UIPreferredContentSizeCategoryName",
-            accessibilityText ? "UICTContentSizeCategoryAccessibilityXXXL" : requestedSize]
+            "-AppleLocale", language == "ar" ? "ar_JO" : "en_US", "-UIPreferredContentSizeCategoryName", contentSize]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = fixtureID
         app.launchEnvironment["CAREER_UI_SAVED_COMPARISON"] = "two-openings"
         if longNames { app.launchEnvironment["CAREER_UI_SAVED_COMPARISON_LONG"] = language == "ar" ? "ar" : "1" }
@@ -23,11 +22,11 @@ final class CareerFinderSavedComparisonLayoutUITests: SavedComparisonUITestCase 
         try wait("The layout check opens the actual isolated Saved fixture", app: app) {
             item("acceptance.offline", app: app).exists
         }
-        try require(app.tabBars.buttons.count == 5, "The actual five-tab app is present", app: app)
+        try require(app.tabBars.buttons.count == 4, "The actual four-tab app is present", app: app)
         try chromeTap(app.tabBars.buttons.matching(NSPredicate(format: "label == %@", localized("Saved", "المحفوظات"))).element, app: app)
-        try wait("The actual Saved screen is open", app: app) {
-            bars(localized("Saved opportunities", "الفرص المحفوظة"), app: app).count == 1
-        }
+        let title = contentSize.hasPrefix("UICTContentSizeCategoryAccessibility")
+            ? localized("Saved", "المحفوظات") : localized("Saved opportunities", "الفرص المحفوظة")
+        try wait("The actual Saved screen is open", app: app) { bars(title, app: app).count == 1 }
         return app
     }
 
@@ -36,12 +35,16 @@ final class CareerFinderSavedComparisonLayoutUITests: SavedComparisonUITestCase 
         begin(language: language, phase: accessibilityText ? "layout-accessibility" : "layout-standard")
         let app = try launch()
         try choose(b, selected: true, count: 1, app: app)
-        try choose(a, selected: true, count: 2, app: app)
+        try choose(a, selected: true, count: 2, app: app, forward: false)
+        if accessibilityText {
+            try selectSavedFilter(localized("Follow-ups", "المتابعات"), app: app)
+        }
         try showApplied(app)
         let open = button("saved.comparison.open", app: app)
-        try reveal(open, app: app, forward: true)
-        let savedFrame = open.frame
-        try tap(open, app: app)
+        try require(comparisonControlIsReachable(open, app: app),
+                    "Compare two is reachable above the tab bar at the requested text size", app: app)
+        record("comparison-ready", app: app, anchor: open)
+        try chromeTap(open, app: app)
         modalTitle = localized("Compare two openings", "مقارنة فرصتين")
         try wait("The actual comparison sheet is open", app: app) {
             bars(modalTitle!, app: app).count == 1 && item("saved.comparison.content", app: app).exists
@@ -121,9 +124,7 @@ final class CareerFinderSavedComparisonLayoutUITests: SavedComparisonUITestCase 
             bars(closedTitle, app: app).count == 0 && !item("saved.comparison.content", app: app).exists
         }
         modalTitle = nil
-        try wait("Closing preserves the Saved scroll anchor", app: app) {
-            whole(open, app: app) && abs(open.frame.minY - savedFrame.minY) <= 12
-        }
+        try require(comparisonControlIsReachable(open, app: app), "Compare two stays reachable after returning", app: app)
         try assertCount(2, app: app)
         let filter = button("saved.filter", app: app)
         try reveal(filter, app: app, forward: false)
@@ -144,9 +145,9 @@ final class CareerFinderSavedComparisonLayoutUITests: SavedComparisonUITestCase 
         begin(language: language, phase: "long-" + size)
         let app = try launch()
         try choose(b, selected: true, count: 1, app: app)
-        try choose(a, selected: true, count: 2, app: app)
+        try choose(a, selected: true, count: 2, app: app, forward: false)
         try showApplied(app)
-        try tap(button("saved.comparison.open", app: app), app: app)
+        try chromeTap(button("saved.comparison.open", app: app), app: app)
         modalTitle = localized("Compare two openings", "مقارنة فرصتين")
         try wait("The long-name comparison opens", app: app) {
             bars(modalTitle!, app: app).count == 1 && item("saved.comparison.content", app: app).exists

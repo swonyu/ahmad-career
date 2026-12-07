@@ -37,16 +37,16 @@ enum NativeDesign {
                            blue: CGFloat(dark & 0xff) / 255, alpha: 1)
         })
     }
-    static let accent = adaptive(light: 0x5B50CE, dark: 0xA5ACFF)
-    static let actionFill = adaptive(light: 0x5B50CE, dark: 0xA5ACFF)
-    static let actionText = adaptive(light: 0xFFFFFF, dark: 0x151936)
-    static let canvas = adaptive(light: 0xF4F5FA, dark: 0x101322)
-    static let surface = adaptive(light: 0xFFFFFF, dark: 0x191E33)
-    static let accentSurface = adaptive(light: 0xECEAFF, dark: 0x2A3153)
-    static let text = adaptive(light: .label, dark: 0xF3F0E9)
+    static let accent = adaptive(light: 0x5947B5, dark: 0xB8A8FF)
+    static let actionFill = accent
+    static let actionText = adaptive(light: 0xFFFFFF, dark: 0x17112E)
+    static let canvas = adaptive(light: 0xF5F4FA, dark: 0x0B1223)
+    static let surface = adaptive(light: 0xFFFFFF, dark: 0x151E32)
+    static let accentSurface = adaptive(light: 0xEEEAFA, dark: 0x231F3E)
+    static let text = adaptive(light: .label, dark: 0xF4F3FB)
     // Opaque secondary ink keeps small instructions legible on light cards.
-    static let muted = adaptive(light: 0x54545A, dark: 0xBBC3DD)
-    static let border = adaptive(light: .separator, dark: 0x3B4563)
+    static let muted = adaptive(light: 0x535367, dark: 0xB9C2D8)
+    static let border = adaptive(light: .separator, dark: 0x343F56)
     static let danger = adaptive(light: .systemRed, dark: 0xFFB5C2)
 }
 
@@ -64,9 +64,9 @@ struct NativeScrollPalette: ViewModifier {
             .foregroundStyle(colorScheme == .dark ? NativeDesign.text : Color.primary,
                              NativeDesign.muted)
             .toolbarBackground(colorScheme == .dark ? AnyShapeStyle(NativeDesign.canvas) : AnyShapeStyle(.bar),
-                               for: .navigationBar, .tabBar)
+                               for: .navigationBar)
             .toolbarBackground(colorScheme == .dark ? .visible : .automatic,
-                               for: .navigationBar, .tabBar)
+                               for: .navigationBar)
     }
 }
 
@@ -98,13 +98,139 @@ struct NativeForm<Content: View>: View {
 
 @MainActor
 final class NativeCareerNavigation: ObservableObject {
+    struct SearchReveal: Equatable {
+        enum Destination: Equatable {
+            case results(UUID), firstJob(String), applicationReview(UUID), jobAlerts(UUID), savedJobAlerts(UUID)
+        }
+        let id = UUID()
+        let destination: Destination
+    }
+    struct CVSource: Hashable {
+        let scope: PhoneRecordScope
+        let id: UUID
+
+        init?(scope: PhoneRecordScope, id: UUID?) {
+            guard let id else { return nil }
+            self.scope = scope
+            self.id = id
+        }
+    }
+
+    static let chatTab = 4
     @Published var selectedTab = 0
-    @Published var settingsNavigationID = UUID()
+    @Published var showingSettings = false
     @Published var searchNavigationID = UUID()
+    @Published var siriResultsScrollRequest: UUID?
     @Published var savedNavigationID: UUID?
-    func openSettings() {
-        settingsNavigationID = UUID()
-        selectedTab = 4
+    @Published var savedOpportunityPath: [PhoneSavedComparisonKey] = []
+    @Published var searchRevealRequest: SearchReveal?
+    @Published var applicationActivityRequest: UUID?
+    @Published private(set) var cvJobSearch: CVJobSearch?
+    @Published private var prefersManualSearch = false
+    var showsCVResults: Bool { cvJobSearch != nil && !prefersManualSearch }
+    private(set) var cvSource: CVSource?
+    private(set) var cvReadWasPartial = false
+    private var cvSearchTask: Task<Void, Never>?
+    private var requestedCVAction = false
+
+    deinit { cvSearchTask?.cancel() }
+
+    func openSettings() { showingSettings = true }
+    func openTab(_ tab: Int) {
+        showingSettings = false
+        selectedTab = tab
+    }
+    func requestCVAction() {
+        requestedCVAction = true
+        openTab(0)
+    }
+    func takeRequestedCVAction() -> Bool {
+        guard requestedCVAction else { return false }
+        requestedCVAction = false
+        return true
+    }
+    func openSearchForm() {
+        prefersManualSearch = true
+        searchNavigationID = UUID()
+        openTab(1)
+    }
+    func openWatchedSearchForm(employerBoardSearchUnavailable: Bool) -> Bool {
+        if employerBoardSearchUnavailable {
+            prefersManualSearch = false
+            searchRevealRequest = nil
+            searchNavigationID = UUID()
+            openTab(1)
+            return false
+        }
+        openSearchForm()
+        return true
+    }
+    func prepareCVResults(_ search: CVJobSearch, source: CVSource?, partialRead: Bool) {
+        guard cvJobSearch !== search || cvSource != source else { return }
+        cvSearchTask?.cancel()
+        cvSource = source
+        cvReadWasPartial = partialRead
+        cvJobSearch = search
+        cvSearchTask = Task {
+            guard !Task.isCancelled else { return }
+            await search.start()
+        }
+    }
+
+    func openCVResults(_ search: CVJobSearch, selectSearch: Bool = true, partialRead: Bool = false,
+                       source: CVSource? = nil) {
+        let changeSearch = !showsCVResults || cvJobSearch !== search
+        prepareCVResults(search, source: source, partialRead: partialRead)
+        if changeSearch {
+            prefersManualSearch = false
+            searchRevealRequest = nil
+            searchNavigationID = UUID()
+        }
+        if selectSearch { openTab(1) }
+    }
+
+    func clearCVResults() {
+        guard cvJobSearch != nil else { return }
+        cvSearchTask?.cancel()
+        cvSearchTask = nil
+        if showsCVResults { searchNavigationID = UUID() }
+        cvSource = nil
+        cvReadWasPartial = false
+        cvJobSearch = nil
+    }
+    func openSaved(_ key: PhoneSavedComparisonKey? = nil) {
+        savedOpportunityPath = key.map { [$0] } ?? []
+        openTab(3)
+    }
+    func openFollowUps() {
+        savedNavigationID = UUID()
+        openSaved()
+    }
+    func openApplicationActivity() {
+        applicationActivityRequest = UUID()
+        openTab(2)
+    }
+    func openSearchResults(_ destination: SearchReveal.Destination) {
+        prefersManualSearch = true
+        let request = SearchReveal(destination: destination)
+        searchNavigationID = request.id
+        searchRevealRequest = request
+        openTab(1)
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func handleCareerSiriSearch(_ action: @escaping @MainActor (DiscoveryQuery) -> Void) -> some View {
+        if #available(iOS 27.0, *) {
+            handlesExternalEvents(preferring: [SearchInCareerFinderIntent.persistentIdentifier],
+                                  allowing: [SearchInCareerFinderIntent.persistentIdentifier])
+                .onAppIntentExecution(SearchInCareerFinderIntent.self) { intent in
+                    if let query = try? intent.validatedQuery() { action(query) }
+                }
+        } else {
+            self
+        }
     }
 }
 
@@ -163,13 +289,15 @@ struct NativeCareerRoot: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var applications = CareerAppEnvironment.applications
     @StateObject private var discovery = CareerAppEnvironment.makeDiscoveryStore()
-    @State private var searchAdCandidate = CareerAppEnvironment.searchAdCandidate()
+    @State private var syntheticSearchAdCandidate = CareerAppEnvironment.searchAdCandidate()
+    @StateObject private var searchAds = SearchAdMobProvider.shared
     @StateObject private var navigation = NativeCareerNavigation()
     @StateObject private var reminders = FollowUpReminders.shared
     @ObservedObject private var notificationRoutes = CareerNotificationRoutes.shared
     @ObservedObject private var searchAlerts = CareerSearchAlerts.shared
     #if DEBUG
     @State private var acceptanceOpenedSearchAlertID: String?
+    @State private var acceptanceOpenedSiriSearch = false
     #endif
     @AppStorage(FollowUpReminders.storageKey) private var remind = false
     @State private var followUpToday = PhoneRecordDay.string(Date())
@@ -186,16 +314,16 @@ struct NativeCareerRoot: View {
 
     private func openStoredNotification(_ id: String) {
         guard notificationRoutes.identifier == id else { return }
-        switch CareerNotificationRoute.destination(for: id, activeWatchID: searchAlerts.activeNotificationWatchID,
+        switch CareerNotificationRoute.destination(for: id, activeWatchID: searchAlerts.watch(forNotification: id)?.id,
             watchFileCanRestore: searchAlerts.canStillRestoreWatch) {
         case .savedFollowUp:
             notificationRoutes.identifier = nil
-            navigation.savedNavigationID = UUID()
-            navigation.selectedTab = 3
+            navigation.openFollowUps()
         case .watchedSearch:
             notificationRoutes.identifier = nil
-            navigation.searchNavigationID = UUID()
-            navigation.selectedTab = 1
+            guard navigation.openWatchedSearchForm(
+                employerBoardSearchUnavailable: CareerDiscoveryStore.publicEmployerBoardSearchUnavailable
+            ) else { return }
             Task { await searchAlerts.openWatchedSearch(in: discovery, notificationID: id) }
         case .waitingForWatch:
             break
@@ -204,11 +332,44 @@ struct NativeCareerRoot: View {
         }
     }
 
+    private func openSiriSearch(_ query: DiscoveryQuery) {
+        guard !CareerDiscoveryStore.publicEmployerBoardSearchUnavailable else { return }
+        discovery.attach(to: applications.workspaceScope)
+        discovery.query = query
+        navigation.openSearchForm()
+        let navigationID = navigation.searchNavigationID
+        Task {
+            let previousRevision = discovery.searchRevision
+            await discovery.search()
+            guard navigation.searchNavigationID == navigationID,
+                  navigation.selectedTab == 1,
+                  discovery.searchRevision != previousRevision,
+                  discovery.lastQuery == query,
+                  discovery.page != nil,
+                  discovery.error == nil,
+                  !discovery.restoredResults,
+                  !discovery.criteriaChanged else { return }
+            navigation.siriResultsScrollRequest = UUID()
+        }
+    }
+
+    private func openSiriSearchForAcceptance() {
+        #if DEBUG
+        guard CareerAppEnvironment.isUIAcceptance, !acceptanceOpenedSiriSearch,
+              let words = ProcessInfo.processInfo.environment["CAREER_UI_OPEN_SIRI_SEARCH"],
+              !words.isEmpty else { return }
+        acceptanceOpenedSiriSearch = true
+        var query = DiscoveryQuery()
+        query.keywords = words
+        openSiriSearch(query)
+        #endif
+    }
+
     private func openSavedSearchAlertForAcceptance() {
         #if DEBUG
         guard CareerAppEnvironment.isUIAcceptance,
               ProcessInfo.processInfo.environment["CAREER_UI_OPEN_SAVED_SEARCH_ALERT"] == "1",
-              let id = searchAlerts.watch?.alertRecords?.last?.id,
+              let id = searchAlerts.watches.compactMap({ $0.alertRecords?.last }).max(by: { $0.checkedAt < $1.checkedAt })?.id,
               acceptanceOpenedSearchAlertID != id else { return }
         acceptanceOpenedSearchAlertID = id
         notificationRoutes.identifier = id
@@ -216,32 +377,69 @@ struct NativeCareerRoot: View {
     }
 
     var body: some View {
+        let searchNavigationID = navigation.searchNavigationID
+        let cvSource = NativeCareerNavigation.CVSource(scope: applications.workspaceScope, id: applications.searchCVIdentifier)
         TabView(selection: $navigation.selectedTab) {
             NavigationStack { NativeShortlistScreen().settingsShortcut() }
                 .tabItem { Label(l10n("Start"), systemImage: "square.stack") }.tag(0)
-            NavigationStack { NativeDiscoveryScreen().settingsShortcut() }
-                .id(navigation.searchNavigationID)
+            NavigationStack {
+                if navigation.showsCVResults, navigation.cvSource == cvSource, let search = navigation.cvJobSearch {
+                    NativeCVJobResults(search: search)
+                        .safeAreaInset(edge: .top, spacing: 0) {
+                            if navigation.cvReadWasPartial {
+                                Label(l10n("Only part of your CV could be read. Matches use the details found."), systemImage: "doc.text.magnifyingglass")
+                                    .font(.footnote)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .padding(.horizontal).padding(.vertical, 6)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(NativeDesign.accentSurface)
+                                    .accessibilityIdentifier("cvResults.partialCV")
+                            }
+                        }
+                        .settingsShortcut()
+                } else {
+                    NativeDiscoveryScreen(navigationID: searchNavigationID).settingsShortcut()
+                }
+            }
+                .id(searchNavigationID)
                 .tabItem { Label(l10n("Search"), systemImage: "magnifyingglass") }.tag(1)
             NavigationStack { NativeApplicationsScreen().settingsShortcut() }
                 .tabItem { Label(l10n("Apply"), systemImage: "paperplane") }.tag(2)
-            NavigationStack { NativeSavedScreen(showFollowUps: navigation.savedNavigationID != nil, followUpToday: followUpToday).settingsShortcut() }
+            NavigationStack(path: $navigation.savedOpportunityPath) {
+                NativeSavedScreen(showFollowUps: navigation.savedNavigationID != nil, followUpToday: followUpToday)
+                    .settingsShortcut()
+                    .navigationDestination(for: PhoneSavedComparisonKey.self) { key in
+                        NativeSavedApplicationDetail(id: key.rowID, startingFrom: key)
+                    }
+            }
                 .id(navigation.savedNavigationID)
                 .tabItem { Label(l10n("Saved"), systemImage: "heart") }.tag(3)
                 .badge(savedCount)
-            NavigationStack { NativeSettingsScreen() }
-                .id(navigation.settingsNavigationID)
-                .tabItem { Label(l10n("Settings"), systemImage: "gearshape") }.tag(4)
+        }
+        .sheet(isPresented: $navigation.showingSettings) {
+            NavigationStack {
+                NativeSettingsScreen().toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(l10n("Done")) { navigation.showingSettings = false }
+                            .accessibilityIdentifier("settings.close")
+                    }
+                }
+            }
         }
         .modifier(NativeAcceptanceProvenance(text: l10n("Offline UI acceptance · synthetic data")))
         .environmentObject(store)
         .environmentObject(applications)
         .environmentObject(discovery)
-        .environment(\.searchAdCandidate, searchAdCandidate)
+        .environmentObject(searchAds)
+        .environment(\.searchAdCandidate,
+                     CareerAppEnvironment.isUIAcceptance && !CareerAppEnvironment.isAdMobUIAcceptance
+                         ? syntheticSearchAdCandidate : nil)
         .environmentObject(navigation)
         .environmentObject(reminders)
+        .handleCareerSiriSearch { openSiriSearch($0) }
         .modifier(WorkspaceToolPreferences(scope: applications.workspaceScope))
         .onReceive(CareerApplicationReviewRoutes.shared.$request.compactMap { $0 }) { _ in
-            navigation.selectedTab = 2
+            navigation.openTab(2)
         }
         .onReceive(notificationRoutes.$identifier.compactMap { $0 }.receive(on: RunLoop.main)) { id in
             openStoredNotification(id)
@@ -271,14 +469,39 @@ struct NativeCareerRoot: View {
         .onAppear {
             discovery.attach(to: applications.workspaceScope)
             openSavedSearchAlertForAcceptance()
+            openSiriSearchForAcceptance()
             if let id = notificationRoutes.identifier { openStoredNotification(id) }
+            searchAds.startConsentIfNeeded()
         }
-        // Reload and discard publish even when the watch stays nil; retry after that file decision.
-        .onReceive(searchAlerts.$watch.receive(on: RunLoop.main)) { _ in
+        .sheet(item: $searchAds.reportDestination) { destination in
+            NativeSafariBrowser(url: destination.url)
+        }
+        // Reload and discard publish even when no watches are restored.
+        .onReceive(searchAlerts.$watches.receive(on: RunLoop.main)) { _ in
             openSavedSearchAlertForAcceptance()
             if let id = notificationRoutes.identifier { openStoredNotification(id) }
         }
-        .onChange(of: applications.workspaceScope) { discovery.attach(to: $0) }
+        .onChange(of: applications.searchCVIdentifier) { _ in
+            if navigation.cvSource != cvSource { navigation.clearCVResults() }
+        }
+        .onChange(of: applications.workspaceScope) {
+            if navigation.cvSource?.scope != $0 { navigation.clearCVResults() }
+            discovery.attach(to: $0)
+        }
+        .task(id: scenePhase == .active ? cvSource : nil) {
+            guard !Task.isCancelled, scenePhase == .active, let cvSource,
+                  applications.workspaceScope == cvSource.scope, applications.searchCVIdentifier == cvSource.id else { return }
+            if navigation.cvSource != cvSource, let saved = applications.savedCVSearch {
+                discovery.attach(to: cvSource.scope)
+                let search = discovery.cvJobSearch(for: saved.profile)
+                if search.hasCVRole { navigation.prepareCVResults(search, source: cvSource, partialRead: saved.isPartial) }
+            }
+        }
+        .background {
+            if scenePhase == .active, let cvSource, navigation.cvSource == cvSource, let search = navigation.cvJobSearch {
+                NativeCVForegroundRefresh(search: search).id(cvSource)
+            }
+        }
         .onChange(of: scenePhase) { phase in if phase != .active { discovery.saveDraft() } }
         .task(id: scenePhase == .active) {
             guard scenePhase == .active else { return }
@@ -288,9 +511,6 @@ struct NativeCareerRoot: View {
                 guard !Task.isCancelled else { break }
                 if !applications.activePlanIDs.isEmpty { await applications.pollApprovedApplications() }
             }
-        }
-        .onReceive(store.$storageError.compactMap { $0 }) { error in
-            UIAccessibility.post(notification: .announcement, argument: l10n.message(error))
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if let error = store.storageError {
@@ -304,31 +524,26 @@ struct NativeCareerRoot: View {
 }
 
 private enum NativeStartSheet: String, Identifiable {
-    case profile, resume, opportunity, boards, connection
+    case profile, opportunity, connection
     var id: String { rawValue }
 }
 
 private struct NativeShortlistScreen: View {
     @NativeLocalization private var l10n
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @EnvironmentObject private var store: NativeCareerStore
     @EnvironmentObject private var applications: NativeApplicationsStore
     @EnvironmentObject private var navigation: NativeCareerNavigation
     @AppStorage(NativeLanguage.storageKey) private var language = NativeLanguage.system.rawValue
     @State private var sheet: NativeStartSheet?
+    @State private var choosingCV = false
+    @State private var pickerWorkspace: PhoneWorkspaceActionContext?
+    @State private var readingCV = false
+    @State private var cvReadID: UUID?
+    @State private var cvReadTask: Task<Void, Never>?
+    @State private var cvSearchIssue: String?
+    @State private var confirmingSearchCVRemoval = false
+    @State private var removalTarget: (workspace: PhoneWorkspaceActionContext, context: ApplicationProfileEditContext, id: UUID)?
     @EnvironmentObject private var discovery: CareerDiscoveryStore
-
-    private func cvSearchDraft(hasCV: Bool) -> DiscoveryQuery? {
-        guard hasCV, discovery.currentScope == applications.workspaceScope,
-              discovery.query == DiscoveryQuery(), discovery.lastQuery == nil,
-              !discovery.isSearching, discovery.error == nil, !discovery.savedSearchRestoreBlocked else { return nil }
-        let profile = applications.profile
-        let role = profile.targetRoleShortcuts.first { $0.count <= 120 }
-            ?? profile.headline.components(separatedBy: CharacterSet(charactersIn: "|•\n")).first?
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let role, !role.isEmpty, role.count <= 120 else { return nil }
-        return DiscoveryQuery(keywords: role, location: profile.searchCity ?? "")
-    }
 
     @ViewBuilder private var signIn: some View {
         if !applications.connected && applications.offersHostedLinkedInSignIn {
@@ -340,44 +555,86 @@ private struct NativeShortlistScreen: View {
         let readiness = applications.profileReadiness
         let hasCV = readiness.resumeReady
         let isReady = readiness.nameReady && readiness.emailReady && hasCV
-        let suggestedSearch = cvSearchDraft(hasCV: hasCV)
         NativeList {
-            if !isReady { signIn }
             Section {
-                Button {
-                    if let draft = cvSearchDraft(hasCV: applications.profileReadiness.resumeReady) {
-                        discovery.query = draft
-                        navigation.searchNavigationID = UUID()
-                    }
-                    navigation.selectedTab = 1
-                } label: {
-                    HStack(spacing: 14) {
-                        if !dynamicTypeSize.isAccessibilitySize {
-                            Image(systemName: "magnifyingglass").font(.title2.weight(.medium))
-                        }
-                        Text(l10n(suggestedSearch == nil ? "Search jobs" : "Find jobs from my CV")).font(.title2.weight(.semibold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(l10n("Recent Saudi jobs"))
+                        .font(.title3.weight(.bold))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    if let id = applications.searchCVIdentifier,
+                       navigation.cvSource == NativeCareerNavigation.CVSource(scope: applications.workspaceScope, id: id),
+                       let search = navigation.cvJobSearch {
+                        NativeStartCVPreview(search: search, partialRead: navigation.cvReadWasPartial)
+                    } else if applications.searchCVIdentifier == nil {
+                        Text(l10n("Add your CV to check recent Saudi listings available from Headcount Labs."))
+                            .font(.footnote)
+                            .foregroundStyle(NativeDesign.muted)
                             .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        if !dynamicTypeSize.isAccessibilitySize {
-                            Image(systemName: "arrow.forward").font(.body.weight(.semibold))
-                        }
                     }
-                    .padding(20).frame(maxWidth: .infinity, minHeight: 78, alignment: .leading)
-                    .foregroundStyle(NativeDesign.actionText)
-                    .background(NativeDesign.actionFill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityIdentifier("home.discover")
-                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                    Button {
+                        findJobsFromCV()
+                    } label: {
+                        Label(l10n(applications.searchCVIdentifier == nil ? "Find jobs from my CV" : "View search results"),
+                              systemImage: applications.searchCVIdentifier == nil ? "doc.badge.plus" : "magnifyingglass")
+                            .font(.headline)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 12).padding(.vertical, 10)
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .foregroundStyle(NativeDesign.actionText)
+                            .background(NativeDesign.actionFill, in: RoundedRectangle(cornerRadius: 14))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(readingCV)
+                    .opacity(readingCV ? 0.65 : 1)
+                    .accessibilityIdentifier("home.addCV")
+                    if readingCV {
+                        ProgressView(l10n("Reading your CV…")).accessibilityIdentifier("home.readingCV")
+                    }
+                    if let cvSearchIssue {
+                        Text(l10n.message(cvSearchIssue))
+                            .foregroundStyle(NativeDesign.danger)
+                            .accessibilityIdentifier("home.cvSearchIssue")
+                    }
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(NativeDesign.accentSurface, in: RoundedRectangle(cornerRadius: 22))
+                .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
             }
+            if let filename = applications.searchCVFilename {
+                Section(l10n("Saved search CV")) {
+                    Menu {
+                        Button(l10n("Choose another CV"), action: chooseCV)
+                            .accessibilityIdentifier("home.changeSearchCV")
+                        Button(l10n("Remove saved search CV"), role: .destructive) {
+                            if let id = applications.searchCVIdentifier {
+                                removalTarget = (applications.workspaceActionContext, applications.editContext, id)
+                                confirmingSearchCVRemoval = true
+                            }
+                        }
+                    } label: {
+                        HStack {
+                            Label(filename, systemImage: "doc")
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer()
+                            Image(systemName: "ellipsis.circle").accessibilityHidden(true)
+                        }
+                        .frame(minHeight: 44)
+                    }
+                    .disabled(readingCV)
+                    .accessibilityIdentifier("home.savedSearchCV")
+                }
+            }
+            if !isReady { signIn }
             Section(l10n("Profile and résumé")) {
                 Button { sheet = .profile } label: {
                     Label(l10n(applications.profile.hasContent ? applications.profileReadiness.nextAction : "Set up my profile"),
                           systemImage: "person.crop.rectangle")
+                        .font(.subheadline)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
                 }.accessibilityIdentifier("home.applicationProfile")
-                if !isReady {
-                    NativeProfileEssentials(profile: applications.profile) { sheet = .resume }
-                }
             }
             if isReady { signIn }
             Section(l10n("Opportunities")) {
@@ -391,9 +648,6 @@ private struct NativeShortlistScreen: View {
                         Label(l10n("Continue application review"), systemImage: "paperplane")
                     }
                 }
-                Button { sheet = .boards } label: {
-                    Label(l10n("Choose employer boards"), systemImage: "building.2")
-                }.accessibilityIdentifier("home.chooseBoards")
             }
             Section {
                 Picker(l10n("Language"), selection: $language) {
@@ -405,13 +659,205 @@ private struct NativeShortlistScreen: View {
         .nativeList()
         .navigationTitle(l10n("Career Finder"))
         .navigationBarTitleDisplayMode(.inline)
+        .fileImporter(isPresented: $choosingCV, allowedContentTypes: CVProfileReader.searchFileTypes, onCompletion: findJobs)
+        .onAppear(perform: takeRequestedCVAction)
+        .onChange(of: navigation.selectedTab) { tab in
+            if tab == 0 { takeRequestedCVAction() }
+        }
+        .onChange(of: applications.workspaceActionContext.connection) { _ in
+            cancelCVRead()
+            cvSearchIssue = nil
+            choosingCV = false
+            pickerWorkspace = nil
+            confirmingSearchCVRemoval = false
+        }
+        .confirmationDialog(l10n("Remove the saved search CV from this workspace?"), isPresented: $confirmingSearchCVRemoval, presenting: removalTarget) { target in
+            Button(l10n("Remove saved search CV"), role: .destructive) {
+                guard applications.workspaceActionContext.connection == target.workspace.connection,
+                      applications.workspaceScope == target.workspace.scope, applications.searchCVIdentifier == target.id else { return }
+                if applications.removeSearchCV(context: target.context) {
+                    navigation.clearCVResults()
+                    cvSearchIssue = nil
+                } else {
+                    cvSearchIssue = applications.message
+                }
+            }
+        }
         .sheet(item: $sheet) { destination in
             switch destination {
             case .profile: NativeApplicationProfileEditor(model: applications)
-            case .resume: NativeApplicationProfileEditor(model: applications, openPickerOnAppear: true)
             case .opportunity: NativeOpportunityEditor(model: applications)
             case .connection: NativeApplicationConnection(model: applications, showCodeFirst: true)
-            case .boards: NativeDiscoveryBoards()
+            }
+        }
+    }
+
+    private func cancelCVRead() {
+        // A retired read may finish late; only its current ticket can change the UI.
+        cvReadID = nil
+        cvReadTask?.cancel()
+        cvReadTask = nil
+        readingCV = false
+    }
+
+    private func chooseCV() {
+        pickerWorkspace = applications.workspaceActionContext
+        choosingCV = true
+    }
+
+    private func findJobsFromCV() {
+        cvSearchIssue = nil
+        if let saved = applications.savedCVSearch {
+            let source = NativeCareerNavigation.CVSource(scope: applications.workspaceScope, id: applications.searchCVIdentifier)
+            let search = navigation.cvSource == source ? navigation.cvJobSearch : nil
+            let current = search ?? discovery.cvJobSearch(for: saved.profile, includeSaudiBoards: !CareerAppEnvironment.isUIAcceptance)
+            if current.hasCVRole { open(current, partialRead: saved.isPartial); return }
+        }
+        chooseCV()
+    }
+
+    private func takeRequestedCVAction() {
+        if navigation.takeRequestedCVAction() { findJobsFromCV() }
+    }
+
+    private func findJobs(_ selection: Result<URL, Error>) {
+        guard !readingCV, let workspace = pickerWorkspace else { return }
+        pickerWorkspace = nil
+        guard applications.workspaceActionContext.connection == workspace.connection,
+              applications.workspaceScope == workspace.scope else { return }
+        cvSearchIssue = nil
+        readingCV = true
+        let readID = UUID()
+        cvReadID = readID
+        let context = applications.editContext
+        let original = applications.profile
+        let previousSource = applications.searchCVIdentifier
+        let locale = l10n.locale
+        let useApple = !CareerAppEnvironment.isUIAcceptance
+        cvReadTask = Task {
+            defer {
+                if cvReadID == readID {
+                    readingCV = false
+                    cvReadID = nil
+                    cvReadTask = nil
+                }
+            }
+            do {
+                try Task.checkCancellation()
+                let url = try selection.get()
+                let reader = Task.detached(priority: .userInitiated) {
+                    try Task.checkCancellation()
+                    let scoped = url.startAccessingSecurityScopedResource()
+                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                    return try await CVProfileReader.importForJobSearch(at: url, locale: locale, useAppleIntelligence: useApple)
+                }
+                let imported = try await withTaskCancellationHandler(operation: {
+                    try await reader.value
+                }, onCancel: {
+                    reader.cancel()
+                })
+                guard cvReadID == readID, !Task.isCancelled,
+                      applications.workspaceActionContext.connection == workspace.connection,
+                      applications.workspaceScope == workspace.scope, discovery.currentScope == workspace.scope else { return }
+                guard applications.searchCVIdentifier == previousSource else {
+                    cvSearchIssue = "The workspace or profile changed. Reopen your CV to try again."
+                    return
+                }
+                let search = discovery.cvJobSearch(for: imported.searchProfile, includeSaudiBoards: !CareerAppEnvironment.isUIAcceptance)
+                guard let details = imported.suggestions, search.hasCVRole else {
+                    cvSearchIssue = imported.isPartial
+                        ? "Only part of this CV could be read. Choose a clearer file."
+                        : "No job title could be identified in this CV. Choose a CV that includes a job title."
+                    return
+                }
+                guard details.matchesSavedIdentity(in: original) else {
+                    cvSearchIssue = "The name or email in this CV differs from your saved profile. Review your profile before importing it."
+                    return
+                }
+                let allowDefaults = !original.hasContent
+                let missing = details.availableFields(in: original, allowDefaultPreferences: allowDefaults)
+                var draft = details.applying(missing, to: original, allowDefaultPreferences: allowDefaults)
+                if imported.isPDF && !original.resumeRemoved && original.resumeName.isEmpty && original.resumeSHA256 == nil && original.resumeData == nil {
+                    try draft.selectResume(imported.sourceBytes, filename: url.lastPathComponent)
+                    if draft.cvSections.isEmpty { draft.cvSections = details.sections }
+                    if let digest = draft.resumeSHA256 { draft.completeCVAutofill(for: digest) }
+                }
+                guard applications.keepCVImport(draft, sourceName: url.lastPathComponent, sourceBytes: imported.sourceBytes,
+                                                searchProfile: imported.searchProfile, isPartial: imported.isPartial,
+                                                context: context, originalProfile: original) else {
+                    cvSearchIssue = applications.message
+                    return
+                }
+                open(search, partialRead: imported.isPartial)
+            } catch {
+                if cvReadID == readID, !Task.isCancelled,
+                   applications.workspaceActionContext.connection == workspace.connection,
+                   applications.workspaceScope == workspace.scope, !MobileApplicationPolicy.isFileSelectionCancelled(error) {
+                    cvSearchIssue = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    private func open(_ search: CVJobSearch, partialRead: Bool) {
+        let selectSearch = !navigation.showingSettings && [0, 1].contains(navigation.selectedTab)
+        if selectSearch { CareerSearchAlerts.shared.clearOpenedAlert() }
+        let source = NativeCareerNavigation.CVSource(scope: applications.workspaceScope, id: applications.searchCVIdentifier)
+        navigation.openCVResults(search, selectSearch: selectSearch, partialRead: partialRead, source: source)
+    }
+}
+
+private struct NativeCVForegroundRefresh: View {
+    @ObservedObject var search: CVJobSearch
+
+    var body: some View {
+        Color.clear
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .task(id: search.paginationRevision) {
+                await search.refreshWhenDue(after: search.incomplete ? SearchAlertSchedule.failedRetry : SearchAlertSchedule.interval)
+            }
+    }
+}
+
+private struct NativeStartCVPreview: View {
+    @NativeLocalization private var l10n
+    @ObservedObject var search: CVJobSearch
+    let partialRead: Bool
+
+    var body: some View {
+        if partialRead {
+            Label(l10n("Only part of your CV could be read. Matches use the details found."), systemImage: "doc.text.magnifyingglass")
+                .font(.footnote)
+                .accessibilityIdentifier("home.cvPartialRead")
+        }
+        if search.isLoading || search.isAwaitingInitialSearch {
+            ProgressView(l10n("Checking Saudi job listings…"))
+        } else {
+            if let warning = search.coverageWarning {
+                Text(l10n(warning))
+                    .accessibilityIdentifier("home.cvCoverageWarning")
+            }
+            if !search.results.isEmpty {
+                LabeledContent(l10n("Loaded results"), value: CurrentSearchApplicationPolicy.countText(search.results.count, locale: l10n.locale))
+                    .font(.subheadline)
+                    .accessibilityIdentifier("home.cvLoadedCount")
+                ForEach(Array(search.previewResults.enumerated()), id: \.element.id) { index, result in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: result.job.title)
+                            .font(.headline)
+                            .accessibilityIdentifier("home.cvTitle." + String(index))
+                        Text(l10n(result.basis.shortLabelKey))
+                            .font(.caption)
+                            .foregroundStyle(NativeDesign.muted)
+                    }
+                }
+                Text(NativeJobSourceCredit.headcount { l10n($0) })
+                    .font(.caption)
+                    .foregroundStyle(NativeDesign.muted)
+            } else if !search.incomplete {
+                Text(l10n("No matching Saudi jobs from the past 30 days in the sources we checked."))
+                    .accessibilityIdentifier("home.cvEmpty")
             }
         }
     }
@@ -426,7 +872,7 @@ private struct NativeCriteriaSection: View {
             Text(l10n.criteriaSummary(store.workspace.profile)).font(.subheadline)
             Button(l10n("Edit criteria")) { editing = true }
         } header: { Text(l10n("Local planning preferences")) } footer: {
-            Text(l10n("These preferences stay on this device for planning notes and earlier records. Search uses the role, location, remote filter and boards you choose on the Search tab. Confirm salary and pay basis separately."))
+            Text(l10n("These separate planning notes stay on this device. They do not replace your application profile or go to employers."))
         }
         .sheet(isPresented: $editing) { NativeProfileEditor(profile: store.workspace.profile) }
     }
@@ -434,18 +880,23 @@ private struct NativeCriteriaSection: View {
 
 private struct NativeSavedScreen: View {
     @NativeLocalization private var l10n
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @EnvironmentObject private var store: NativeCareerStore
     @EnvironmentObject private var applications: NativeApplicationsStore
     @EnvironmentObject private var navigation: NativeCareerNavigation
     @EnvironmentObject private var reminders: FollowUpReminders
     @AppStorage(FollowUpReminders.storageKey) private var remind = false
     @State private var query = ""
+    @State private var sort: NativeSavedSort = .title
+    @State private var groupByEmployer = false
+    @State private var city: String?
     @State private var adding = false
     let followUpToday: String
     @State private var filter: NativeSavedFilter
     init(showFollowUps: Bool = false, followUpToday: String) {
         self.followUpToday = followUpToday
-        _filter = State(initialValue: showFollowUps ? .followUps : .all)
+        _filter = State(initialValue: showFollowUps ? .followUps : .active)
     }
     @State private var comparisonSelection: [PhoneSavedComparisonKey] = []
     @State private var comparisonSheet: NativeSavedComparisonSelection?
@@ -453,6 +904,7 @@ private struct NativeSavedScreen: View {
     private func legacyJobs(matching requested: [String]) -> [CareerJob] {
         store.savedJobs.filter { job in
             let status = store.status(for: job)
+            guard filter.includes(closed: status == "Closed / not pursuing") else { return false }
             let spoken = status == "Not started" ? "" : l10n(status)
             return nativeMatches(job, terms: requested, note: store.applicationRecords[job.id]?.receiptNote ?? "", status: spoken)
                 && filter != .followUps
@@ -460,10 +912,17 @@ private struct NativeSavedScreen: View {
         }
     }
     private var applicationJobs: [NativeApplicationRow] { applicationRows(matching: NativeSavedSearch.terms(query)) }
+    private func trackingStageRank(_ row: NativeApplicationRow) -> Int {
+        let active = applications.recordVersions(for: row.value).filter { !$0.archived }
+        if active.count > 1 { return PhoneApplicationStage.allCases.count }
+        return active.first.flatMap { PhoneApplicationStage.allCases.firstIndex(of: $0.stage) } ?? 0
+    }
     private func applicationRows(matching requested: [String]) -> [NativeApplicationRow] {
         applications.savedOpportunities.compactMap { NativeApplicationRow($0) }.filter { row in
             // Use the same scoped records already available from this row's detail view.
             let active = applications.recordVersions(for: row.value).filter { !$0.archived }
+            // Conflicting current records stay visible until the user chooses a version.
+            guard filter.includes(closed: active.count == 1 && active.first?.stage == .closed) else { return false }
             let notes = active.map(\.note)
             let stages = active.map { l10n($0.stage.title) }
             let metadata = ["title", "company", "location"].compactMap { row.value[$0]?.string }
@@ -495,46 +954,198 @@ private struct NativeSavedScreen: View {
         return NativeSavedEmptyRecovery.decide(filter: filter, query: query,
             currentFilterHasRowsWithoutQuery: !legacyJobs(matching: []).isEmpty || !applicationRows(matching: []).isEmpty)
     }
-    var body: some View {
-        NativeList {
-            Section {
-                Picker(l10n("Show"), selection: $filter) { ForEach(NativeSavedFilter.allCases) { Text(l10n($0.rawValue)).tag($0) } }
-                    .pickerStyle(.menu).accessibilityIdentifier("saved.filter")
-                if filter == .followUps {
-                    Text(l10n(followUpFootnote))
-                        .font(.footnote).foregroundStyle(.secondary)
+    private var comparisonControls: some View {
+        let number = IntegerFormatStyle<Int>.number.locale(l10n.locale)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 12) {
+                Text(l10n.format("{0} of {1} selected", [comparisonSelection.count.formatted(number), 2.formatted(number)]))
+                    .font(.footnote)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("saved.comparison.count")
+                Spacer(minLength: 0)
+                Button {
+                    comparisonSelection = []
+                } label: {
+                    Group {
+                        if dynamicTypeSize.isAccessibilitySize {
+                            Image(systemName: "xmark")
+                        } else {
+                            Text(l10n("Clear selection"))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .font(.subheadline)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.careerAccent)
+                .accessibilityLabel(l10n("Clear selection"))
+                .accessibilityIdentifier("saved.comparison.clear")
+            }
+            if comparisonSelection.count == 2 {
+                Button {
+                    comparisonSheet = NativeSavedComparisonSelection(keys: comparisonSelection)
+                } label: {
+                    Text(l10n("Compare two")).font(.subheadline.weight(.semibold))
                         .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("saved.followUpReminderNote")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(NativeDesign.actionText)
+                .background(NativeDesign.actionFill, in: RoundedRectangle(cornerRadius: 14))
+                .accessibilityIdentifier("saved.comparison.open")
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .background(.bar)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("saved.comparison.controls")
+    }
+    private func organizationSummary(includeUngrouped: Bool) -> String {
+        var parts = [l10n(sort.rawValue)]
+        if groupByEmployer || includeUngrouped { parts.append(l10n(groupByEmployer ? "Grouped by employer" : "No grouping")) }
+        if let city { parts.append(l10n(city)) }
+        return parts.joined(separator: " · ")
+    }
+    private func organizationMenu(cities: [String]) -> some View {
+        Menu {
+            Picker(l10n("Sort by"), selection: $sort) {
+                ForEach(NativeSavedSort.allCases) { Text(l10n($0.rawValue)).tag($0) }
+            }
+            .pickerStyle(.inline)
+            Toggle(l10n("Group by employer"), isOn: $groupByEmployer)
+            if !cities.isEmpty || city != nil {
+                Menu(l10n("City")) {
+                    Picker(l10n("City"), selection: $city) {
+                        Text(l10n("Any location")).tag(nil as String?)
+                        ForEach(cities, id: \.self) { Text(l10n($0)).tag(Optional($0)) }
+                    }
+                    .pickerStyle(.inline)
+                }
+                .accessibilityIdentifier("saved.city")
+            }
+            Button(l10n("Reset organization")) { sort = .title; groupByEmployer = false; city = nil }
+                .disabled(sort == .title && !groupByEmployer && city == nil)
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Label(l10n(dynamicTypeSize.isAccessibilitySize ? "Sort by" : "Organize saved jobs"), systemImage: "arrow.up.arrow.down")
+                    .font(dynamicTypeSize.isAccessibilitySize ? .subheadline : .body)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(organizationSummary(includeUngrouped: !dynamicTypeSize.isAccessibilitySize))
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(l10n("Organize saved jobs"))
+        .accessibilityValue(organizationSummary(includeUngrouped: true))
+        .accessibilityIdentifier("saved.organization")
+    }
+    private func employerHeading(_ employer: String, count: Int, id: String) -> some View {
+        Text(l10n.format("{0} · {1}", [employer.isEmpty ? l10n("Employer not recorded") : employer,
+            count.formatted(.number.locale(l10n.locale))]))
+            .textCase(nil).fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier(id)
+    }
+    var body: some View {
+        if #available(iOS 26.0, *), dynamicTypeSize.isAccessibilitySize {
+            savedList.searchToolbarBehavior(.minimize)
+        } else {
+            savedList
+        }
+    }
+    private var savedList: some View {
+        let opportunities = applications.savedOpportunities
+        let planningJobs = store.savedJobs
+        let applicationRows = applicationJobs
+        let earlierRows = jobs
+        let cityFilter = NativeCVResultCityFilter(city: filter == .followUps ? nil : city)
+        var cityMatches: [String: [String: Bool]] = [:]
+        func matchesCity(_ location: String, country: String? = nil) -> Bool {
+            guard cityFilter.isActive else { return true }
+            let countryKey = country ?? ""
+            if let match = cityMatches[location]?[countryKey] { return match }
+            let match = cityFilter.includes(location: location, country: country)
+            cityMatches[location, default: [:]][countryKey] = match
+            return match
+        }
+        let visibleRows = applicationRows.filter { matchesCity($0.value["location"]?.string ?? "", country: $0.value["country"]?.string) }
+        let visibleEarlierRows = earlierRows.filter { matchesCity($0.location) }
+        var cities = filter == .followUps ? [] : NativeCVResultCityFilter.choices(locations:
+            opportunities.map { ($0["location"]?.string ?? "", $0["country"]?.string) } + planningJobs.map { ($0.location, nil) })
+        if let city, !cities.contains(city) { cities.append(city) }
+        let stageRanks: [String: Int] = sort == .trackingStage
+            ? Dictionary(visibleRows.map { ($0.id, trackingStageRank($0)) }, uniquingKeysWith: { first, _ in first }) : [:]
+        // Follow-ups keeps its existing global overdue-first ordering, regardless of organization choices.
+        let visibleGroups = filter == .followUps
+            ? (visibleRows.isEmpty ? [] : [NativeSavedGroup(id: "all", employer: nil, rows: visibleRows)])
+            : NativeSavedOrganization.groups(visibleRows, sort: sort, grouped: groupByEmployer, locale: l10n.locale,
+                title: { $0.value["title"]?.string ?? "" }, employer: { $0.value["company"]?.string ?? "" }, identity: { $0.id },
+                stageRank: { stageRanks[$0.id] ?? 0 })
+        let earlierGroups = NativeSavedOrganization.groups(visibleEarlierRows, sort: sort, grouped: groupByEmployer, locale: l10n.locale,
+            title: { $0.title }, employer: { $0.company }, identity: { $0.id },
+            stageRank: { NativeCareerStore.statuses.firstIndex(of: store.status(for: $0)) ?? NativeCareerStore.statuses.count })
+        let choices = applications.savedComparisonChoices
+        let showsComparison = !choices.isEmpty && !comparisonSelection.isEmpty
+        return NativeList {
+            Section {
+                Picker(selection: $filter) {
+                    ForEach(NativeSavedFilter.allCases) { Text(l10n($0.rawValue)).tag($0) }
+                } label: {
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        Label(l10n("Show"), systemImage: "line.3.horizontal.decrease")
+                    }
+                }
+                .pickerStyle(.menu)
+                .accessibilityLabel(l10n("Show"))
+                .accessibilityValue(l10n(filter.rawValue))
+                .accessibilityIdentifier("saved.filter")
+                if filter != .followUps && (!opportunities.isEmpty || !planningJobs.isEmpty) {
+                    organizationMenu(cities: cities)
                 }
             }
-            if !applications.savedOpportunities.isEmpty {
+            if opportunities.isEmpty && planningJobs.isEmpty {
                 Section {
-                    Text(l10n.format("{0} of 2 selected", [comparisonSelection.count.formatted(.number.locale(l10n.locale))]))
-                        .accessibilityIdentifier("saved.comparison.count")
-                    Button(l10n("Compare two")) { comparisonSheet = NativeSavedComparisonSelection(keys: comparisonSelection) }
-                        .disabled(comparisonSelection.count != 2).accessibilityIdentifier("saved.comparison.open")
-                    if !comparisonSelection.isEmpty {
-                        Button(l10n("Clear selection")) { comparisonSelection = [] }
-                            .accessibilityIdentifier("saved.comparison.clear")
+                    VStack(alignment: .leading, spacing: 4) {
+                        NativeEmpty(title: "No saved jobs yet",
+                                    message: "Add a job link or save a match from your CV results.",
+                                    icon: "heart")
+                        Button { navigation.openTab(0) } label: {
+                            Label(l10n("Back to Start"), systemImage: "house")
+                                .font(.headline)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.horizontal, 12).padding(.vertical, 8)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .foregroundStyle(NativeDesign.actionText)
+                                .background(NativeDesign.actionFill, in: RoundedRectangle(cornerRadius: 13))
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.borderless)
+                        Button { adding = true } label: {
+                            Label(l10n(applications.opportunityDraft.hasContent ? "Continue job draft" : "Add a job link"),
+                                  systemImage: "link")
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier("saved.addJobLink")
                     }
-                } header: { Text(l10n("Compare saved openings")) } footer: { Text(l10n("Choose two saved openings.")) }
-            }
-            if applications.savedOpportunities.isEmpty && store.savedJobs.isEmpty {
-                Section {
-                    NativeEmpty(title: "No saved jobs yet", message: "Save a role from Search or add a job link. Saving keeps it for review; it does not apply.", icon: "heart")
-                    Button(l10n("Find opportunities")) { navigation.selectedTab = 1 }
-                    Button { adding = true } label: {
-                        Label(l10n(applications.opportunityDraft.hasContent ? "Continue job draft" : "Add a job link"), systemImage: "link")
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    }.accessibilityIdentifier("saved.addJobLink")
+                    .padding(.horizontal, 16).padding(.bottom, 12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(NativeDesign.accentSurface, in: RoundedRectangle(cornerRadius: 20))
+                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 }
             } else if let recovery = savedEmptyRecovery {
                 Section {
                     NativeEmpty(title: recovery.title, message: recovery.message, icon: recovery == .noSavedFollowUps ? "calendar" : "magnifyingglass")
                     Button {
                         query = ""
-                        if recovery.resetsFilterToAll { filter = .all }
+                        if recovery.resetsFilterToAll { filter = .all; city = nil }
                     } label: {
                         Text(l10n(recovery.buttonTitle))
                             .fixedSize(horizontal: false, vertical: true)
@@ -542,10 +1153,21 @@ private struct NativeSavedScreen: View {
                     }
                     .accessibilityIdentifier(recovery.resetsFilterToAll ? "saved.empty.showAll" : "saved.empty.clearQuery")
                 }
+            } else if visibleRows.isEmpty && visibleEarlierRows.isEmpty && cityFilter.isActive {
+                Section {
+                    Text(l10n(NativeSavedEmptyRecovery.noMatchesClearQuery.title))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button { city = nil } label: {
+                        Text(l10n("Any location"))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("saved.empty.clearCity")
+                }
             }
-            if !applicationJobs.isEmpty {
-                Section(l10n.format("Application opportunities · {0}", [applicationJobs.count.formatted(.number.locale(l10n.locale))])) {
-                    ForEach(applicationJobs) { row in
+            ForEach(visibleGroups) { group in
+                Section {
+                    ForEach(group.rows) { row in
                         VStack(alignment: .leading, spacing: 6) {
                         NavigationLink { NativeSavedApplicationDetail(id: row.id) } label: {
                             VStack(alignment: .leading, spacing: 6) {
@@ -573,9 +1195,10 @@ private struct NativeSavedScreen: View {
                                 }
                             }.padding(.vertical, 5)
                         }
-                        if let key = applications.savedComparisonKey(for: row.value) {
+                        .accessibilityIdentifier("saved.row." + row.id)
+                        if let key = choices[row.id] {
                             let chosen = comparisonSelection.contains(key)
-                            let repeatsLink = applications.savedComparisonRepeatsApplicationLink(key, among: comparisonSelection)
+                            let repeatsLink = comparisonSelection.contains { $0.applicationIdentity == key.applicationIdentity }
                             let storedPlace = row.value["location"]?.string ?? ""
                             let spokenPlace = storedPlace.isEmpty ? l10n("Location not specified") : spokenListingLocation(storedPlace, l10n)
                             Button {
@@ -597,18 +1220,46 @@ private struct NativeSavedScreen: View {
                         }
                         }
                     }
+                } header: {
+                    if let employer = group.employer {
+                        employerHeading(employer, count: group.rows.count, id: "saved.employerGroup." + group.id)
+                    } else if filter != .followUps {
+                        Text(l10n.format("Application opportunities · {0}", [visibleRows.count.formatted(.number.locale(l10n.locale))]))
+                            .accessibilityIdentifier("saved.opportunityCount")
+                    }
                 }
             }
-            if !jobs.isEmpty {
+            ForEach(earlierGroups) { group in
                 Section {
-                    ForEach(jobs) { NativeJobLink(job: $0) }
-                } header: { Text(l10n.format("Earlier planning records · {0}", [jobs.count.formatted(.number.locale(l10n.locale))])) } footer: {
-                    Text(l10n("These original records stay on this device. Open a role to copy its public details into the application workspace; your notes and status are preserved."))
+                    ForEach(group.rows) { NativeJobLink(job: $0) }
+                } header: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(l10n.format("Earlier planning records · {0}", [group.rows.count.formatted(.number.locale(l10n.locale))]))
+                        if let employer = group.employer {
+                            employerHeading(employer, count: group.rows.count, id: "saved.earlierEmployerGroup." + group.id)
+                        }
+                    }
+                } footer: {
+                    if group.id == earlierGroups.last?.id {
+                        Text(l10n("These original records stay on this device. Open a role to copy its public details into the application workspace; your notes and status are preserved."))
+                    }
                 }
             }
-        }.nativeList().navigationTitle(l10n("Saved opportunities"))
+            if filter == .followUps {
+                Section {
+                    Text(l10n(followUpFootnote))
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("saved.followUpReminderNote")
+                }
+            }
+        }.nativeList().navigationTitle(l10n(dynamicTypeSize.isAccessibilitySize ? "Saved" : "Saved opportunities"))
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if showsComparison { comparisonControls }
+            }
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $query, prompt: Text(l10n("Search saved opportunities")))
+            .searchable(text: $query, prompt: Text(l10n(dynamicTypeSize.isAccessibilitySize ? "Search" : "Search saved opportunities")))
+            .toolbarColorScheme(colorScheme, for: .navigationBar)
             .toolbar { ToolbarItem(placement: .navigationBarTrailing) {
                 Button { adding = true } label: {
                     Label(l10n(applications.opportunityDraft.hasContent ? "Continue job draft" : "Add opportunity"), systemImage: "plus")
@@ -619,10 +1270,12 @@ private struct NativeSavedScreen: View {
                 NativeSavedComparisonSheet(model: applications, keys: selection.keys) { comparisonSheet = nil }
             }
             .onChange(of: applications.savedComparisonOwner) { _ in comparisonSelection = []; comparisonSheet = nil }
-            .onChange(of: applications.savedOpportunities.map { $0["id"]?.string ?? "" }) { _ in
-                comparisonSelection.removeAll { applications.savedComparisonItem(for: $0) == nil }
+            .onChange(of: choices) { current in
+                comparisonSelection.removeAll { current[$0.rowID] != $0 }
             }
-            .onChange(of: applications.workspaceScope) { _ in query = ""; filter = .all }
+            .onChange(of: applications.workspaceScope) { _ in
+                query = ""; filter = .active; sort = .title; groupByEmployer = false; city = nil
+            }
     }
 }
 
@@ -843,15 +1496,38 @@ struct NativeSavedApplicationDetail: View {
     @Environment(\.dismiss) private var dismiss
     @State private var rememberedIdentity: String?
     @State private var rememberedOwner: PhoneSavedComparisonOwner?
+    @State private var rememberedRecordScope: PhoneRecordScope?
     @State private var editingRecord = false
     @State private var reviewingVersions = false
+    @State private var draftingFollowUp = false
+    @State private var copiedFollowUp = false
     @State private var removing: PhoneLocalRemovalContext?
     @State private var addingLink = false
     @State private var adoption: PhoneRecordAdoptionContext?
     @State private var confirmingAdoption = false
-    private var job: [String: ApplicationValue]? {
-        applications.savedDetailOpportunity(id: id, rememberedIdentity: rememberedIdentity, rememberedOwner: rememberedOwner)
+    init(id: String, startingFrom key: PhoneSavedComparisonKey? = nil) {
+        self.id = id
+        _rememberedIdentity = State(initialValue: key?.identity)
+        _rememberedOwner = State(initialValue: key?.owner)
+        _rememberedRecordScope = State(initialValue: key?.recordScope)
     }
+
+    private var job: [String: ApplicationValue]? {
+        applications.savedDetailOpportunity(id: id, rememberedIdentity: rememberedIdentity, rememberedOwner: rememberedOwner,
+                                            rememberedRecordScope: rememberedRecordScope)
+    }
+
+    private var followUpDraft: String? {
+        guard let job, applications.canDraftFollowUp(for: job) else { return nil }
+        let title = job["title"]?.string?.split(whereSeparator: \.isWhitespace).joined(separator: " ") ?? ""
+        guard !title.isEmpty else { return nil }
+        let company = job["company"]?.string?.split(whereSeparator: \.isWhitespace).joined(separator: " ") ?? ""
+        if company.isEmpty {
+            return l10n.format("Hello,\n\nI’m following up on my application for {0}. I’m still interested and would appreciate any update on next steps.\n\nThank you.", [title])
+        }
+        return l10n.format("Hello,\n\nI’m following up on my application for {0} at {1}. I’m still interested and would appreciate any update on next steps.\n\nThank you.", [title, company])
+    }
+
     var body: some View {
         NativeList {
             if let job {
@@ -859,18 +1535,47 @@ struct NativeSavedApplicationDetail: View {
                     Text(job["title"]?.string ?? l10n("Opportunity")).font(.title2.weight(.bold)).fixedSize(horizontal: false, vertical: true)
                     Text(job["company"]?.string ?? "").font(.headline)
                     if let location = job["location"]?.string, !location.isEmpty { Label(spokenListingLocation(location, l10n), systemImage: "mappin") }
+                    if job["recordOnly"]?.bool != true {
+                        Button(l10n("Open application workspace")) { navigation.openTab(2) }
+                            .frame(minHeight: 44).accessibilityIdentifier("saved.openApply")
+                    }
+                    if followUpDraft != nil {
+                        Button {
+                            copiedFollowUp = false
+                            draftingFollowUp = true
+                        } label: {
+                            Label(l10n("Draft a follow-up"), systemImage: "envelope.badge")
+                                .fixedSize(horizontal: false, vertical: true).frame(minHeight: 44)
+                        }.accessibilityIdentifier("saved.followUp.draft")
+                    }
                 }
                 let posting = PhoneSavedPosting(job: job)
+                let sourceName = job["sourceName"]?.string
+                let isHeadcount = sourceName == MobileApplicationPolicy.headcountSourceName ||
+                    posting?.sourceName == MobileApplicationPolicy.headcountSourceName
                 if let posting {
                     Section(l10n("Saved posting excerpt")) {
                         Text(verbatim: posting.excerpt).textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("saved.posting.excerpt")
-                        if !posting.sourceName.isEmpty {
+                        if !isHeadcount && !posting.sourceName.isEmpty {
                             LabeledContent(l10n("Employer board"), value: posting.sourceName)
                                 .accessibilityIdentifier("saved.posting.source")
                         }
-                        if let date = ApplicationReviewPolicy.date(posting.checkedAt) {
+                        if !isHeadcount, let date = ApplicationReviewPolicy.date(posting.checkedAt) {
+                            LabeledContent(l10n("Checked"), value: l10n.date(date, includeTime: true))
+                                .accessibilityIdentifier("saved.posting.checked")
+                        }
+                    }
+                }
+                if isHeadcount {
+                    Section(l10n("Source and freshness")) {
+                        Text(NativeJobSourceCredit.headcount { l10n($0) })
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("saved.posting.sourceCredit")
+                        if let date = ApplicationReviewPolicy.date(posting?.checkedAt ?? job["checkedAt"]?.string) {
                             LabeledContent(l10n("Checked"), value: l10n.date(date, includeTime: true))
                                 .accessibilityIdentifier("saved.posting.checked")
                         }
@@ -879,11 +1584,12 @@ struct NativeSavedApplicationDetail: View {
                 Section {
                     if let link = posting?.url ?? job["url"]?.string, let url = MobileApplicationPolicy.jobURL(link) {
                         Link(destination: url) {
-                            Label(l10n("Open employer posting"), systemImage: "arrow.up.right.square")
+                            Label(l10n(isHeadcount ? "Open original posting" : "Open employer posting"),
+                                  systemImage: "arrow.up.right.square")
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         }.accessibilityIdentifier("saved.posting.open")
                         NativeJobShare(title: job["title"]?.string ?? "", company: job["company"]?.string ?? "",
-                                       sourceName: job["sourceName"]?.string, link: link)
+                                       sourceName: isHeadcount ? MobileApplicationPolicy.headcountSourceName : sourceName, link: link)
                     }
                     if job["recordOnly"]?.bool == true {
                         Text(l10n("Application record · bookmark removed"))
@@ -895,8 +1601,6 @@ struct NativeSavedApplicationDetail: View {
                                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             }.accessibilityIdentifier("record.addSavedLink")
                         }
-                    } else {
-                        Button(l10n("Open application workspace")) { navigation.selectedTab = 2 }
                     }
                 } footer: {
                     Text(l10n("Review the employer's current requirements. Auto Apply eligibility is checked in the application workspace; opening or sharing this link never counts as a submission."))
@@ -906,10 +1610,11 @@ struct NativeSavedApplicationDetail: View {
                         Text(l10n("Two private records are kept for this opportunity. Compare them and choose the one to use. Neither version has been deleted."))
                         Button(l10n("Compare records")) { reviewingVersions = true }
                     } else {
-                        if let record = applications.currentRecord(for: job) { NativeModernRecordSummary(record: record) }
-                        else { Text(l10n("Keep track of applications you complete on an employer website or LinkedIn.")).font(.subheadline).foregroundStyle(.secondary) }
-                        Button(l10n(applications.currentRecord(for: job) == nil ? "Add your application record" : "Edit your application record")) { editingRecord = true }
+                        let record = applications.currentRecord(for: job)
+                        Button(l10n(record == nil ? "Add your application record" : "Edit your application record")) { editingRecord = true }
                             .disabled(applications.busy).accessibilityIdentifier("record.edit")
+                        if let record { NativeModernRecordSummary(record: record) }
+                        else { Text(l10n("Keep track of applications you complete on an employer website or LinkedIn.")).font(.subheadline).foregroundStyle(.secondary) }
                     }
                     if applications.recordVersions(for: job).contains(where: \.archived) {
                         Button(l10n("Earlier record versions")) { reviewingVersions = true }
@@ -942,12 +1647,12 @@ struct NativeSavedApplicationDetail: View {
                 }
             }
             .onChange(of: applications.savedComparisonOwner) { _ in
-                if applications.savedDetailOpportunity(id: id, rememberedIdentity: rememberedIdentity, rememberedOwner: rememberedOwner) == nil {
-                    dismiss()
-                }
+                if job == nil { dismiss() }
             }
             .sheet(isPresented: $editingRecord) { if let job { NativeModernRecordEditor(model: applications, job: job) } }
             .sheet(isPresented: $reviewingVersions) { if let job { NativeModernRecordVersions(model: applications, job: job) } }
+            .sheet(isPresented: $draftingFollowUp) { followUpDraftSheet }
+            .onChange(of: followUpDraft) { _ in draftingFollowUp = false }
             .sheet(item: $removing) { NativeSavedLinkRemoval(model: applications, context: $0) }
             .sheet(isPresented: $addingLink) {
                 if let job {
@@ -960,11 +1665,44 @@ struct NativeSavedApplicationDetail: View {
             // An alert keeps both decisions visible; popover-style confirmation
             // dialogs can omit their cancel action on a phone.
             .alert(l10n("Keep this record with your connected workspace?"), isPresented: $confirmingAdoption) {
-                Button(l10n("Keep with this workspace")) { if let adoption { _ = applications.adoptUnpairedRecord(adoption) } }
+                Button(l10n("Keep with this workspace")) {
+                    if let adoption, applications.adoptUnpairedRecord(adoption), rememberedRecordScope != nil {
+                        rememberedRecordScope = adoption.destination
+                    }
+                }
                 Button(l10n("Keep separate on this phone"), role: .cancel) { adoption = nil }
             } message: {
                 Text(l10n("The record will belong to the workspace currently connected on this phone. Notes and earlier versions stay private, and any other version is kept for comparison. This does not restore a removed bookmark, upload notes, or contact an employer."))
             }
+    }
+}
+
+private extension NativeSavedApplicationDetail {
+    var followUpDraftSheet: some View {
+        NavigationStack {
+            NativeList {
+                if let draft = followUpDraft {
+                    Section {
+                        Text(verbatim: draft).textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("saved.followUp.text")
+                        Button {
+                            guard followUpDraft == draft else { return }
+                            UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: draft]],
+                                options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(300)])
+                            copiedFollowUp = true
+                        } label: {
+                            Label(l10n(copiedFollowUp ? "Follow-up copied." : "Copy follow-up"), systemImage: copiedFollowUp ? "checkmark" : "doc.on.doc")
+                                .fixedSize(horizontal: false, vertical: true).frame(minHeight: 44)
+                        }.accessibilityIdentifier("saved.followUp.copy")
+                    } footer: {
+                        Text(l10n("Review the draft and add the recipient before sending it yourself."))
+                    }
+                }
+            }
+            .navigationTitle(l10n("Follow-up draft")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(l10n("Done")) { draftingFollowUp = false } } }
+        }.tint(.careerAccent)
     }
 }
 
@@ -1141,14 +1879,6 @@ private struct NativeModernRecordEditor: View {
                 needsRevertCleanup = !hasChanges
                 if !hasChanges { releaseRevertedDraft() }
             }
-            .onChange(of: issue) { value in
-                if let value { UIAccessibility.post(notification: .announcement, argument: l10n.message(value)) }
-            }
-            .onAppear {
-                if context == nil {
-                    UIAccessibility.post(notification: .announcement, argument: l10n("Compare the saved record versions before editing this opportunity."))
-                }
-            }
     }
     private func checkpoint() {
         guard let context else { return }
@@ -1212,9 +1942,6 @@ private struct NativeModernRecordVersions: View {
                     Button(l10n("Keep current records"), role: .cancel) {}
                 } message: { Text(l10n("Your current applied mark stays unchanged, and other versions remain in your private history. This does not send or change an employer application.")) }
         }.tint(.careerAccent)
-            .onChange(of: issue) { value in
-                if let value { UIAccessibility.post(notification: .announcement, argument: l10n.message(value)) }
-            }
     }
 }
 
@@ -1292,19 +2019,6 @@ private struct NativeJobDetail: View {
     private var experienceGap: Bool {
         guard let required = job.minYears, let entered = Double(store.workspace.profile.years.replacingOccurrences(of: ",", with: ".")) else { return false }
         return entered < Double(required)
-    }
-
-    private func speakListingWarning(expired: Bool) {
-        if expired {
-            UIAccessibility.post(notification: .announcement, argument: l10n("Check the employer's current status before spending time on this application."))
-        } else if experienceGap {
-            speakExperienceWarning()
-        }
-    }
-
-    private func speakExperienceWarning() {
-        guard let years = job.minYears else { return }
-        UIAccessibility.post(notification: .announcement, argument: l10n("You entered fewer relevant years than the \(years)+ requested. Review eligibility before applying."))
     }
 
     /// Profile work-arrangement words already have catalog phrases. Other employer text stays as stored.
@@ -1416,14 +2130,6 @@ private struct NativeJobDetail: View {
                 Text(l10n("Review and rewrite every draft before using it. Recheck salary, deadlines and qualifications directly with the employer."))
             }
         }.nativeList().navigationTitle(l10n("Opportunity")).navigationBarTitleDisplayMode(.inline)
-        .onAppear { speakListingWarning(expired: job.isExpired) }
-        .onChange(of: job.isExpired) { expired in
-            speakListingWarning(expired: expired)
-        }
-        .onChange(of: experienceGap) { gap in
-            guard gap, !job.isExpired else { return }
-            speakExperienceWarning()
-        }
         .onChange(of: copyFocusRequest) { request in
             guard request > 0 else { return }
             Task { @MainActor in
@@ -1441,8 +2147,6 @@ private struct NativeJobDetail: View {
         copiedMessage = feedback
         if succeeded {
             copyFocusRequest += 1
-        } else if let feedback {
-            UIAccessibility.post(notification: .announcement, argument: l10n.message(feedback))
         }
     }
 }
@@ -1458,14 +2162,6 @@ private struct NativeLegacyNextActionEditor: View {
     private func edit(dueOn:String?=nil,note:String?=nil,completed:Bool?=nil) {
         store.editNextAction(job,dueOn:dueOn ?? draft.dueOn,actionNote:note ?? draft.actionNote,completed:completed ?? draft.completed)
         notice=""
-    }
-    private func reloadNextAction(discardDraft: Bool, announceExisting: Bool) {
-        let before = store.nextActionErrors[job.id]
-        store.beginNextAction(job, discardDraft: discardDraft)
-        guard let error = store.nextActionErrors[job.id] else { return }
-        if announceExisting || error != before {
-            UIAccessibility.post(notification: .announcement, argument: l10n.message(error))
-        }
     }
     var body:some View {
         NativeForm {
@@ -1489,15 +2185,14 @@ private struct NativeLegacyNextActionEditor: View {
                 if !notice.isEmpty {Text(l10n(notice)).accessibilityAddTraits(.updatesFrequently)}
                 Button(l10n("Save next action")) {
                     notice=store.saveNextAction(job) ? "Next action saved on this phone." : ""
-                    UIAccessibility.post(notification:.announcement,argument:l10n.message(store.nextActionErrors[job.id] ?? notice))
                 }.accessibilityIdentifier("legacyAction.save")
-                Button(l10n("Reload saved record")) {if draft.dirty {discard=true} else {reloadNextAction(discardDraft:true,announceExisting:true);notice=""}}
+                Button(l10n("Reload saved record")) {if draft.dirty {discard=true} else {store.beginNextAction(job, discardDraft:true);notice=""}}
             }
         }.navigationTitle(l10n("Your next action")).navigationBarTitleDisplayMode(.inline)
-            .onAppear{reloadNextAction(discardDraft:false,announceExisting:true)}
-            .onChange(of:scenePhase){phase in if phase == .active {reloadNextAction(discardDraft:false,announceExisting:false)}}
+            .onAppear{store.beginNextAction(job, discardDraft:false)}
+            .onChange(of:scenePhase){phase in if phase == .active {store.beginNextAction(job, discardDraft:false)}}
             .confirmationDialog(l10n("Discard this unsaved draft and load the saved record?"),isPresented:$discard,titleVisibility:.visible){
-                Button(l10n("Discard draft and reload"),role:.destructive){reloadNextAction(discardDraft:true,announceExisting:true);notice=""}
+                Button(l10n("Discard draft and reload"),role:.destructive){store.beginNextAction(job, discardDraft:true);notice=""}
                 Button(l10n("Keep draft"),role:.cancel){}
             }
     }
@@ -1568,12 +2263,6 @@ struct NativeLegacyBackupScreen:View {
                 }
                 Button(l10n("Cancel"),role:.cancel){preview=nil}
             }
-            .onChange(of: notice) { text in
-                guard !text.isEmpty,
-                      text != "Preview canceled. Nothing was restored.",
-                      text != "Additions restored locally. Nothing was sent." else { return }
-                UIAccessibility.post(notification: .announcement, argument: l10n.message(text))
-            }
     }
 }
 
@@ -1585,14 +2274,6 @@ private struct NativeApplicationRecordEditor: View {
     @State private var discard=false
     @State private var savedMessage=""
     private var draft:ApplicationRecordDraft {store.recordDrafts[job.id] ?? ApplicationRecordDraft()}
-    private func reloadRecord(discardDraft: Bool, announceExisting: Bool) {
-        let before = store.recordErrors[job.id]
-        store.beginApplicationRecord(job, discardDraft: discardDraft)
-        guard let error = store.recordErrors[job.id] else { return }
-        if announceExisting || error != before {
-            UIAccessibility.post(notification: .announcement, argument: l10n.message(error))
-        }
-    }
     var body:some View {
         NativeForm {
             Section {
@@ -1612,15 +2293,14 @@ private struct NativeApplicationRecordEditor: View {
                 if !savedMessage.isEmpty {Text(l10n(savedMessage)).foregroundStyle(Color.careerAccent).accessibilityAddTraits(.updatesFrequently)}
                 Button(l10n("Save application record")) {
                     savedMessage=store.saveApplicationRecord(job) ? "Application date and note saved on this device. Status is unchanged." : ""
-                    UIAccessibility.post(notification:.announcement,argument:l10n.message(store.recordErrors[job.id] ?? savedMessage))
                 }
-                Button(l10n("Reload saved record")) {if draft.dirty {discard=true} else {reloadRecord(discardDraft:true,announceExisting:true);savedMessage=""}}
+                Button(l10n("Reload saved record")) {if draft.dirty {discard=true} else {store.beginApplicationRecord(job, discardDraft:true);savedMessage=""}}
             }
         }.navigationTitle(l10n("Application record")).navigationBarTitleDisplayMode(.inline)
-            .onAppear{reloadRecord(discardDraft:false,announceExisting:true)}
-            .onChange(of:scenePhase){phase in if phase == .active {reloadRecord(discardDraft:false,announceExisting:false)}}
+            .onAppear{store.beginApplicationRecord(job, discardDraft:false)}
+            .onChange(of:scenePhase){phase in if phase == .active {store.beginApplicationRecord(job, discardDraft:false)}}
             .confirmationDialog(l10n("Discard this unsaved draft and load the saved record?"),isPresented:$discard,titleVisibility:.visible){
-                Button(l10n("Discard draft and reload"),role:.destructive){reloadRecord(discardDraft:true,announceExisting:true);savedMessage=""}
+                Button(l10n("Discard draft and reload"),role:.destructive){store.beginApplicationRecord(job, discardDraft:true);savedMessage=""}
                 Button(l10n("Keep draft"),role:.cancel){}
             }
     }
@@ -1703,22 +2383,27 @@ private struct NativeSettingsScreen: View {
     @AppStorage(NativeLanguage.storageKey) private var language = NativeLanguage.system.rawValue
     @State private var connectionSheet = false
     private var selectedAppearance: NativeAppearance { NativeAppearance(rawValue: appearance) ?? .system }
-    private var appearanceOptions: some View {
-        ForEach(NativeAppearance.allCases) { option in
-            Button { appearance = option.rawValue } label: {
-                Label(l10n(option.title), systemImage: option.symbol)
-                    .font(.subheadline.weight(selectedAppearance == option ? .semibold : .regular))
-                    .padding(.horizontal, 12).frame(minHeight: 44)
-                    .foregroundStyle(selectedAppearance == option ? NativeDesign.actionText : NativeDesign.text)
-                    .background(selectedAppearance == option ? NativeDesign.actionFill : NativeDesign.canvas, in: Capsule())
-            }.buttonStyle(.plain)
-                .accessibilityLabel(l10n(option.title))
-                .accessibilityAddTraits(selectedAppearance == option ? .isSelected : [])
-                .accessibilityIdentifier("settings.appearance." + option.rawValue)
-        }
-    }
     var body: some View {
         NativeList {
+            Section(l10n("Your workspace")) {
+                NavigationLink { NativeProfileScreen() } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(l10n("Profile")).font(.headline)
+                            Text(l10n("Your details, résumé and preferences"))
+                                .font(.subheadline).foregroundStyle(NativeDesign.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }.padding(.vertical, 6)
+                    } icon: {
+                        Image(systemName: "person.crop.circle").font(.title3)
+                            .foregroundStyle(NativeDesign.accent)
+                    }
+                }.accessibilityIdentifier("settings.profile")
+                Button { connectionSheet = true } label: {
+                    Label(l10n("Application connection"), systemImage: "link")
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }.accessibilityIdentifier("settings.connection")
+            }
             Section {
                 ForEach(NativeLanguage.allCases) { option in
                     Button {
@@ -1739,38 +2424,29 @@ private struct NativeSettingsScreen: View {
                     .accessibilityIdentifier("settings.language." + option.rawValue)
                 }
             } header: { Text(l10n("Language")) }
-            Section {
-                NavigationLink { NativeProfileScreen() } label: {
-                    Label {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(l10n("Profile")).font(.headline)
-                            Text(l10n("Your details, résumé and preferences")).font(.subheadline).foregroundStyle(.secondary)
+            Section(l10n("Appearance")) {
+                ForEach(NativeAppearance.allCases) { option in
+                    let selected = selectedAppearance == option
+                    Button { appearance = option.rawValue } label: {
+                        HStack(spacing: 12) {
+                            Label(l10n(option.title), systemImage: option.symbol)
+                                .labelStyle(.titleAndIcon)
                                 .fixedSize(horizontal: false, vertical: true)
-                        }.padding(.vertical, 5)
-                    } icon: { Image(systemName: "person.crop.circle").foregroundStyle(NativeDesign.accent) }
-                }.accessibilityIdentifier("settings.profile")
-                NavigationLink {
-                    NativeList {
-                        Section {
-                            Toggle(l10n("Show employer labels in Search"), isOn: tools.employerLabels)
-                                .accessibilityIdentifier("tools.employerLabels")
-                            Toggle(l10n("Show posting analysis in job details"), isOn: tools.postingAnalysis)
-                                .accessibilityIdentifier("tools.postingAnalysis")
-                        } footer: { Text(l10n("These choices are saved for this workspace on this iPhone.")) }
-                        Section { ShortcutsLink() }
+                            Spacer(minLength: 0)
+                            if selected {
+                                Image(systemName: "checkmark").foregroundStyle(NativeDesign.accent)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
-                    .navigationTitle(l10n("Optional tools"))
-                } label: {
-                    Label(l10n("Optional tools"), systemImage: "slider.horizontal.3")
-                }.accessibilityIdentifier("settings.tools")
-
-            }
-            Section {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { appearanceOptions }.fixedSize(horizontal: true, vertical: false)
-                    VStack(alignment: .leading, spacing: 4) { appearanceOptions }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(l10n(option.title))
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("settings.appearance." + option.rawValue)
                 }
-            } header: { Text(l10n("Appearance")) }
+            }
             Section {
                 Toggle(l10n("Follow-up reminders"), isOn: Binding(get: { remind }, set: { enabled in
                     remind = enabled
@@ -1802,11 +2478,21 @@ private struct NativeSettingsScreen: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("settings.followUpScheduleNote")
             }
-            Section(l10n("Your workspace")) {
-                Button { connectionSheet = true } label: {
-                    Label(l10n("Application connection"), systemImage: "link")
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                }.accessibilityIdentifier("settings.connection")
+            Section {
+                NavigationLink {
+                    NativeList {
+                        Section {
+                            Toggle(l10n("Show employer labels in Search"), isOn: tools.employerLabels)
+                                .accessibilityIdentifier("tools.employerLabels")
+                            Toggle(l10n("Show posting analysis in job details"), isOn: tools.postingAnalysis)
+                                .accessibilityIdentifier("tools.postingAnalysis")
+                        } footer: { Text(l10n("These choices are saved for this workspace on this iPhone.")) }
+                        Section { ShortcutsLink() }
+                    }
+                    .navigationTitle(l10n("Optional tools"))
+                } label: {
+                    Label(l10n("Optional tools"), systemImage: "slider.horizontal.3")
+                }.accessibilityIdentifier("settings.tools")
                 NavigationLink { NativePhoneDataScreen(model: applications) } label: {
                     Label(l10n("Phone data and recovery"), systemImage: "externaldrive")
                 }.accessibilityIdentifier("settings.data")
@@ -1843,9 +2529,6 @@ private struct NativeProfileScreen: View {
     @State private var applicationEditing = false
     var body: some View {
         NativeList {
-            Section {
-                NativeIntro(eyebrow: "YOUR PROFILE", title: "Profile", message: "Add your experience and job preferences.")
-            }.listRowBackground(Color.clear)
             Section(l10n("Application profile")) {
                 Button { applicationEditing = true } label: {
                     Label(l10n(applications.profileReadiness.nextAction), systemImage: "person.crop.rectangle")
@@ -1893,10 +2576,11 @@ private struct NativeNotesPreview: View {
 private struct NativePrivacyScreen: View {
     @NativeLocalization private var l10n
     @EnvironmentObject private var applications: NativeApplicationsStore
+    @EnvironmentObject private var searchAds: SearchAdMobProvider
     var body: some View {
         NativeList {
             Section(l10n("Information on this phone")) {
-                Text(l10n("Planning notes, earlier self-entered tracking records and preparation steps stay on this device. Search keeps your board choices, search fields and public results locally. Saved shows both your application opportunities and any earlier local records."))
+                Text(l10n("Planning notes, earlier tracking records and preparation steps stay on this phone. Saved shows your application opportunities and local records. A CV added for job search is read on this phone."))
                 Text(l10n("Your application workspace keeps a phone draft and your selected PDF. The same application profile is reachable from Start, Apply and Profile in Settings. Connecting does not upload that draft. Saving to a connected service sends the applicant fields and selected CV; adding opportunities and preparing reviews sends the links and choices you provide. The phone connection token is stored in Keychain."))
                 Text(l10n("Your System, Light or Dark appearance choice is saved on this phone. It is separate from your application profile and is never sent to employers."))
                 Text(l10n("A LinkedIn profile link is optional. It is saved with your application profile and appears in the details you review before sharing with an employer. Saving a link does not connect or verify a LinkedIn account, import its content or grant account access."))
@@ -1913,14 +2597,25 @@ private struct NativePrivacyScreen: View {
                 Text(l10n("Approving an eligible application permits the service to send the reviewed fields and PDF to that employer's application provider. Provider acceptance is recorded only when the provider returns a valid receipt. Employer copies remain subject to the employer's own privacy policy."))
             }
             Section(l10n("Employer searches and links")) {
-                Text(l10n("Search sends role words, location, remote filter and selected board IDs to Career Finder's public discovery service, with normal connection information. It fetches and caches public Greenhouse or Lever jobs by board ID, then filters them. Role words, location and remote filter are not sent to those boards. Search fields and board IDs may appear in ordinary hosting request logs. Search sends no application token, account cookie, email, applicant profile or CV."))
+                Text(l10n("Finding jobs from your CV sends only extracted role titles to Career Finder's service, which searches Headcount Labs for recent Saudi listings. The CV file, your name, email and account token are not sent for this search. Results can be limited or outdated."))
+                Text(l10n("In-app employer-board search is unavailable while source display rights are reviewed."))
                 Text(l10n("Opening an employer, LinkedIn or salary-source link takes you to an external website governed by its own privacy policy. Any application or account you create there is managed by that provider."))
-                Text(l10n("Search LinkedIn opens its public job search with only the keyword and location text you entered. No application profile, CV or Career Finder connection token is included in that link. Applications completed on LinkedIn remain manual records in Career Finder unless a supported employer provider independently returns a receipt."))
             }
             Section(l10n("Sharing and beta feedback")) {
                 Text(l10n("Exported notes include your entered professional details and tracked roles, and exclude country/city/role, planning and display preferences. They leave the app only when you choose a destination in the system share sheet. Review the content before sharing."))
-                Text(l10n("The app has no advertising, tracking SDKs or developer analytics service. Apple may process TestFlight testing, crash and feedback information under its own privacy practices."))
+                Text(l10n("Apple may process TestFlight testing, crash and feedback information under its own privacy practices."))
                 Link(l10n("Apple privacy policy"), destination: URL(string: "https://www.apple.com/legal/privacy/")!)
+            }
+            Section(l10n("Advertising")) {
+                Text(l10n("Search may show up to five Google ads per rolling 24 hours on this installation, after six current job results and only when another result follows. An unavailable ad leaves no space."))
+                Text(l10n("Google Mobile Ads and User Messaging Platform may process device identifiers, ad interactions and consent choices for ad serving and reporting. Career Finder counts its five-ad limit in local device storage. Career Finder does not add Search words, location, CV, profile, account token or application details to ad requests. Requests use non-personalized treatment, which does not remove every identifier."))
+                Text(l10n("Report ad opens Google's report form in this app. Search and profile details are not added to its link; review what you submit to Google."))
+                if searchAds.privacyOptionsRequired {
+                    Button(l10n("Ad privacy choices")) { searchAds.presentPrivacyOptions() }
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("settings.adPrivacyChoices")
+                }
+                Link(l10n("Google privacy policy"), destination: URL(string: "https://policies.google.com/privacy")!)
             }
             Section(l10n("Retention and removal")) {
                 Text(l10n("You can edit or clear profile fields, remove saved roles and reset individual tracking statuses in the app. Saved or tracked job details may remain locally after a job disappears from a search."))
@@ -1929,7 +2624,7 @@ private struct NativePrivacyScreen: View {
             }
             Section(l10n("Support and feedback")) {
                 Text(l10n("During beta testing, open this app in TestFlight and choose Send Beta Feedback to contact the developer. Include the screen and steps that caused the problem. Review screenshots and diagnostics before sending."))
-                Text(l10n("Policy updated 16 November 2026. The connected service's published policy describes its hosted data practices.")).font(.footnote).foregroundStyle(.secondary)
+                Text(l10n("Policy updated 3 December 2026. The connected service's published policy describes its hosted data practices.")).font(.footnote).foregroundStyle(.secondary)
             }
         }.nativeList().navigationTitle(l10n("Privacy & support"))
             .navigationBarTitleDisplayMode(.inline)
@@ -1943,8 +2638,6 @@ private struct NativeProfileEditor: View {
     @State private var original: NativeProfile
     @State private var draft: NativeProfile
     @State private var confirmDiscard = false
-    @State private var announcedValidation: [String] = []
-    @State private var yearsEpisodeSpoken = false
     @FocusState private var focused: Bool
     init(profile: NativeProfile) { _original = State(initialValue: profile); _draft = State(initialValue: profile) }
     private func countryName(_ code: String) -> String { l10n.locale.localizedString(forRegionCode: code) ?? code }
@@ -1958,41 +2651,9 @@ private struct NativeProfileEditor: View {
         if trimmedYears.isEmpty { return true }
         return NativeMoney.parse(trimmedYears.replacingOccurrences(of: ",", with: "."), limit: 60) != nil
     }
-    private var yearsPendingDecimal: Bool {
-        trimmedYears.range(of: #"^(?:\p{Nd}*)[.٫,]$"#, options: .regularExpression) != nil
-    }
     private var salaryCriteriaVisible: Bool { draft.minimumMonthlySAR != nil || draft.unknownSalary != nil }
     private func planningPreference(_ error: String) -> Bool {
         error == "Choose a planning currency from the list." || error == "Choose monthly or annual planning amounts." || error == "Choose a recognized display time zone."
-    }
-    private var validationMessages: [String] {
-        var messages = [String]()
-        if let error = draft.preferenceError { messages.append(error) }
-        if let error = draft.criteriaError, error != draft.preferenceError { messages.append(error) }
-        if !validYears { messages.append(yearsSentence) }
-        if draft.degree.count > 300 { messages.append("Qualifications exceed 300 characters. Shorten this field before saving.") }
-        if draft.skills.count > 3_000 { messages.append("Shorten tools and responsibilities before saving.") }
-        if draft.achievements.count > 5_000 { messages.append("Shorten achievements before saving.") }
-        return messages
-    }
-    private func speakValidation(_ text: String) {
-        let spoken = draft.preferenceError == text || draft.criteriaError == text ? l10n.message(text) : l10n(text)
-        UIAccessibility.post(notification: .announcement, argument: spoken)
-    }
-    private func speakFirstFinished(_ messages: [String], skipped: [String]) {
-        guard !hasConflict else { return }
-        let added = messages.filter { message in
-            !skipped.contains(message) && (message != yearsSentence || (!yearsPendingDecimal && !yearsEpisodeSpoken))
-        }
-        guard let text = added.first else { return }
-        if text == yearsSentence { yearsEpisodeSpoken = true }
-        speakValidation(text)
-    }
-    private func speakYearsIfReady(includePending: Bool) {
-        guard !hasConflict, !validYears, !yearsEpisodeSpoken else { return }
-        if yearsPendingDecimal && !includePending { return }
-        yearsEpisodeSpoken = true
-        speakValidation(yearsSentence)
     }
     var body: some View {
         NavigationStack {
@@ -2019,7 +2680,7 @@ private struct NativeProfileEditor: View {
                     if let error = draft.preferenceError, !planningPreference(error), !["Choose a country or region from the list.", "These preferences use an unsupported version. Original data is preserved.", "Use up to 100 characters for the city.", "Use up to 200 characters for role keywords."].contains(error) { Label(l10n.message(error), systemImage: "exclamationmark.circle").font(.caption) }
                     if let error = draft.criteriaError, draft.preferenceError == nil, !salaryCriteriaVisible { Label(l10n.message(error), systemImage: "exclamationmark.circle").font(.caption) }
                 } header: { Text(l10n("Country, city and role preferences")) } footer: {
-                    Text(l10n("These preferences are for local planning notes and earlier records. Search uses its own role, location, remote filter and employer boards. These notes do not change saved applications."))
+                    Text(l10n("These separate planning notes stay on this device. They do not replace your application profile or go to employers."))
                 }
                 Section {
                     Picker(l10n("Planning currency"), selection: Binding(get: { draft.effectiveCurrency }, set: { draft.planningCurrency = $0 })) {
@@ -2096,33 +2757,6 @@ private struct NativeProfileEditor: View {
             }
         }
         .interactiveDismissDisabled(dirty)
-        .onAppear {
-            announcedValidation = validationMessages
-            if hasConflict {
-                UIAccessibility.post(notification: .announcement, argument: l10n("Keep a copy of any draft text you need, then cancel and reopen this editor to use the latest profile. Your draft has not been saved."))
-            } else {
-                speakFirstFinished(validationMessages, skipped: [])
-            }
-        }
-        .onChange(of: hasConflict) { conflict in
-            if conflict {
-                UIAccessibility.post(notification: .announcement, argument: l10n("Keep a copy of any draft text you need, then cancel and reopen this editor to use the latest profile. Your draft has not been saved."))
-            }
-        }
-        .onChange(of: validationMessages) { messages in
-            let skipped = announcedValidation
-            announcedValidation = messages
-            speakFirstFinished(messages, skipped: skipped)
-        }
-        .onChange(of: validYears) { valid in
-            if valid { yearsEpisodeSpoken = false }
-        }
-        .onChange(of: yearsPendingDecimal) { pending in
-            if !pending { speakYearsIfReady(includePending: false) }
-        }
-        .onChange(of: focused) { isFocused in
-            if !isFocused { speakYearsIfReady(includePending: true) }
-        }
         .confirmationDialog(l10n("Discard unsaved profile changes?"), isPresented: $confirmDiscard, titleVisibility: .visible) {
             Button(l10n("Discard changes"), role: .destructive) { dismiss() }
             Button(l10n("Keep editing"), role: .cancel) { }
@@ -2139,7 +2773,6 @@ private struct NativeSalaryScreen: View {
     @State private var basic = ""
     @State private var allowances = ""
     @State private var bonus = ""
-    @State private var announcedSalary: String?
     @FocusState private var focused: Bool
     private var basicAmount: Double? { NativeMoney.parse(basic, limit: 1_000_000) }
     private var allowanceAmount: Double? { NativeMoney.parse(allowances, limit: 1_000_000) }
@@ -2211,12 +2844,6 @@ private struct NativeSalaryScreen: View {
         .onAppear { if !initialized { currency = store.workspace.profile.effectiveCurrency; period = store.workspace.profile.effectivePayPeriod; initialized = true } }
         .onChange(of: currency) { _ in clearAmounts() }
         .onChange(of: period) { _ in clearAmounts() }
-        .onChange(of: salaryValidation) { text in if text == nil { announcedSalary = nil } }
-        .onChange(of: focused) { isFocused in
-            guard !isFocused, let text = salaryValidation, text != announcedSalary else { return }
-            announcedSalary = text
-            UIAccessibility.post(notification: .announcement, argument: l10n(text))
-        }
         .navigationTitle(l10n("Salary & negotiation")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button(l10n("Done")) { focused = false } } }
     }
@@ -2267,10 +2894,11 @@ private struct NativeEmpty: View {
     }
 }
 
-private extension View {
+extension View {
     func settingsShortcut() -> some View {
         self.toolbar { ToolbarItem(placement: .navigationBarTrailing) { NativeSettingsButton() } }
     }
+
     func nativeList() -> some View {
         self.listStyle(.insetGrouped).scrollContentBackground(.hidden)
             .background(NativeDesign.canvas)

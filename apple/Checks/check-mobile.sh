@@ -7,14 +7,19 @@ trap 'rm -rf "$check_dir"' EXIT
 compiler="$(xcrun --sdk macosx --find swiftc)"
 mac_sdk="$(xcrun --sdk macosx --show-sdk-path)"
 common=(-swift-version 5 -Onone -sdk "$mac_sdk" -module-cache-path "$check_dir/module-cache")
-"$compiler" "${common[@]}" "$task_root/AhmadCareer/MobileApplicationClient.swift" \
-  "$task_root/AhmadCareer/MobileApplicationState.swift" "$task_root/AhmadCareer/NativeApplicationsStore.swift" \
-  "$task_root/AhmadCareer/CareerFeed.swift" "$task_root/AhmadCareer/NativeCareerStore.swift" \
+application_store_sources=(
+  "$task_root/AhmadCareer/MobileApplicationClient.swift"
+  "$task_root/AhmadCareer/MobileApplicationState.swift"
+  "$task_root/AhmadCareer/CareerFeed.swift"
+  "$task_root/AhmadCareer/CareerDiscovery.swift"
+  "$task_root/AhmadCareer/NativeApplicationsStore.swift"
+)
+"$compiler" "${common[@]}" "${application_store_sources[@]}" \
+  "$task_root/AhmadCareer/NativeCareerStore.swift" \
   "$task_root/AhmadCareer/CareerApplicationReviewIntent.swift" "$task_root/Checks/ShortcutApplicationReviewCheck.swift" \
   -o "$check_dir/shortcut-application-review-check"
 "$check_dir/shortcut-application-review-check"
-"$compiler" "${common[@]}" "$task_root/AhmadCareer/MobileApplicationClient.swift" \
-  "$task_root/AhmadCareer/MobileApplicationState.swift" "$task_root/AhmadCareer/NativeApplicationsStore.swift" \
+"$compiler" "${common[@]}" "${application_store_sources[@]}" \
   "$task_root/Checks/SavedPostingCheck.swift" -o "$check_dir/saved-posting-check"
 "$check_dir/saved-posting-check"
 "$compiler" "${common[@]}" "$task_root/AhmadCareer/SearchInlineAdPolicy.swift" \
@@ -33,6 +38,14 @@ common=(-swift-version 5 -Onone -sdk "$mac_sdk" -module-cache-path "$check_dir/m
   -o "$check_dir/cv-profile-reader-check"
 "$check_dir/cv-profile-reader-check"
 "$compiler" "${common[@]}" "$task_root/AhmadCareer/MobileApplicationClient.swift" \
+  "$task_root/AhmadCareer/CVProfileReader.swift" "$task_root/Checks/SaudiCVCoverageCheck.swift" \
+  -o "$check_dir/saudi-cv-coverage-check"
+"$check_dir/saudi-cv-coverage-check"
+"$compiler" "${common[@]}" "$task_root/AhmadCareer/MobileApplicationClient.swift" \
+  "$task_root/AhmadCareer/CVProfileReader.swift" "$task_root/Checks/CVProfileReaderNestedRasterCheck.swift" \
+  -o "$check_dir/cv-profile-reader-nested-raster-check"
+"$check_dir/cv-profile-reader-nested-raster-check"
+"$compiler" "${common[@]}" "$task_root/AhmadCareer/MobileApplicationClient.swift" \
   "$task_root/AhmadCareer/CVProfileReader.swift" "$task_root/Checks/CVProfileReaderCoverageCheck.swift" \
   -o "$check_dir/cv-profile-reader-coverage-check"
 "$check_dir/cv-profile-reader-coverage-check"
@@ -40,19 +53,16 @@ common=(-swift-version 5 -Onone -sdk "$mac_sdk" -module-cache-path "$check_dir/m
   "$task_root/AhmadCareer/CVProfileReader.swift" "$task_root/Checks/CVProfileReaderCorruptArabicCheck.swift" \
   -o "$check_dir/cv-profile-reader-corrupt-arabic-check"
 "$check_dir/cv-profile-reader-corrupt-arabic-check"
-"$compiler" "${common[@]}" "$task_root/AhmadCareer/MobileApplicationClient.swift" \
+"$compiler" "${common[@]}" "${application_store_sources[@]}" \
   "$task_root/Checks/SyntheticPDF.swift" \
-  "$task_root/AhmadCareer/MobileApplicationState.swift" "$task_root/AhmadCareer/NativeApplicationsStore.swift" \
   "$task_root/AhmadCareer/FollowUpReminders.swift" "$task_root/Checks/MobileLifecycleCheck.swift" -o "$check_dir/lifecycle-check"
 "$check_dir/lifecycle-check" "$task_root/../android/app/src/androidTest/assets/phone-workspace-v1.json"
 # Saved receipt history must survive restart without becoming live dispatch authority.
-"$compiler" "${common[@]}" "$task_root/AhmadCareer/MobileApplicationClient.swift" \
-  "$task_root/AhmadCareer/MobileApplicationState.swift" "$task_root/AhmadCareer/NativeApplicationsStore.swift" \
+"$compiler" "${common[@]}" "${application_store_sources[@]}" \
   "$task_root/Checks/OfflineApplicationHistoryCheck.swift" -o "$check_dir/offline-history-check"
 "$check_dir/offline-history-check" "$check_dir/offline-history-fixtures" "$check_dir/offline-history-report.json"
 # Preserve oversized historical records and export their complete recovery archive.
-"$compiler" "${common[@]}" "$task_root/AhmadCareer/MobileApplicationClient.swift" \
-  "$task_root/AhmadCareer/MobileApplicationState.swift" "$task_root/AhmadCareer/NativeApplicationsStore.swift" \
+"$compiler" "${common[@]}" "${application_store_sources[@]}" \
   "$task_root/Checks/HistoricalURLCheck.swift" -o "$check_dir/historical-url-check"
 "$check_dir/historical-url-check" "$check_dir/historical-url-fixtures"
 python3 - "$task_root/Checks/Fixtures" "$check_dir/historical-recovery-fixtures" <<'PY_FIXTURES'
@@ -72,8 +82,7 @@ for fixture in json.loads((source / "manifest.json").read_text()):
     with target.open("xb") as output: output.write(raw)
     target.chmod(0o600)
 PY_FIXTURES
-"$compiler" "${common[@]}" "$task_root/AhmadCareer/MobileApplicationClient.swift" \
-  "$task_root/AhmadCareer/MobileApplicationState.swift" "$task_root/AhmadCareer/NativeApplicationsStore.swift" \
+"$compiler" "${common[@]}" "${application_store_sources[@]}" \
   "$task_root/Checks/HistoricalRecoveryCheck.swift" -o "$check_dir/historical-recovery-check"
 "$check_dir/historical-recovery-check" "$check_dir/historical-recovery-data" "$check_dir/historical-recovery-fixtures"
 # The preservation/import/export suite runs on the same source without an app target.
@@ -82,6 +91,16 @@ bash "$task_root/Checks/check-native-recovery.sh"
   "$task_root/AhmadCareer/MobileApplicationState.swift" "$task_root/AhmadCareer/CareerFeed.swift" "$task_root/AhmadCareer/CareerDiscovery.swift" \
   "$task_root/Checks/DiscoveryCheck.swift" -o "$check_dir/discovery-check"
 "$check_dir/discovery-check" "$task_root/Checks/Fixtures/discovery-search-v1.json"
+"$compiler" "${common[@]}" "$task_root/AhmadCareer/MobileApplicationClient.swift" \
+  "$task_root/AhmadCareer/MobileApplicationState.swift" "$task_root/AhmadCareer/CareerFeed.swift" \
+  "$task_root/AhmadCareer/CareerDiscovery.swift" "$task_root/AhmadCareer/NativeDiscoveryViews.swift" \
+  "$task_root/Checks/CVRightsScopeCheck.swift" \
+  -o "$check_dir/cv-rights-scope-check"
+"$check_dir/cv-rights-scope-check"
+"$compiler" "${common[@]}" "${application_store_sources[@]}" \
+  "$task_root/Checks/CVUnknownEmployerSaveCheck.swift" -o "$check_dir/cv-unknown-employer-save-check"
+"$check_dir/cv-unknown-employer-save-check" "$task_root/AhmadCareer/ar.lproj/Localizable.strings"
+bash "$task_root/Checks/check-cv-loading.sh"
 # Release-optimized caption index. The printed times are the host comparison
 # for eight result captions over 20, 200, and 2000 rows.
 "$compiler" -swift-version 5 -O -parse-as-library -sdk "$mac_sdk" -module-cache-path "$check_dir/module-cache" \
@@ -101,11 +120,9 @@ python3 "$task_root/Checks/check-profile-pdf-checkpoint.py"
   "$task_root/Checks/SavedSearchCheck.swift" -o "$check_dir/saved-search-check"
 "$check_dir/saved-search-check" "$task_root/../android/app/src/androidTest/assets/native-saved-search-v1.json" \
   "$task_root/../localization/native-copy.json"
-"$compiler" "${common[@]}" "$task_root/AhmadCareer/MobileApplicationClient.swift" \
-  "$task_root/AhmadCareer/MobileApplicationState.swift" "$task_root/AhmadCareer/NativeApplicationsStore.swift" \
-  "$task_root/AhmadCareer/NativeLocalization.swift" "$task_root/Checks/ManualAddAnnouncementCheck.swift" \
-  -o "$check_dir/manual-add-announcement-check"
-"$check_dir/manual-add-announcement-check"
+"$compiler" "${common[@]}" "${application_store_sources[@]}" \
+  "$task_root/Checks/ManualAddFeedbackCheck.swift" -o "$check_dir/manual-add-feedback-check"
+"$check_dir/manual-add-feedback-check"
 
 # Published-branch compatibility: restored data, sidecar tombstones and stale-file protection.
 for compatibility_check in NextActionCheck NativeBackupCheck NativeMergeCompatibilityCheck; do
@@ -119,11 +136,9 @@ done
 
 # Exercise the app's actual DEBUG fixture initializer, including relaunch and
 # unreadable-file preservation. Existing release-policy checks above stay intact.
-"$compiler" "${common[@]}" -D DEBUG \
-  "$task_root/AhmadCareer/MobileApplicationClient.swift" \
-  "$task_root/AhmadCareer/MobileApplicationState.swift" "$task_root/AhmadCareer/NativeApplicationsStore.swift" \
-  "$task_root/AhmadCareer/CareerFeed.swift" "$task_root/AhmadCareer/NativeCareerStore.swift" \
-  "$task_root/AhmadCareer/CareerDiscovery.swift" "$task_root/AhmadCareer/CareerAppEnvironment.swift" \
+"$compiler" "${common[@]}" -D DEBUG "${application_store_sources[@]}" \
+  "$task_root/AhmadCareer/NativeCareerStore.swift" \
+  "$task_root/AhmadCareer/CareerAppEnvironment.swift" \
   "$task_root"/AhmadCareer/Acceptance*.swift \
   "$task_root/Checks/SyntheticPDF.swift" "$task_root/Checks/AcceptanceFixtureCheck.swift" -o "$check_dir/acceptance-fixture-check"
 "$check_dir/acceptance-fixture-check"

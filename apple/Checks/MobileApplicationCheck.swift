@@ -55,6 +55,22 @@ struct MobileApplicationCheck {
               "The complete run rejects a workspace-attempt shortage")
         check(!CurrentSearchWorkspaceUsage(workspaceUsage(jobs: 175, plans: 98, attempts: 475, service: 24))!.fits(newJobs: 25, candidates: 25),
               "The complete run rejects a service-attempt shortage")
+        let twentyOne = CurrentSearchWorkspaceUsage(workspaceUsage(jobs: 179, plans: 98, attempts: 479, service: 21))!
+        check(twentyOne.fits(newJobs: 21, candidates: 21),
+              "Twenty-one candidates fit only when both the batch of twenty and the final job fit every budget")
+        check(!CurrentSearchWorkspaceUsage(workspaceUsage(jobs: 180, plans: 98, attempts: 479, service: 21))!.fits(newJobs: 21, candidates: 21),
+              "Twenty saved-job slots do not authorize a twenty-one job run")
+        check(!CurrentSearchWorkspaceUsage(workspaceUsage(jobs: 179, plans: 99, attempts: 479, service: 21))!.fits(newJobs: 21, candidates: 21),
+              "One review slot does not cover twenty-one jobs")
+        check(!CurrentSearchWorkspaceUsage(workspaceUsage(jobs: 179, plans: 98, attempts: 480, service: 21))!.fits(newJobs: 21, candidates: 21),
+              "Twenty workspace attempts do not cover twenty-one jobs")
+        check(!CurrentSearchWorkspaceUsage(workspaceUsage(jobs: 179, plans: 98, attempts: 479, service: 20))!.fits(newJobs: 21, candidates: 21),
+              "Twenty service attempts do not cover twenty-one jobs")
+        let finalJob = CurrentSearchWorkspaceUsage(workspaceUsage(jobs: 199, plans: 99, attempts: 499, service: 1))!
+        check(finalJob.fits(newJobs: 1, candidates: 1),
+              "The twenty-first job can be reviewed when one slot remains in every budget")
+        check(!CurrentSearchWorkspaceUsage(workspaceUsage(jobs: 200, plans: 99, attempts: 499, service: 1))!.fits(newJobs: 1, candidates: 1),
+              "A capacity drop before the final job blocks that explicit batch")
         for (label, rtl) in [("iOS (Apple)", false), ("iOS (السعودية)", false), ("٢٠٢٦ · مهندس iOS", true),
                              ("2026 · (Software)", false), ("123 · שלום", true), ("42 —", false)] {
             check(MobileApplicationPolicy.startsRightToLeft(label) == rtl,
@@ -69,7 +85,26 @@ struct MobileApplicationCheck {
         check(sharedJob("HTTPS://JOBS.example.com:443/?gh_jid=456&utm_campaign=engineers", sourceName: nil) ==
             "مهندس برمجيات\nSynthetic Studio\nhttps://jobs.example.com/?gh_jid=456&utm_campaign=engineers",
             "Share preserves public identifiers and omits an unknown board")
+        check(sharedJob("https://jobs.example.com/posting?jobId=123", sourceName: "Headcount Labs") ==
+            "Headcount Labs (https://headcountlabs.com), ODbL 1.0\nhttps://jobs.example.com/posting?jobId=123",
+            "A Headcount share contains attribution and the public posting link without employer fields")
+        check(sharedJob("https://jobs.example.com/invitations/secret", sourceName: "Headcount Labs") == nil,
+            "A Headcount share still rejects a private link")
         check(sharedJob("https://jobs.example.com/%D9%88%D8%B8%D9%8A%D9%81%D8%A9/123") != nil, "Arabic public posting paths can be shared")
+        let contactLinks = ["%2B966-50-000-0000", "0500000000", "٠٥٠٠٠٠٠٠٠٠"].map {
+            "https://jobs.example.com/postings/role-" + $0
+        }
+        check(contactLinks.allSatisfy {
+            MobileApplicationPolicy.jobURL($0) != nil && sharedJob($0) == nil
+                && sharedJob($0, sourceName: "Headcount Labs") == nil
+        }, "Decoded Saudi phone contacts cannot be shared from new or historical posting links")
+        let contactQueries = ["jobId=0500000000", "utm_campaign=0500000000"].map {
+            "https://jobs.example.com/postings/role?" + $0
+        }
+        check(contactQueries.allSatisfy {
+            MobileApplicationPolicy.jobURL($0) != nil && sharedJob($0) == nil
+                && sharedJob($0, sourceName: "Headcount Labs") == nil
+        }, "Saudi phone contacts in posting or tracking query values cannot be shared")
         for link in [
             "https://jobs.example.com/invitations/secret", "https://jobs.example.com/%63andidates/secret",
             "https://jobs.example.com/applicants/secret", "https://jobs.example.com/password-reset/secret",

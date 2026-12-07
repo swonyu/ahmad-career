@@ -48,6 +48,15 @@
     "arguments": 1
   },
   {
+    "key": "Hello,\n\nI’m following up on my application for {0} at {1}. I’m still interested and would appreciate any update on next steps.\n\nThank you.",
+    "parts": [
+      "Hello,\n\nI’m following up on my application for ",
+      " at ",
+      ". I’m still interested and would appreciate any update on next steps.\n\nThank you."
+    ],
+    "arguments": 2
+  },
+  {
     "key": "SELF-ENTERED PROFILE — verify before using\nRelevant years: {0}\nDegree and certifications: {1}\nTools and responsibilities: {2}\nAchievements: {3}",
     "parts": [
       "SELF-ENTERED PROFILE — verify before using\nRelevant years: ",
@@ -57,6 +66,14 @@
       ""
     ],
     "arguments": 4
+  },
+  {
+    "key": "Hello,\n\nI’m following up on my application for {0}. I’m still interested and would appreciate any update on next steps.\n\nThank you.",
+    "parts": [
+      "Hello,\n\nI’m following up on my application for ",
+      ". I’m still interested and would appreciate any update on next steps.\n\nThank you."
+    ],
+    "arguments": 1
   },
   {
     "key": "Prepare {0} selected applications using your connected application service? You can choose what to approve in Career Finder.",
@@ -376,6 +393,14 @@
     "arguments": 1
   },
   {
+    "key": "The title mentions {0}. Your eligibility is unverified.",
+    "parts": [
+      "The title mentions ",
+      ". Your eligibility is unverified."
+    ],
+    "arguments": 1
+  },
+  {
     "key": "{0} Qiddiya searches failed; results may be incomplete.",
     "parts": [
       "",
@@ -440,6 +465,14 @@
     "arguments": 1
   },
   {
+    "key": "The job title matches role words from your CV, {0}.",
+    "parts": [
+      "The job title matches role words from your CV, ",
+      "."
+    ],
+    "arguments": 1
+  },
+  {
     "key": "{0} new matches found in the latest complete check.",
     "parts": [
       "",
@@ -468,6 +501,14 @@
     "parts": [
       "\nRecord last edited (not application time): ",
       ""
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "The job title is equivalent to the CV role {0}.",
+    "parts": [
+      "The job title is equivalent to the CV role ",
+      "."
     ],
     "arguments": 1
   },
@@ -617,6 +658,14 @@
     "parts": [
       "",
       " of 3 application essentials ready"
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "{0} sign-in is currently unavailable.",
+    "parts": [
+      "",
+      " sign-in is currently unavailable."
     ],
     "arguments": 1
   },
@@ -875,6 +924,14 @@
     "arguments": 1
   },
   {
+    "key": "Confirmed by provider · {0}",
+    "parts": [
+      "Confirmed by provider · ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Open employer board for {0}",
     "parts": [
       "Open employer board for ",
@@ -891,6 +948,14 @@
     "arguments": 1
   },
   {
+    "key": "Jobs needing answers · {0}",
+    "parts": [
+      "Jobs needing answers · ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Open saved workspace · {0}",
     "parts": [
       "Open saved workspace · ",
@@ -899,9 +964,25 @@
     "arguments": 1
   },
   {
+    "key": "Prepare applications ({0})",
+    "parts": [
+      "Prepare applications (",
+      ")"
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Future opportunities: {0}",
     "parts": [
       "Future opportunities: ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "Preferred experience: {0}",
+    "parts": [
+      "Preferred experience: ",
       ""
     ],
     "arguments": 1
@@ -931,9 +1012,25 @@
     "arguments": 1
   },
   {
+    "key": "Required experience: {0}",
+    "parts": [
+      "Required experience: ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Review applications: {0}",
     "parts": [
       "Review applications: ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "Awaiting a status · {0}",
+    "parts": [
+      "Awaiting a status · ",
       ""
     ],
     "arguments": 1
@@ -950,6 +1047,14 @@
     "key": "Earlier assessment: {0}",
     "parts": [
       "Earlier assessment: ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "Minimum experience: {0}",
+    "parts": [
+      "Minimum experience: ",
       ""
     ],
     "arguments": 1
@@ -1124,6 +1229,14 @@
     "arguments": 1
   },
   {
+    "key": "In your CV city, {0}.",
+    "parts": [
+      "In your CV city, ",
+      "."
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Minimum SAR {0}/month",
     "parts": [
       "Minimum SAR ",
@@ -1140,6 +1253,14 @@
     "arguments": 1
   },
   {
+    "key": "Due follow-ups · {0}",
+    "parts": [
+      "Due follow-ups · ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Follow-up date · {0}",
     "parts": [
       "Follow-up date · ",
@@ -1151,6 +1272,14 @@
     "key": "Hide details for {0}",
     "parts": [
       "Hide details for ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "Left to review · {0}",
+    "parts": [
+      "Left to review · ",
       ""
     ],
     "arguments": 1
@@ -1436,6 +1565,14 @@
     "arguments": 1
   },
   {
+    "key": "To verify · {0}",
+    "parts": [
+      "To verify · ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
     "key": "You marked: {0}",
     "parts": [
       "You marked: ",
@@ -1485,6 +1622,31 @@
     "arguments": 2
   },
   {
+    "key": "{0} {1} per month",
+    "parts": [
+      "",
+      " ",
+      " per month"
+    ],
+    "arguments": 2
+  },
+  {
+    "key": "Only show {0}",
+    "parts": [
+      "Only show ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "Published {0}",
+    "parts": [
+      "Published ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Skipped · {0}",
     "parts": [
       "Skipped · ",
@@ -1498,6 +1660,24 @@
       "",
       " of ",
       " shown"
+    ],
+    "arguments": 2
+  },
+  {
+    "key": "{0} {1} per hour",
+    "parts": [
+      "",
+      " ",
+      " per hour"
+    ],
+    "arguments": 2
+  },
+  {
+    "key": "{0} {1} per year",
+    "parts": [
+      "",
+      " ",
+      " per year"
     ],
     "arguments": 2
   },
@@ -1527,6 +1707,14 @@
     "arguments": 1
   },
   {
+    "key": "Cities: {0}",
+    "parts": [
+      "Cities: ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
     "key": "From {0} · {1}",
     "parts": [
       "From ",
@@ -1534,6 +1722,14 @@
       ""
     ],
     "arguments": 2
+  },
+  {
+    "key": "Opened {0}.",
+    "parts": [
+      "Opened ",
+      "."
+    ],
+    "arguments": 1
   },
   {
     "key": "Résumé: {0}",
@@ -1548,6 +1744,14 @@
     "parts": [
       "Saved (",
       ")"
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "{0} or more",
+    "parts": [
+      "",
+      " or more"
     ],
     "arguments": 1
   },
@@ -1579,6 +1783,14 @@
     "key": "Saved {0}",
     "parts": [
       "Saved ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "Up to {0}",
+    "parts": [
+      "Up to ",
       ""
     ],
     "arguments": 1

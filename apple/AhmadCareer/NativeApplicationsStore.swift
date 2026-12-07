@@ -152,13 +152,24 @@ final class NativeApplicationsStore: ObservableObject {
     var connectionSetupAddress: String { MobileApplicationPolicy.connectionSetupAddress(state.serviceAddress) }
     var submissionAvailable: Bool { connected && (mode == "test" || liveSubmissionEnabled == true) }
     var workspaceScope: PhoneRecordScope { state.recordScope }
+    var searchCVIdentifier: UUID? { state.searchCV?.id }
+    var searchCVFilename: String? { state.searchCV?.filename }
+    var savedCVSearch: (profile: PhoneApplicationProfile, isPartial: Bool)? {
+        state.searchCV.map { ($0.searchProfile, $0.isPartial) }
+    }
     var heldPlanIDs: [String] { state.submissionHolds.filter { $0.scope == state.recordScope }.map(\.planID) }
     var hasSubmissionHold: Bool { activePlanIDs.contains(where: state.holdsSubmission) }
     var workspaceActionContext: PhoneWorkspaceActionContext {
         PhoneWorkspaceActionContext(scope: state.recordScope, connection: sessionGeneration, content: workspaceMutation)
     }
-    var hasUnpairedDraft: Bool {
-        !state.recordScope.isLocal && state.workspaceDrafts.contains { $0.scope.isLocal && ($0.profile.hasContent || !$0.jobs.isEmpty || $0.opportunityDraft.hasContent) }
+    private var unpairedDraft: PhoneWorkspaceDraft? {
+        guard !state.recordScope.isLocal else { return nil }
+        return state.workspaceDrafts.first { $0.scope.isLocal }
+    }
+    var unpairedDraftSummary: (hasProfile: Bool, searchCVFilename: String?)? {
+        guard let source = unpairedDraft,
+              source.profile.hasContent || !source.jobs.isEmpty || source.opportunityDraft.hasContent || source.searchCV != nil else { return nil }
+        return (source.profile.hasContent, source.searchCV?.filename)
     }
     var savedWorkspaceScopes: [PhoneRecordScope] { state.workspaceDrafts.map(\.scope) }
     var unfinishedRecordDrafts: [PhoneRecordDraftCheckpoint] {
@@ -171,6 +182,13 @@ final class NativeApplicationsStore: ObservableObject {
         state.recoveredOpportunityDrafts.filter { $0.scope == state.recordScope }.map(\.draft)
     }
     var profileReadiness: ApplicationProfileReadiness { ApplicationProfileReadiness(profile: profile) }
+    var preparationProfileSetup: (title: String, choosePDF: Bool)? {
+        if profileNeedsSync || profileEditing { return ("Review your application profile", false) }
+        let readiness = profileReadiness
+        if !readiness.resumeReady { return ("Choose a PDF CV", true) }
+        if !readiness.nameReady || !readiness.emailReady { return (readiness.nextAction, false) }
+        return nil
+    }
     /// Hosted LinkedIn sign-in follows the saved service, including after that service disconnects.
     var offersHostedLinkedInSignIn: Bool { MobileApplicationPolicy.isHostedService(state.serviceAddress) }
     func currentLinkedInSuggestion(for context: ApplicationProfileEditContext) -> LinkedInProfileSuggestion? {
@@ -203,6 +221,21 @@ final class NativeApplicationsStore: ObservableObject {
         let scope = recordScope(for: job)
         return state.applicationRecords.contains {
             $0.scope == scope && !$0.archived && $0.appliedElsewhere && MobileApplicationPolicy.jobIdentity($0.job.url) == strict
+        }
+    }
+    func canDraftFollowUp(for job: [String: ApplicationValue]) -> Bool {
+        let identity = MobileApplicationPolicy.jobIdentity(job["url"]?.string ?? "")
+        guard storageReadable, !identity.isEmpty else { return false }
+        let active = recordVersions(for: job).filter { !$0.archived }
+        guard active.count <= 1 else { return false }
+        if let record = active.first {
+            guard record.stage != .closed, record.stage != .offer,
+                  MobileApplicationPolicy.jobIdentity(record.job.url) == identity else { return false }
+            if record.appliedElsewhere && record.stage.marksApplied { return true }
+        }
+        return displayAttempts.contains { attempt in
+            attempt["evidenceMode"]?.string == "live" && MobileApplicationPolicy.isVerified(attempt)
+                && ApplicationPostingIdentity.agreedIdentity(attempt, jobs: jobs) == identity
         }
     }
     /// The Saved Applied filter follows the private record shown on the row.
@@ -246,31 +279,58 @@ final class NativeApplicationsStore: ObservableObject {
     /// A replaced link can reopen its one remaining row while the workspace owner is unchanged.
     /// Two records for that posting stay separate until the person chooses one.
     /// An unrelated workspace switch does not retarget the open detail.
-    func savedDetailOpportunity(id: String, rememberedIdentity: String?, rememberedOwner: PhoneSavedComparisonOwner? = nil) -> [String: ApplicationValue]? {
+    func savedDetailOpportunity(id: String, rememberedIdentity: String?, rememberedOwner: PhoneSavedComparisonOwner? = nil,
+                                rememberedRecordScope: PhoneRecordScope? = nil) -> [String: ApplicationValue]? {
         if let rememberedOwner, rememberedOwner != savedComparisonOwner { return nil }
-        if let current = savedOpportunity(id) { return current }
+        let opportunities = savedOpportunities
+        if rememberedRecordScope == nil, let current = opportunities.first(where: { $0["id"]?.string == id }) {
+            return current
+        }
         guard let rememberedIdentity else { return nil }
-        let matches = savedOpportunities.filter { MobileApplicationPolicy.savedPresentationIdentity($0["url"]?.string ?? "") == rememberedIdentity }
+        let matches = opportunities.filter { job in
+            if let rememberedRecordScope, recordScope(for: job) != rememberedRecordScope { return false }
+            return MobileApplicationPolicy.savedPresentationIdentity(job["url"]?.string ?? "") == rememberedIdentity
+        }
+        if let current = matches.first(where: { $0["id"]?.string == id }) { return current }
         return matches.count == 1 ? matches[0] : nil
     }
     var savedComparisonOwner: PhoneSavedComparisonOwner {
         PhoneSavedComparisonOwner(scope: state.recordScope, connection: sessionGeneration)
     }
+    /// Selections span the Saved filters and need two usable application links in this workspace.
+    var savedComparisonChoices: [String: PhoneSavedComparisonKey] {
+        let rows = savedOpportunities
+        guard rows.count >= 2 else { return [:] }
+        let rowsByID = Dictionary(grouping: rows) { $0["id"]?.string ?? "" }
+        var choices: [String: PhoneSavedComparisonKey] = [:]
+        for matches in rowsByID.values where matches.count == 1 {
+            let row = matches[0]
+            guard let key = savedComparisonKey(in: row), PhoneRecordJob(row).valid else { continue }
+            choices[key.rowID] = key
+        }
+        return Set(choices.values.map(\.applicationIdentity)).count >= 2 ? choices : [:]
+    }
+
     func savedComparisonKey(for job: [String: ApplicationValue]) -> PhoneSavedComparisonKey? {
         guard let id = job["id"]?.string, !id.isEmpty, let url = job["url"]?.string,
               MobileApplicationPolicy.jobURL(url) != nil else { return nil }
         let matches = savedOpportunities.filter { $0["id"]?.string == id }
-        guard matches.count == 1, MobileApplicationPolicy.savedPresentationIdentity(matches[0]["url"]?.string ?? "") == MobileApplicationPolicy.savedPresentationIdentity(url),
-              PhoneSavedJobMetadata.valid(matches[0]) else { return nil }
-        return PhoneSavedComparisonKey(owner: savedComparisonOwner, recordScope: recordScope(for: matches[0]),
-            rowID: id, identity: MobileApplicationPolicy.savedPresentationIdentity(url))
+        guard matches.count == 1, let key = savedComparisonKey(in: matches[0]),
+              key.identity == MobileApplicationPolicy.savedPresentationIdentity(url) else { return nil }
+        return key
     }
+
+    private func savedComparisonKey(in row: [String: ApplicationValue]) -> PhoneSavedComparisonKey? {
+        guard let id = row["id"]?.string, !id.isEmpty, let url = row["url"]?.string,
+              MobileApplicationPolicy.jobURL(url) != nil, PhoneSavedJobMetadata.valid(row) else { return nil }
+        return PhoneSavedComparisonKey(owner: savedComparisonOwner, recordScope: recordScope(for: row), rowID: id,
+            identity: MobileApplicationPolicy.savedPresentationIdentity(url), applicationIdentity: MobileApplicationPolicy.jobIdentity(url))
+    }
+
     func savedComparisonItem(for key: PhoneSavedComparisonKey) -> PhoneSavedComparisonItem? {
         guard key.owner == savedComparisonOwner else { return nil }
         let matches = savedOpportunities.filter { $0["id"]?.string == key.rowID }
-        guard matches.count == 1, let row = matches.first,
-              MobileApplicationPolicy.savedPresentationIdentity(row["url"]?.string ?? "") == key.identity,
-              recordScope(for: row) == key.recordScope, PhoneSavedJobMetadata.valid(row) else { return nil }
+        guard matches.count == 1, let row = matches.first, savedComparisonKey(in: row) == key else { return nil }
         let active = recordVersions(for: row).filter { !$0.archived }
         let record = active.count == 1 ? active[0] : nil
         let facts = record.map { PhoneSavedJobMetadata.preserving(row, from: $0.job.applicationJob(id: key.rowID)) } ?? row
@@ -285,19 +345,10 @@ final class NativeApplicationsStore: ObservableObject {
     /// Query order can leave two Saved rows for one posting. Those rows stay comparable.
     /// A second copy of the same application link does not.
     func savedComparisonItems(_ keys: [PhoneSavedComparisonKey]) -> [PhoneSavedComparisonItem]? {
-        guard keys.count == 2, keys[0].rowID != keys[1].rowID else { return nil }
+        guard keys.count == 2, keys[0].rowID != keys[1].rowID,
+              keys[0].applicationIdentity != keys[1].applicationIdentity else { return nil }
         let items = keys.compactMap(savedComparisonItem)
-        guard items.count == 2,
-              MobileApplicationPolicy.jobIdentity(items[0].job.url) != MobileApplicationPolicy.jobIdentity(items[1].job.url) else { return nil }
-        return items
-    }
-    func savedComparisonRepeatsApplicationLink(_ key: PhoneSavedComparisonKey, among selected: [PhoneSavedComparisonKey]) -> Bool {
-        guard let url = savedComparisonItem(for: key)?.job.url else { return true }
-        let identity = MobileApplicationPolicy.jobIdentity(url)
-        return selected.contains { other in
-            guard let otherURL = savedComparisonItem(for: other)?.job.url else { return false }
-            return MobileApplicationPolicy.jobIdentity(otherURL) == identity
-        }
+        return items.count == 2 ? items : nil
     }
     private var localAppliedIdentities: Set<String> {
         Set(jobs.filter(isMarkedApplied).compactMap { $0["url"]?.string }.map(MobileApplicationPolicy.jobIdentity))
@@ -319,6 +370,27 @@ final class NativeApplicationsStore: ObservableObject {
                 || (row["dispatchCount"]?.integer ?? 0) != 0
                 || row["dispatchedAt"]?.string != nil
         }
+    }
+    /// Older services omit a fully blocked prepare response from the workspace review list.
+    /// It can display its reasons and collect edits, but only a new prepare can create ready items.
+    private func blockedReviewMissingFromWorkspace(_ review: [String: ApplicationValue],
+                                                   checkingHeldUpdate: Bool = false) -> [String: ApplicationValue]? {
+        guard let id = review["id"]?.string, !id.isEmpty, review["approvedAt"]?.string == nil,
+              let items = review["items"]?.array, !items.isEmpty,
+              items.allSatisfy({ $0.object["state"]?.string == "blocked" }),
+              checkingHeldUpdate || !state.holdsSubmission(id), !activePlanIDs.contains(id),
+              !recoverablePlans.contains(where: { $0["id"]?.string == id }),
+              !attempts.contains(where: { $0["planId"]?.string == id }) else { return nil }
+        return review
+    }
+    private func confirmsUnsentReviewStop(_ review: [String: ApplicationValue], id: String) -> Bool {
+        let ready = (review["items"]?.array.map(\.object) ?? []).filter { $0["state"]?.string == "ready" }
+        let expected = Set(ready.compactMap { ApplicationPostingIdentity.agreedIdentity($0, jobs: jobs) })
+        let receipts = attempts.filter { $0["planId"]?.string == id }
+        guard !ready.isEmpty, expected.count == ready.count, receipts.count == ready.count,
+              receipts.allSatisfy({ $0["state"]?.string == "cancelled" && $0["dispatchCount"]?.integer == 0
+                  && ($0["dispatchedAt"] == nil || $0["dispatchedAt"] == .null) }) else { return false }
+        return ApplicationPostingIdentity.matchesPreparedBatch(receipts, batchIdentities: expected, jobs: jobs)
     }
     private func holdUnapprovedSearchReview(_ candidate: [String: ApplicationValue], id: String, revision: Int?) -> Bool {
         guard candidate["id"]?.string == id, !id.isEmpty, id.utf16.count <= 200,
@@ -611,7 +683,8 @@ final class NativeApplicationsStore: ObservableObject {
         }
     }
     var editContext: ApplicationProfileEditContext {
-        ApplicationProfileEditContext(serviceAddress: state.serviceAddress, workspaceID: state.workspaceID, revision: state.profileRevision)
+        ApplicationProfileEditContext(serviceAddress: state.serviceAddress, workspaceID: state.workspaceID,
+                                      revision: state.profileRevision, connection: sessionGeneration)
     }
 
     /// Dependency injection exercises this same store on macOS without an app build, Keychain access, or live networking.
@@ -852,7 +925,7 @@ final class NativeApplicationsStore: ObservableObject {
     }
     private func persist(_ next: PhoneApplicationState) throws {
         guard storageReadable else { throw MobileApplicationError(message: "The existing phone draft is preserved because it could not be read.") }
-        guard next.jobs.allSatisfy(PhoneSavedJobMetadata.valid),
+        guard next.searchCV?.valid ?? true, next.jobs.allSatisfy(PhoneSavedJobMetadata.valid),
               next.applicationRecordSchema == 1, next.applicationRecords.count <= 1_000,
               next.applicationRecords.allSatisfy(\.valid), Set(next.applicationRecords.map(\.id)).count == next.applicationRecords.count,
               next.workspaceDraftSchema == 1, next.workspaceDrafts.count <= 32, next.workspaceDrafts.allSatisfy(\.valid),
@@ -860,6 +933,8 @@ final class NativeApplicationsStore: ObservableObject {
               next.recordDrafts.allSatisfy(\.valid), next.recordDraftAlternatives.allSatisfy(\.valid),
               next.recoveredOpportunityDrafts.count <= 200, next.recoveredOpportunityDrafts.allSatisfy(\.valid),
               next.submissionHolds.count <= 500, next.submissionHolds.allSatisfy(\.valid),
+              next.reviewAnswerDrafts.count <= PhoneReviewAnswerDraft.maximumCount,
+              next.reviewAnswerDrafts.allSatisfy(\.valid),
               next.savedApplicationHistory.map({ $0.valid && $0.matches(next) }) ?? true,
               next.historicalRecovery.count <= 10_000, next.historicalRecovery.allSatisfy(\.valid),
               Set(next.historicalRecovery.map(\.documentFileName)).count == next.historicalRecovery.count else {
@@ -877,12 +952,13 @@ final class NativeApplicationsStore: ObservableObject {
         try data.write(to: folder.appendingPathComponent("phone-draft.json"), options: [.atomic])
         #endif
         if next.profile.hasUserFacingChanges(comparedTo: state.profile)
-            || next.profileRevision != state.profileRevision || next.jobs != state.jobs
+            || next.searchCV != state.searchCV || next.profileRevision != state.profileRevision || next.jobs != state.jobs
             || next.applicationRecords != state.applicationRecords || next.opportunityDraft != state.opportunityDraft
             || next.recordDrafts != state.recordDrafts || next.recordDraftAlternatives != state.recordDraftAlternatives
             || next.recoveredOpportunityDrafts != state.recoveredOpportunityDrafts
             || next.workspaceDrafts != state.workspaceDrafts
-            || next.submissionHolds != state.submissionHolds { workspaceMutation = UUID() }
+            || next.submissionHolds != state.submissionHolds
+            || next.reviewAnswerDrafts != state.reviewAnswerDrafts { workspaceMutation = UUID() }
         let reload = next.historicalRecovery != state.historicalRecovery || next.recordScope != state.recordScope
             || next.historicalWorkspaceProjectionSHA256 != state.historicalWorkspaceProjectionSHA256
         let scopeChanged = next.recordScope != state.recordScope
@@ -1100,8 +1176,23 @@ final class NativeApplicationsStore: ObservableObject {
     func disconnect() async {
         if let retired = detachLocally() { retireRemotely(retired, reportWhenDisconnected: true) }
     }
+    /// Malformed provider evidence remains explicitly unverified in the last-known
+    /// display cache. Raw live attempts and every other cache validation stay intact.
+    private static func historyDisplayProjection(_ attempts: [[String: ApplicationValue]]) -> [[String: ApplicationValue]] {
+        attempts.map { attempt in
+            guard PhoneApplicationHistoryEntry(projecting: attempt) == nil,
+                  MobileApplicationPolicy.displayState(attempt) == "uncertain" else { return attempt }
+            var display = attempt
+            for key in ["applicationId", "dispatchedAt", "confirmedAt"] { display.removeValue(forKey: key) }
+            // Validate the original state and all remaining metadata first. Changing
+            // the state must not repair an invalid identity, CV, scope or recovery field.
+            guard PhoneApplicationHistoryEntry(projecting: display) != nil else { return attempt }
+            display["state"] = .string("uncertain")
+            return display
+        }
+    }
     @discardableResult
-    func refresh() async -> Bool {
+    func refresh(onVerifiedStoppedReviewUpdate: ((String) -> Void)? = nil) async -> Bool {
         guard !busy, continuationTicket == nil else { return false }
         restoreConnection()
         guard let client, refreshTicket == nil else { return false }
@@ -1126,12 +1217,14 @@ final class NativeApplicationsStore: ObservableObject {
             next.historicalWorkspaceProjectionSHA256 = value.document?.needsRecovery == true ? value.document?.sha256 : nil
             var history = next.credentialAccount.flatMap { account in
                 PhoneApplicationHistoryCache(scope: next.recordScope, credentialAccount: account,
-                    attempts: snapshot.attempts, savedAt: ISO8601DateFormatter().string(from: Date()))
+                    attempts: Self.historyDisplayProjection(snapshot.attempts), savedAt: ISO8601DateFormatter().string(from: Date()))
             }
             // Keep the actual saved-snapshot time while unchanged reads avoid needless disk writes.
             if let existing = next.savedApplicationHistory, let candidate = history,
                existing.sameProjection(as: candidate) { history = existing }
             next.savedApplicationHistory = history // A successful empty snapshot replaces old history too.
+            let now = Date()
+            next.reviewAnswerDrafts.removeAll { $0.expiresAt <= now }
             try persist(next)
             if let metadata = value.document?.metadata {
                 try operationJournal?.clear(capturedIDs: capturedIDs, account: metadata.accountId)
@@ -1153,12 +1246,26 @@ final class NativeApplicationsStore: ObservableObject {
             linkedInSuggestionSession = snapshot.linkedInProfileSuggestion == nil ? nil : sessionGeneration
             linkedInSuggestionScope = snapshot.linkedInProfileSuggestion == nil ? nil : state.recordScope
             mergeJobs()
-            if let id = plan?["id"]?.string {
-                if !profileNeedsSync, let current = recoverablePlans.first(where: { $0["id"]?.string == id }),
+            if let shown = plan, let id = shown["id"]?.string {
+                let searchCurrent = searchPlanOwnership?.current() ?? true
+                let checkingHeldUpdate = onVerifiedStoppedReviewUpdate != nil && state.holdsSubmission(id)
+                    && searchCurrent && !profileNeedsSync && !profileEditing
+                    && !reconciliationRequired && !recoveryIntegrityFailed && !activePlanIDs.contains(id)
+                    && shown["approvedAt"]?.string == nil && ApplicationReviewPolicy.current(shown, revision: revision)
+                    && ApplicationReviewPolicy.linkedInMatchesProfile(shown, link: profile.linkedin)
+                    && !planContainsMarkedApplication(shown)
+                let current = recoverablePlans.first { $0["id"]?.string == id }
+                    ?? (searchCurrent ? blockedReviewMissingFromWorkspace(shown, checkingHeldUpdate: checkingHeldUpdate) : nil)
+                if !profileNeedsSync, let current,
                    ApplicationReviewPolicy.current(current, revision: revision),
                    ApplicationReviewPolicy.linkedInMatchesProfile(current, link: profile.linkedin),
                    !planContainsMarkedApplication(current) { plan = current }
-                else { plan = nil }
+                else {
+                    if checkingHeldUpdate && confirmsUnsentReviewStop(shown, id: id) {
+                        onVerifiedStoppedReviewUpdate?(id)
+                    }
+                    plan = nil
+                }
             }
             if plan == nil { searchPlanOwnership = nil }
             return true
@@ -1209,6 +1316,60 @@ final class NativeApplicationsStore: ObservableObject {
         !context.matches(state) || (connected && (state.latestServerRevision == nil || context.revision != state.latestServerRevision))
     }
     @discardableResult
+    func keepCVImport(_ draft: PhoneApplicationProfile, sourceName: String, sourceBytes: Data,
+                      searchProfile: PhoneApplicationProfile, isPartial: Bool,
+                      context: ApplicationProfileEditContext, originalProfile: PhoneApplicationProfile) -> Bool {
+        guard canChangeSearchCV(context) else { return false }
+        guard state.profile == originalProfile else {
+            message = "The workspace or profile changed. Reopen your CV to try again."
+            return false
+        }
+        guard !state.hasProfileConflict, !hasConflict(for: context) else {
+            message = "Review the profile conflict before saving this CV."
+            return false
+        }
+        let source = PhoneSearchCV(filename: sourceName, bytes: sourceBytes, profile: searchProfile, isPartial: isPartial)
+        guard source.valid else {
+            message = "Choose a readable CV no larger than 12 MB with a short filename."
+            return false
+        }
+        do {
+            if containsHistoricalProfileText(draft) { throw MobileApplicationError(message: Self.historicalWriteMessage) }
+            var next = state
+            if draft != originalProfile { next.retainDraft(draft, basedOn: context.revision) }
+            next.searchCV = source
+            try persist(next)
+            if draft != originalProfile { plan = nil }
+            message = nil
+            return true
+        } catch { message = error.localizedDescription; return false }
+    }
+
+    @discardableResult
+    func removeSearchCV(context: ApplicationProfileEditContext) -> Bool {
+        guard canChangeSearchCV(context) else { return false }
+        do {
+            var next = state; next.searchCV = nil
+            try persist(next)
+            message = nil
+            return true
+        } catch { message = error.localizedDescription; return false }
+    }
+
+    private func canChangeSearchCV(_ context: ApplicationProfileEditContext) -> Bool {
+        guard context == editContext else {
+            message = "The workspace or profile changed. Reopen your CV to try again."
+            return false
+        }
+        guard !busy else { message = "Please wait before trying this action again."; return false }
+        guard !profileEditing else {
+            message = "Finish editing your profile before changing the saved CV."
+            return false
+        }
+        return true
+    }
+
+    @discardableResult
     func keepProfileDraft(_ draft: PhoneApplicationProfile, context: ApplicationProfileEditContext) -> Bool {
         guard context.matches(state), !busy else {
             message = "The workspace changed. Keep this editor open and reconnect to the original workspace before saving its draft."; return false
@@ -1237,7 +1398,7 @@ final class NativeApplicationsStore: ObservableObject {
         do {
             var next = state
             if wasDirty { next.retainDraft(original, basedOn: context.revision) }
-            else if next.useLatestProfile() { next.profile.retainCVSections(from: state.profile) }
+            else if next.useLatestProfile() { next.profile.retainCVSections(from: original) }
             else { next.profile = original; next.profileNeedsSync = false; next.profileRevision = context.revision }
             try persist(next)
             return true
@@ -1358,8 +1519,16 @@ final class NativeApplicationsStore: ObservableObject {
         } catch { message = error.localizedDescription; return false }
     }
     func containsOpportunity(url: String) -> Bool {
+        savedBookmark(for: url) != nil
+    }
+    func savedBookmark(for url: String) -> [String: ApplicationValue]? {
         let identity = MobileApplicationPolicy.jobIdentity(url)
-        return jobs.contains { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == identity }
+        guard !identity.isEmpty else { return nil }
+        return jobs.first { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == identity }
+    }
+    static func needsEmployerBeforeReview(_ job: [String: ApplicationValue]) -> Bool {
+        job["localOnly"]?.bool == true && job["sourceName"]?.string == "Headcount Labs"
+            && (job["company"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
     }
     private var markedApplicationIdentities: Set<String> {
         var identities = Set<String>()
@@ -1385,7 +1554,8 @@ final class NativeApplicationsStore: ObservableObject {
         return !identity.isEmpty && (markedApplicationIdentities.contains(identity) || localAppliedIdentities.contains(identity))
     }
     func addJob(url: String, title: String, company: String, location: String, country: String,
-                sourceName: String? = nil, checkedAt: String? = nil, posting: PhoneSavedPosting? = nil) async -> Bool {
+                sourceName: String? = nil, checkedAt: String? = nil, posting: PhoneSavedPosting? = nil,
+                allowUnknownHeadcountEmployer: Bool = false) async -> Bool {
         guard let valid = MobileApplicationPolicy.newJobURL(url) else {
             message = MobileApplicationPolicy.invalidJobLinkMessage; return false
         }
@@ -1394,11 +1564,14 @@ final class NativeApplicationsStore: ObservableObject {
         }
         defer { finishOperation(operation) }
         let generation = sessionGeneration
+        let unknownHeadcountEmployer = allowUnknownHeadcountEmployer && sourceName == "Headcount Labs" &&
+            company.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         var fields: [String: ApplicationValue] = ["url": .string(valid.absoluteString)]
         for (key, value) in [("title", title), ("company", company), ("location", location), ("country", country.uppercased())]
             where !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             fields[key] = .string(value.trimmingCharacters(in: .whitespacesAndNewlines))
         }
+        if unknownHeadcountEmployer { fields["company"] = .string("") }
         do {
             try requireReconciledWrite()
             let identity = MobileApplicationPolicy.jobIdentity(valid.absoluteString)
@@ -1430,6 +1603,10 @@ final class NativeApplicationsStore: ObservableObject {
             if consumed { next.opportunityDraft = PhoneOpportunityDraft() }
             try persist(next); mergeJobs()
             if consumed { consumedOpportunityDraft = submitted }
+            if unknownHeadcountEmployer {
+                message = "Opportunity saved on this phone only. The employer was not included; check the original posting before applying."
+                return true
+            }
             guard let client else { message = "Opportunity saved on this phone."; return true }
             do {
                 let response = try await client.response("jobs", method: "POST", body: fields)
@@ -1455,8 +1632,20 @@ final class NativeApplicationsStore: ObservableObject {
         selected = []
     }
     func prepare(manualAppliedURLs: Set<String> = [], replacingUnapprovedReview: Bool = false,
-                 searchStillCurrent: (@MainActor () -> Bool)? = nil) async {
-        guard searchStillCurrent?() ?? true else { return }
+                 searchStillCurrent: (@MainActor () -> Bool)? = nil,
+                 onInterruptedReplacement: ((String) -> Void)? = nil) async {
+        let ownedSearch = searchPlanOwnership.flatMap { owner -> (@MainActor () -> Bool)? in
+            guard replacingUnapprovedReview, owner.generation == sessionGeneration,
+                  plan?["id"]?.string == owner.id, plan?["digest"]?.string == owner.digest else { return nil }
+            return owner.current
+        }
+        let searchStillCurrent = searchStillCurrent ?? ownedSearch
+        guard searchStillCurrent?() ?? true else { await retireLostSearchReview(); return }
+        let chosen = jobs.filter { selected.contains($0["id"]?.string ?? "") }
+        guard !chosen.contains(where: Self.needsEmployerBeforeReview) else {
+            message = "Opportunity saved on this phone only. The employer was not included; check the original posting before applying."
+            return
+        }
         guard let client else { message = "Connect your application service to review automatic submissions."; return }
         guard !profileNeedsSync, !profileEditing else { message = "Save or close your profile draft before preparing applications."; return }
         guard profile.linkedin.isEmpty || linkedInProfileSupported == true else {
@@ -1467,7 +1656,6 @@ final class NativeApplicationsStore: ObservableObject {
         let generation = sessionGeneration
         let previousPlan = plan
         var replacementStopAcknowledged = false
-        let chosen = jobs.filter { selected.contains($0["id"]?.string ?? "") }
         let chosenAnswers = answers, chosenSelection = selected, chosenSelectionRevision = selectionRevision
         let chosenProfile = profile, chosenRevision = revision
         let chosenAppliedIdentities = localAppliedIdentities
@@ -1577,6 +1765,7 @@ final class NativeApplicationsStore: ObservableObject {
                 let refreshed = await refresh()
                 guard generation == sessionGeneration else { return }
                 let current = recoverablePlans.first { $0["id"]?.string == preparedID && $0["digest"]?.string == preparedDigest }
+                    ?? blockedReviewMissingFromWorkspace(prepared)
                 let currentIDs = current?["items"]?.array.compactMap { $0.object["jobId"]?.string }
                 guard refreshed, inputsAreCurrent(), searchStillCurrent(),
                       let current, current["approvedAt"]?.string == nil,
@@ -1601,10 +1790,13 @@ final class NativeApplicationsStore: ObservableObject {
             }
         } catch {
             // Once Stop was acknowledged, the old review is no longer current.
-            // Return to Apply with the error and retained choices for an explicit retry.
-            // A delayed failure from a retired session cannot clear another owner's review.
-            if replacementStopAcknowledged, generation == sessionGeneration { plan = nil }
+            let stoppedID = replacementStopAcknowledged && generation == sessionGeneration
+                ? previousPlan?["id"]?.string : nil
+            if stoppedID != nil { plan = nil }
             acceptError(error, generation: generation)
+            if let stoppedID, inputsAreCurrent(), searchStillCurrent?() == true, !(error is CancellationError) {
+                onInterruptedReplacement?(stoppedID)
+            }
             finishOperation(operation)
             if (error as? MobileApplicationError)?.statusCode == 409 { await refresh() }
         }
@@ -1624,7 +1816,7 @@ final class NativeApplicationsStore: ObservableObject {
         return true
     }
     @discardableResult
-    func submitReviewed(approval: ApplicationReviewPolicy.Approval? = nil) async -> Bool {
+    func submitReviewed(approval: ApplicationReviewPolicy.Approval?) async -> Bool {
         if let owner = searchPlanOwnership, plan?["id"]?.string == owner.id,
            plan?["digest"]?.string == owner.digest, !owner.current() {
             await retireLostSearchReview()
@@ -1646,14 +1838,16 @@ final class NativeApplicationsStore: ObservableObject {
             message = "This review no longer matches the prepared jobs. No application was sent."
             return false
         }
-        let now = Date()
-        if let approval {
-            guard let plan, approval == ApplicationReviewPolicy.approval(for: plan, revision: revision, at: now, requireGeneration: supportsApprovedJobIDs) else {
-                message = "This review changed. Check the jobs and approve again."
-                return false
-            }
-        } else if supportsApprovedJobIDs {
+        guard let approval else {
             message = "Review the eligible jobs before approving."
+            return false
+        }
+        let now = Date()
+        let currentApproval = plan.flatMap {
+            ApplicationReviewPolicy.approval(for: $0, revision: revision, at: now, requireGeneration: supportsApprovedJobIDs)
+        }
+        guard approval == currentApproval, editedReviewAnswerJobIDs.isEmpty else {
+            message = "This review changed. Check the jobs and approve again."
             return false
         }
         if !supportsApprovedJobIDs, let items = plan?["items"]?.array,
@@ -1671,7 +1865,7 @@ final class NativeApplicationsStore: ObservableObject {
         let generation = sessionGeneration
         do {
             var body: [String: ApplicationValue] = ["planId": .string(id), "digest": .string(digest), "approved": .bool(true)]
-            if supportsApprovedJobIDs, let approval, let generation = approval.generation {
+            if supportsApprovedJobIDs, let generation = approval.generation {
                 body["approvedJobIds"] = .array(approval.jobIDs.sorted().map(ApplicationValue.string))
                 body["expectedApprovalGeneration"] = .number(Double(generation))
             }
@@ -1735,9 +1929,12 @@ final class NativeApplicationsStore: ObservableObject {
             message = "This review is held because you requested Stop. Retry Stop to confirm it with the service, then prepare a new review if you still want to apply."; return false
         }
         guard !busy, !profileNeedsSync, !profileEditing else { message = "Save or close your profile draft before continuing a review."; return false }
+        let shownBlockedReview = plan.flatMap { shown in
+            shown["id"] == review["id"] && shown["digest"] == review["digest"] ? blockedReviewMissingFromWorkspace(shown) : nil
+        }
         guard let id = review["id"]?.string,
               !state.holdsSubmission(id),
-              let current = recoverablePlans.first(where: { $0["id"]?.string == id && $0["digest"] == review["digest"] }),
+              let current = recoverablePlans.first(where: { $0["id"]?.string == id && $0["digest"] == review["digest"] }) ?? shownBlockedReview,
               ApplicationReviewPolicy.current(current, revision: revision),
               ApplicationReviewPolicy.linkedInMatchesProfile(current, link: profile.linkedin),
               !planContainsMarkedApplication(current) else {
@@ -1747,15 +1944,89 @@ final class NativeApplicationsStore: ObservableObject {
         if current["_careerHistoricalText"]?.bool == true {
             selected = []; answers = [:]; message = Self.historicalWriteMessage; return true
         }
-        adoptShownChoices(from: current)
+        adoptShownChoices(from: current, edited: restoredReviewAnswers(for: current))
         selected = Set(current["items"]?.array.compactMap { $0.object["jobId"]?.string } ?? [])
         return true
     }
-    private func adoptShownChoices(from review: [String: ApplicationValue]) {
+    func discardReviewAnswerEdits(planID: String, digest: String, context: PhoneWorkspaceActionContext) -> Bool {
+        guard actionMatches(context), let shown = plan,
+              shown["id"]?.string == planID, shown["digest"]?.string == digest else {
+            message = "This review is no longer current. Refresh your applications."; return false
+        }
+        // Restoring the editor must leave any pending Stop reconciliation and submission hold intact.
+        do {
+            var next = state
+            next.reviewAnswerDrafts.removeAll { isCurrentReviewDraft($0, planID: planID) && $0.digest == digest }
+            if next.reviewAnswerDrafts != state.reviewAnswerDrafts { try persist(next) }
+            adoptShownChoices(from: shown)
+            return true
+        } catch {
+            message = "This phone could not save your review edits."
+            return false
+        }
+    }
+
+    var editedReviewAnswerJobIDs: Set<String> {
+        guard let plan, plan["approvedAt"]?.string == nil else { return [] }
+        return Set(shownReviewAnswers(plan).compactMap { id, shown in answers[id, default: [:]] == shown ? nil : id })
+    }
+
+    func keepReviewAnswerDraft() -> Bool {
+        let now = Date()
+        guard let plan, let id = plan["id"]?.string, let digest = plan["digest"]?.string,
+              let expiry = ApplicationReviewPolicy.date(plan["expiresAt"]?.string),
+              plan["approvedAt"]?.string == nil, plan["_careerHistoricalText"]?.bool != true,
+              ApplicationReviewPolicy.current(plan, revision: revision, at: now),
+              connected, !state.recordScope.isLocal else { return true }
+        let shown = shownReviewAnswers(plan)
+        var edited: [String: [String: ApplicationValue]] = [:]
+        for id in shown.keys { edited[id] = answers[id, default: [:]] }
+        var next = state
+        next.reviewAnswerDrafts.removeAll { $0.expiresAt <= now || isCurrentReviewDraft($0, planID: id) }
+        if edited != shown {
+            next.reviewAnswerDrafts.append(PhoneReviewAnswerDraft(scope: state.recordScope, credentialAccount: state.tokenAccount,
+                planID: id, digest: digest, expiresAt: expiry, answers: edited))
+        }
+        do { try persist(next); return true }
+        catch {
+            message = "This phone could not save your review edits."
+            return false
+        }
+    }
+
+    private func isCurrentReviewDraft(_ draft: PhoneReviewAnswerDraft, planID: String) -> Bool {
+        draft.scope == state.recordScope && draft.credentialAccount == state.tokenAccount && draft.planID == planID
+    }
+
+    private func restoredReviewAnswers(for review: [String: ApplicationValue]) -> [String: [String: ApplicationValue]]? {
+        guard let id = review["id"]?.string, let digest = review["digest"]?.string, review["approvedAt"]?.string == nil else { return nil }
+        let now = Date()
+        let drafts = state.reviewAnswerDrafts.filter {
+            isCurrentReviewDraft($0, planID: id) && $0.digest == digest && $0.expiresAt > now
+        }
+        guard drafts.count == 1, let draft = drafts.first,
+              Set(draft.answers.keys) == Set(shownReviewAnswers(review).keys) else { return nil }
+        return draft.answers
+    }
+
+    private func shownReviewAnswers(_ review: [String: ApplicationValue]) -> [String: [String: ApplicationValue]] {
+        var result: [String: [String: ApplicationValue]] = [:]
         for item in review["items"]?.array.map(\.object) ?? [] {
             guard let id = item["jobId"]?.string else { continue }
-            answers[id] = (item["payloadSummary"]?.object ?? [:]).filter { ["comments", "consentStore", "consentMarketing"].contains($0.key) }
+            result[id] = (item["payloadSummary"]?.object ?? [:]).filter {
+                PhoneReviewAnswerDraft.supports($0.key, value: $0.value)
+            }
         }
+        return result
+    }
+
+    private func adoptShownChoices(from review: [String: ApplicationValue], edited: [String: [String: ApplicationValue]]? = nil) {
+        let historical = review["_careerHistoricalText"]?.bool == true
+        var restored = answers
+        for (id, value) in edited ?? shownReviewAnswers(review) {
+            restored[id] = historical ? nil : value
+        }
+        answers = restored
     }
     @discardableResult
     func stopReview(_ id: String, onlyIfUnapproved: Bool = false) async -> Bool {
@@ -2013,14 +2284,13 @@ final class NativeApplicationsStore: ObservableObject {
     }
     @discardableResult
     func importUnpairedDraft(context: PhoneWorkspaceActionContext) -> Bool {
-        guard actionMatches(context), !state.recordScope.isLocal,
-              let source = state.workspaceDrafts.first(where: { $0.scope.isLocal }) else {
+        guard actionMatches(context), let source = unpairedDraft else {
             message = "The destination or its draft changed. Review the import again."; return false
         }
         let backup = PhoneWorkspaceBackup(draft: source, records: state.applicationRecords.filter { $0.scope.isLocal },
             recordDrafts: state.recordDrafts.filter { $0.scope.isLocal } + state.recordDraftAlternatives.filter { $0.scope.isLocal }, submissionHolds: [],
             recoveredOpportunityDrafts: state.recoveredOpportunityDrafts.filter { $0.scope.isLocal }.map(\.draft))
-        return mergeBackup(backup, context: context, replaceProfile: source.profile.hasContent)
+        return mergeBackup(backup, context: context, replaceProfile: source.profile.hasContent, unpairedSearchCV: source.searchCV)
     }
     @discardableResult
     func openPhoneWorkspace(_ scope: PhoneRecordScope, context: PhoneWorkspaceActionContext) -> Bool {
@@ -2143,6 +2413,10 @@ final class NativeApplicationsStore: ObservableObject {
     /// The confirmation explicitly replaces the local profile, merges links/history and uploads nothing.
     @discardableResult
     func mergeBackup(_ backup: PhoneWorkspaceBackup, context: PhoneWorkspaceActionContext, replaceProfile: Bool = true) -> Bool {
+        mergeBackup(backup, context: context, replaceProfile: replaceProfile, unpairedSearchCV: nil)
+    }
+    private func mergeBackup(_ backup: PhoneWorkspaceBackup, context: PhoneWorkspaceActionContext, replaceProfile: Bool,
+                             unpairedSearchCV: PhoneSearchCV?) -> Bool {
         guard actionMatches(context), backup.valid else {
             message = "The destination changed or the backup is not supported. Nothing was imported."; return false
         }
@@ -2162,6 +2436,7 @@ final class NativeApplicationsStore: ObservableObject {
             if imported.resumeData == nil { imported.removeResume() }
             else { imported.resumeChanged = true; imported.resumeRemoved = false }
             if replaceProfile { next.retainDraft(imported, basedOn: next.latestServerRevision ?? next.profileRevision) }
+            if next.searchCV == nil { next.searchCV = unpairedSearchCV }
             for job in backup.draft.jobs {
                 let identity = MobileApplicationPolicy.jobIdentity(job["url"]?.string ?? "")
                 if let existing = next.jobs.firstIndex(where: { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == identity }) {
@@ -2220,13 +2495,14 @@ final class NativeApplicationsStore: ObservableObject {
             var next = state
             // Retain every Stop hold, including active service plans, across a deliberate local clear.
             if !next.recordScope.isLocal { next.holdSubmissions(activePlanIDs) }
-            next.profile = PhoneApplicationProfile(); next.profileNeedsSync = false; next.profileRevision = nil
+            next.profile = PhoneApplicationProfile(); next.searchCV = nil; next.profileNeedsSync = false; next.profileRevision = nil
             next.latestServerRevision = nil; next.latestServerProfile = nil; next.jobs = []; next.opportunityDraft = PhoneOpportunityDraft()
             next.applicationRecords.removeAll { $0.scope == context.scope }
             next.recordDrafts.removeAll { $0.scope == context.scope }
             next.recordDraftAlternatives.removeAll { $0.scope == context.scope }
             next.recoveredOpportunityDrafts.removeAll { $0.scope == context.scope }
             next.workspaceDrafts.removeAll { $0.scope == context.scope }
+            next.reviewAnswerDrafts.removeAll { $0.scope == context.scope }
             let account = state.tokenAccount, retired = client
             next.connectionEnabled = false; next.credentialAccount = account.isEmpty ? nil : account
             next.savedApplicationHistory = nil
@@ -2278,6 +2554,17 @@ final class NativeApplicationsStore: ObservableObject {
             #endif
             return output
         } catch { acceptError(error, generation: generation); return nil }
+    }
+}
+
+extension NativeApplicationsStore {
+    func saveDiscoveredOpportunity(_ job: DiscoveryJob) async -> Bool {
+        let posting = PhoneSavedPosting.capturing(excerpt: job.summary, sourceName: job.sourceName,
+                                                  checkedAt: job.checkedAt, url: job.url)
+        return await addJob(url: job.url, title: job.title, company: job.company,
+                            location: job.location, country: job.country ?? "",
+                            sourceName: job.sourceName, checkedAt: job.checkedAt, posting: posting,
+                            allowUnknownHeadcountEmployer: job.provider == "headcount" && job.company.isEmpty)
     }
 }
 #endif

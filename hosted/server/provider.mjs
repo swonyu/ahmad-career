@@ -41,10 +41,12 @@ export function connectorFor(config,target,env,now=Date.now()) {
   if(r.requiredFields.includes('consentStore')&&!r.privacyPolicyUrl) return {supported:false,reason:'The employer’s required data-consent policy is unavailable.'};
   return {supported:true,connector:c,requirements:r};
 }
+export const EMPLOYER_INPUT_PREFIX='This employer requires: ';
+export const EMPLOYER_INPUT_SUFFIX='. Review those fields before submitting.';
 export function requirementsError(profile,answer,requirements) {
   const values={name:applicantName(profile),email:profile.email,resume:profile.resume,phone:profile.phone,urls:profile.website||profile.linkedin,comments:answer.comments,consentStore:answer.consentStore===true,consentMarketing:typeof answer.consentMarketing==='boolean'};
   const missing=requirements.requiredFields.filter(k=>!values[k]);
-  return missing.length?`This employer requires: ${missing.join(', ')}. Review those fields before submitting.`:'';
+  return missing.length?EMPLOYER_INPUT_PREFIX+missing.join(', ')+EMPLOYER_INPUT_SUFFIX:'';
 }
 
 async function boundedText(response,max) {

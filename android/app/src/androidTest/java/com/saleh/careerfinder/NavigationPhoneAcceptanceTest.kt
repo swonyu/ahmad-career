@@ -11,9 +11,6 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelStore
 import androidx.test.platform.app.InstrumentationRegistry
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -81,16 +78,18 @@ class NavigationPhoneAcceptanceTest {
         compose.waitUntil(5_000) { model.state.value.loaded && !model.state.value.busy }
     }
     @After fun clearPhone() { compose.runOnIdle { owner.clear() } }
-    private fun hideKeyboard(visibleAfterDismiss: String? = null) {
+    private fun hideKeyboard(visibleAfterDismiss: String? = null, mayAlreadyBeHidden: Boolean = false) {
         PhoneWindowObservation().use { windows ->
             // FullScreenForm owns a Dialog window, so the activity window token does not
             // necessarily dismiss the IME attached to its focused text field.
             // Text insertion can finish before the real keyboard window appears.
             val deadline = SystemClock.elapsedRealtime() + 5_000
             fun remaining() = (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(1)
-            compose.waitUntil(remaining()) { windows.imeVisible() }
-            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-            compose.waitUntil(remaining()) { !windows.imeVisible() }
+            if (!mayAlreadyBeHidden) compose.waitUntil(remaining()) { windows.imeVisible() }
+            if (windows.imeVisible()) {
+                InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                compose.waitUntil(remaining()) { !windows.imeVisible() }
+            }
             if (visibleAfterDismiss != null) compose.waitUntil(remaining()) {
                 runCatching { compose.onNodeWithText(strings(visibleAfterDismiss)).assertIsDisplayed() }.isSuccess
             }
@@ -306,8 +305,9 @@ class NavigationPhoneAcceptanceTest {
         // A semantics text action alone does not prove a tap reopens the real IME.
         codeField.performClick()
         codeField.assertIsFocused()
+        PhoneWindowObservation().use { windows -> compose.waitUntil(5_000) { windows.imeVisible() } }
         codeField.performTextInput("SYNTHETIC-123")
-        hideKeyboard()
+        hideKeyboard(mayAlreadyBeHidden = true)
         compose.onNodeWithTag("phone-connection").performScrollToNode(hasText(strings("Connect this phone"), substring = false))
         val connect = compose.onNodeWithText(strings("Connect this phone"))
         connect.assertIsEnabled()
@@ -386,49 +386,56 @@ class NavigationPhoneAcceptanceTest {
         }
     }
 
-    @Test fun recreatedPhone_showsPreviousResults_andSearchAgainIsAnExplicitFreshRequest() {
+    @Test fun recreatedPhoneKeepsPrivateRolesAndSavedLinksWhileHidingEarlierBoardResults() {
         compose.runOnIdle {
-            model.editProfile { it.copy(targetRoles = "research, care", targetCountries = "JP", workModes = setOf("remote")) }
+            model.editProfile { it.copy(firstName = "Fixture", targetRoles = "research, care", targetCountries = "JP") }
+            model.saveProfile()
         }
-        val filtersBeforeShortcut = model.discovery.state.value.filters
-        compose.onNodeWithTag("discovery-list").performScrollToNode(hasTestTag("discovery.profileRoles"))
-        compose.onNodeWithTag("discovery.profileRoles").performClick()
-        compose.onNodeWithTag("discovery-list").performScrollToNode(hasTestTag("discovery.profileRole.0"))
-        compose.onNodeWithTag("discovery.profileRole.0").performClick()
-        compose.runOnIdle {
-            assertEquals(filtersBeforeShortcut.copy(query = "research"), model.discovery.state.value.filters)
-            assertTrue("Choosing a saved role must not run a search", searches.isEmpty())
-            assertEquals(0, catalogCalls)
-        }
-        capture("profile-role-shortcut")
-        compose.onNodeWithTag("discovery-list").performScrollToNode(hasTestTag("discovery.profileRoles"))
-        compose.onNodeWithTag("discovery.profileRoles").performClick()
-        compose.onNodeWithTag("discovery-list").performScrollToNode(hasText(strings("Job title or keyword")) and hasSetTextAction())
-        compose.onNode(hasText(strings("Job title or keyword")) and hasSetTextAction()).performTextClearance()
-        compose.onNodeWithTag("discovery-list").performScrollToNode(hasText(strings("Job title or keyword")) and hasSetTextAction())
-        compose.onNode(hasText(strings("Job title or keyword")) and hasSetTextAction()).performTextInput("care")
-        hideKeyboard()
-        val searchAction = hasText(strings("Search jobs")) and hasClickAction()
-        compose.onNodeWithTag("discovery-list").performScrollToNode(searchAction)
-        compose.onNode(searchAction).performClick()
-        compose.waitUntil(5_000) { !model.discovery.state.value.loading && model.discovery.state.value.jobs.size == 2 }
-        runBlocking { withContext(Dispatchers.Main) { model.discovery.saveSearchNow(); model.discovery.stopPrivateSession(flush = true) } }
+        compose.waitUntil(5_000) { !model.state.value.busy && !model.state.value.profileDirty }
+        val job = addJob()
+        val filters = DiscoveryFilters(query = "care", sources = page.sources.map { it.id })
+        val snapshot = DiscoverySnapshotCodec.encode(DiscoverySnapshot(filters, filters, page))
+        store.write("search-unpaired", snapshot)
+
         compose.runOnIdle { owner.clear(); owner = ViewModelStore() }
         createModel()
-        assertEquals(1, searches.size); assertEquals(0, catalogCalls)
-        assertEquals("care", model.discovery.state.value.filters.query)
-        assertEquals(page.generatedAt, model.discovery.state.value.generatedAt)
-        assertNull(model.discovery.state.value.nextCursor)
-        compose.onNodeWithTag("discovery-list").performScrollToNode(hasText(strings("Previous results")))
-        compose.onNodeWithText(strings("Previous results")).assertIsDisplayed()
-        compose.onNodeWithTag("discovery-list").performScrollToNode(hasText(strings("Search again")))
-        compose.onNodeWithText(strings("Search again")).assertIsDisplayed()
-        capture("previous-search-results")
-        compose.onNodeWithTag("discovery-list").performScrollToNode(hasText(strings("Search again")))
-        compose.onNodeWithText(strings("Search again")).performClick()
-        compose.waitUntil(5_000) { !model.discovery.state.value.loading && searches.size == 2 }
-        assertNull(searches.last().second)
-        assertFalse(model.discovery.state.value.restoredSearch)
+        compose.waitUntil(5_000) {
+            !model.discovery.state.value.restoringSearch && model.discovery.state.value.filters.query == "care"
+        }
+        assertFalse(model.discovery.state.value.searchRestoreBlocked)
+        assertTrue(model.discovery.state.value.jobs.isEmpty())
+        assertEquals(snapshot.toString(), store.read("search-unpaired")?.toString())
+        val list = compose.onNodeWithTag("discovery-list")
+        val scope = hasText(strings("In-app employer-board search is unavailable while source display rights are reviewed."))
+        list.performScrollToNode(scope)
+        compose.onNode(scope).assertIsDisplayed()
+        compose.onNodeWithText(strings("Previous results")).assertDoesNotExist()
+        compose.onNodeWithText(strings("Search again")).assertDoesNotExist()
+        for (posting in page.jobs) compose.onNodeWithText(posting.title).assertDoesNotExist()
+        compose.onNodeWithTag("discovery.profileRoles").assertDoesNotExist()
+        capture("board-search-unavailable-after-recreation")
+
+        val openSaved = hasText(strings("Open Saved")) and hasClickAction()
+        list.performScrollToNode(openSaved)
+        val savedAction = compose.onNode(openSaved)
+        assertFullyVisible(savedAction)
+        savedAction.performTouchInput { click() }
+        compose.onNodeWithTag("jobs-saved-tab").assertIsSelected()
+        compose.onNodeWithTag("jobs-list").performScrollToNode(hasText(job.title))
+        compose.onNodeWithText(job.title).assertIsDisplayed()
+
+        compose.onNodeWithTag("navigation-profile").revealNavigationTab().performClick()
+        val profile = compose.onNodeWithTag("profile-list")
+        val preferences = hasText(strings("Add experience and preferences")) and hasClickAction()
+        profile.performScrollToNode(preferences)
+        compose.onNode(preferences).performScrollTo().performClick()
+        val roles = hasText(strings("Roles you want (separate with commas)")) and hasSetTextAction()
+        profile.performScrollToNode(roles)
+        compose.onNode(roles).assertIsDisplayed().assertTextContains("research, care")
+        capture("private-profile-roles-after-recreation")
+        assertTrue(searches.isEmpty())
+        assertEquals(0, catalogCalls)
         assertTrue(service.routes.isEmpty())
+        assertTrue(service.pairs.isEmpty())
     }
 }

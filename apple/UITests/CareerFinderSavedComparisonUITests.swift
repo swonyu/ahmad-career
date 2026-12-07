@@ -21,6 +21,9 @@ class SavedComparisonUITestCase: XCTestCase {
     let otherEmployer = "Synthetic Beacon Studio"
     override func setUpWithError() throws { continueAfterFailure = false }
     func localized(_ en: String, _ ar: String) -> String { language == "ar" ? ar : en }
+    var savedListTitle: String {
+        largeText ? localized("Saved", "المحفوظات") : localized("Saved opportunities", "الفرص المحفوظة")
+    }
     func normalized(_ text: String) -> String {
         text.replacingOccurrences(of: "\u{2068}", with: "").replacingOccurrences(of: "\u{2069}", with: "")
     }
@@ -70,6 +73,8 @@ class SavedComparisonUITestCase: XCTestCase {
             guard app.navigationBars.count <= 1, app.tabBars.count <= 1 else { return .null }
             if app.navigationBars.count == 1 { top = max(top, app.navigationBars.element.frame.maxY + 4) }
             if app.tabBars.count == 1 { bottom = min(bottom, app.tabBars.element.frame.minY - 8) }
+            let controls = item("saved.comparison.controls", app: app)
+            if controls.exists, finite(controls.frame) { bottom = min(bottom, controls.frame.minY) }
         }
         return CGRect(x: frame.minX + 8, y: top, width: frame.width - 16, height: bottom - top)
     }
@@ -84,11 +89,16 @@ class SavedComparisonUITestCase: XCTestCase {
     func whole(_ element: XCUIElement, app: XCUIApplication, chrome: Bool = false) -> Bool {
         fits(element, app: app, chrome: chrome) && element.isHittable
     }
+    func comparisonControlIsReachable(_ element: XCUIElement, app: XCUIApplication) -> Bool {
+        let controls = item("saved.comparison.controls", app: app)
+        guard controls.exists, whole(element, app: app, chrome: true), app.tabBars.count == 1 else { return false }
+        return controls.frame.contains(element.frame) && element.frame.maxY <= app.tabBars.element.frame.minY
+    }
     func record(_ name: String, app: XCUIApplication, anchor: XCUIElement? = nil) {
         let prefix = "saved-comparison-\(language)-\(phase)-\(name)"
         let png = XCTAttachment(screenshot: app.screenshot()); png.name = prefix; png.lifetime = .keepAlways; add(png)
         let ax = XCTAttachment(string: app.debugDescription); ax.name = prefix + "-original-AX"; ax.lifetime = .keepAlways; add(ax)
-        var ids = ["saved.filter", "saved.comparison.count", "saved.comparison.open", "saved.comparison.clear", "saved.comparison.close"]
+        var ids = ["saved.filter", "saved.comparison.controls", "saved.comparison.count", "saved.comparison.open", "saved.comparison.clear", "saved.comparison.close"]
         for id in [a, b, c] { ids.append("saved.comparison.select." + id) }
         for id in [a, b] {
             for field in ["title", "location", "source", "checkedAt", "stage", "followUp", "employer"] {
@@ -144,14 +154,18 @@ class SavedComparisonUITestCase: XCTestCase {
         let origin = app.coordinate(withNormalizedOffset: .zero)
         let from = origin.withOffset(CGVector(dx: bounds.midX - frame.minX, dy: bounds.midY - frame.minY + amount / 2))
         let to = origin.withOffset(CGVector(dx: bounds.midX - frame.minX, dy: bounds.midY - frame.minY - amount / 2))
-        from.press(forDuration: 0.05, thenDragTo: to)
+        from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.25)
     }
     func reveal(_ element: XCUIElement, app: XCUIApplication, forward: Bool = true, disabledObservation: Bool = false) throws {
         for _ in 0..<24 {
             if disabledObservation ? fits(element, app: app) : whole(element, app: app) { return }
             let bounds = viewport(app), frame = element.exists ? element.frame : .zero
             let known = finite(frame)
-            try scroll((known ? (frame.midY < bounds.midY ? -1 : 1) : (forward ? 1 : -1)) * 170, app: app)
+            let overflow = frame.minY < bounds.minY ? frame.minY - bounds.minY
+                : frame.maxY > bounds.maxY ? frame.maxY - bounds.maxY : frame.midY - bounds.midY
+            let distance = known ? min(180, max(80, abs(overflow) * 0.6)) * (overflow < 0 ? -1 : 1)
+                : (forward ? 180 : -180)
+            try scroll(distance, app: app)
         }
         try require(false, "The exact requested element must be wholly observable", app: app)
     }
@@ -210,17 +224,32 @@ class SavedComparisonUITestCase: XCTestCase {
         app.launchEnvironment["CAREER_UI_SAVED_COMPARISON"] = comparisonMode
         app.launch()
         try wait("The launched app identifies isolated offline acceptance", app: app) { item("acceptance.offline", app: app).exists }
-        try require(app.tabBars.buttons.count == 5, "The real five-tab navigation remains intact", app: app)
+        try require(app.tabBars.buttons.count == 4, "The real four-tab navigation remains intact", app: app)
         try chromeTap(app.tabBars.buttons.matching(NSPredicate(format: "label == %@", localized("Saved", "المحفوظات"))).element, app: app)
-        try wait("Saved opens its actual shortlist", app: app) { bars(localized("Saved opportunities", "الفرص المحفوظة"), app: app).count == 1 }
+        try wait("Saved opens its actual shortlist", app: app) { bars(savedListTitle, app: app).count == 1 }
         return app
     }
     func showApplied(_ app: XCUIApplication) throws {
+        try selectSavedFilter(localized("Applied", "تم التقديم"), app: app)
+    }
+    func selectedSavedFilter(_ app: XCUIApplication) -> String {
+        let filter = button("saved.filter", app: app)
+        guard filter.exists else { return "" }
+        return normalized(filter.label + " " + (filter.value as? String ?? ""))
+    }
+    func selectSavedFilter(_ title: String, app: XCUIApplication) throws {
         try tap(button("saved.filter", app: app), app: app, forward: false)
-        try chromeTap(app.buttons.matching(NSPredicate(format: "label == %@", localized("Applied", "تم التقديم"))).element, app: app)
-        try wait("The chosen real Saved filter is Applied", app: app) {
-            let filter = button("saved.filter", app: app)
-            return normalized(filter.label + " " + (filter.value as? String ?? "")).contains(localized("Applied", "تم التقديم"))
+        let label = NSPredicate(format: "label == %@", title)
+        let option = app.buttons.matching(label).element
+        try wait("The filter menu exposes the requested option", app: app) { option.exists }
+        if !whole(option, app: app, chrome: true) {
+            let menu = app.collectionViews.containing(label)
+            try require(menu.count == 1 && menu.element.isHittable, "The system filter menu can scroll", app: app)
+            menu.element.swipeUp()
+        }
+        try chromeTap(option, app: app)
+        try wait("Saved shows the chosen filter", app: app) {
+            selectedSavedFilter(app).contains(title)
         }
     }
     func assertArabicAppliedHeading(_ app: XCUIApplication) throws {
@@ -231,15 +260,28 @@ class SavedComparisonUITestCase: XCTestCase {
     }
     func assertCount(_ expected: Int, app: XCUIApplication) throws {
         let count = item("saved.comparison.count", app: app)
-        try reveal(count, app: app, forward: false)
+        let open = button("saved.comparison.open", app: app)
+        if expected == 0 {
+            let clear = button("saved.comparison.clear", app: app)
+            try wait("Saved hides the comparison panel until a job is selected", app: app) {
+                !count.exists && !open.exists && !clear.exists
+            }
+            return
+        }
         let number = countDigit(expected)
-        let value = localized(number + " of 2 selected", "الفرص المحددة: " + number + " من ٢")
-        try wait("The current comparison count is \(expected)", app: app) { whole(count, app: app) && normalized(count.label) == value }
+        let value = localized(number + " of 2 selected", "تم اختيار " + number + " من ٢")
+        try wait("The bottom comparison bar shows \(expected) above the tab bar", app: app) {
+            comparisonControlIsReachable(count, app: app) && normalized(count.label) == value
+        }
+        if expected == 1 {
+            try require(!open.exists, "Compare two appears only when two jobs are selected", app: app)
+        }
     }
-    func choose(_ id: String, selected: Bool, count: Int, app: XCUIApplication) throws {
+    func choose(_ id: String, selected: Bool, count: Int, app: XCUIApplication, forward: Bool = true) throws {
         let control = button("saved.comparison.select." + id, app: app)
-        try tap(control, app: app)
-        try wait("The exact row's Compare action reflects its touch", app: app) { control.isSelected == selected }
+        try tap(control, app: app, forward: forward)
+        if !control.exists { try reveal(control, app: app, forward: forward) }
+        try wait("The exact row's Compare action reflects its touch", app: app) { control.exists && control.isSelected == selected }
         try assertCount(count, app: app)
     }
     func day(_ year: Int, _ month: Int, _ day: Int) -> String {
@@ -257,9 +299,11 @@ class SavedComparisonUITestCase: XCTestCase {
     }
     func compare(_ app: XCUIApplication, prefix: String, order: [String]) throws {
         let open = button("saved.comparison.open", app: app)
-        try reveal(open, app: app, forward: false)
-        let savedFrame = open.frame
-        try tap(open, app: app)
+        try require(comparisonControlIsReachable(open, app: app), "Compare two stays reachable above the tab bar", app: app)
+        let savedRow = [a, b, c].map { button("saved.comparison.select." + $0, app: app) }
+            .first { whole($0, app: app) }
+        let savedFrame = savedRow?.frame
+        try chromeTap(open, app: app)
         let comparisonTitle = localized("Compare two openings", "مقارنة فرصتين")
         modalTitle = comparisonTitle
         try wait("The real comparison sheet opens with its own navigation and content", app: app) {
@@ -312,8 +356,10 @@ class SavedComparisonUITestCase: XCTestCase {
             bars(closedTitle, app: app).count == 0 && !item("saved.comparison.content", app: app).exists
         }
         modalTitle = nil
-        try wait("Back keeps the observed Saved scroll position", app: app) {
-            whole(open, app: app) && abs(open.frame.minY - savedFrame.minY) <= 12
+        if let savedRow, let savedFrame {
+            try wait("Back keeps the observed Saved row in position", app: app) {
+                savedRow.exists && abs(savedRow.frame.minY - savedFrame.minY) <= 12
+            }
         }
         try assertCount(2, app: app)
     }
@@ -344,13 +390,14 @@ class SavedComparisonUITestCase: XCTestCase {
         var app = try launch()
         try assertCount(0, app: app)
         try choose(a, selected: true, count: 1, app: app)
+        record("one-selected", app: app, anchor: item("saved.comparison.count", app: app))
         try choose(b, selected: true, count: 2, app: app)
         let third = button("saved.comparison.select." + c, app: app)
         // A deliberately disabled control is inspected geometrically only.
         // No touch is admitted without the separate whole + live-hit gate.
         try reveal(third, app: app, disabledObservation: true)
         try require(fits(third, app: app) && !third.isEnabled, "A third distinct opening is visibly disabled at the two-selection limit", app: app)
-        try choose(a, selected: false, count: 1, app: app)
+        try choose(a, selected: false, count: 1, app: app, forward: false)
         try choose(a, selected: true, count: 2, app: app)
         try showApplied(app)
         if language == "ar" {
@@ -360,18 +407,31 @@ class SavedComparisonUITestCase: XCTestCase {
         try capture("saved-jeddah", anchor: row("Jeddah", app: app), app: app)
         try compare(app, prefix: "comparison", order: [b, a])
         let filter = button("saved.filter", app: app)
-        try require(normalized(filter.label + " " + (filter.value as? String ?? "")).contains(localized("Applied", "تم التقديم")),
+        try reveal(filter, app: app, forward: false)
+        try require(selectedSavedFilter(app).contains(localized("Applied", "تم التقديم")),
             "Closing comparison preserves the chosen Saved filter", app: app)
-        try capture("returned-saved", anchor: button("saved.comparison.open", app: app), app: app)
+        let open = button("saved.comparison.open", app: app)
+        try require(comparisonControlIsReachable(open, app: app), "Returning leaves Compare two above the tab bar", app: app)
+        record("returned-saved", app: app, anchor: open)
         app.terminate()
         app = try launch()
         try assertCount(0, app: app)
-        try capture("restart-saved", anchor: item("saved.comparison.count", app: app), app: app)
+        try capture("restart-saved", anchor: row("Riyadh", app: app), app: app)
         try choose(a, selected: true, count: 1, app: app)
         try choose(b, selected: true, count: 2, app: app)
         try compare(app, prefix: "restart-comparison", order: [a, b])
-        try tap(button("saved.comparison.clear", app: app), app: app, forward: false)
+        let clear = button("saved.comparison.clear", app: app)
+        try require(comparisonControlIsReachable(clear, app: app), "Clear selection stays reachable above the tab bar", app: app)
+        try chromeTap(clear, app: app)
         try assertCount(0, app: app)
+        try choose(c, selected: true, count: 1, app: app)
+        try showApplied(app)
+        try require(!button("saved.comparison.select." + c, app: app).exists,
+                    "The Applied filter hides the selected opening without an applied record", app: app)
+        try assertCount(1, app: app)
+        try choose(a, selected: true, count: 2, app: app)
+        try require(button("saved.comparison.open", app: app).isEnabled,
+                    "A second choice in another filter completes the comparison", app: app)
         app.terminate()
     }
 }
@@ -389,6 +449,38 @@ final class CareerFinderSavedComparisonBeforeUITests: SavedComparisonUITestCase 
 final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
     func testAfterEnglish() throws { try after(language: "en") }
     func testAfterArabic() throws { try after(language: "ar") }
+
+    private func closedFilter(_ language: String) throws {
+        comparisonMode = "closed-filter"
+        begin(language: language, phase: "closed-filter")
+        let app = try launch()
+        let active = row("Riyadh", app: app)
+        let closed = row("Jeddah", app: app)
+        try require(selectedSavedFilter(app).contains(localized("Active", "نشطة")),
+                    "Saved starts with Active jobs", app: app)
+        try capture("active-rows", anchor: active, app: app)
+        try require(!closed.exists, "Active hides the opportunity marked Closed", app: app)
+
+        let closedTitle = localized("Closed", "مغلقة")
+        try selectSavedFilter(closedTitle, app: app)
+        try capture("closed-rows", anchor: closed, app: app)
+        try require(!active.exists && normalized(closed.label).contains(closedTitle),
+                    "Closed shows the marked opportunity without an active row", app: app)
+
+        try selectSavedFilter(localized("All", "الكل"), app: app)
+        try reveal(active, app: app)
+        try reveal(closed, app: app)
+        try require(closed.exists, "All keeps the closed opportunity available", app: app)
+        try tapReadableRow(closed, app: app)
+        let edit = button("record.edit", app: app)
+        try reveal(edit, app: app)
+        try require(edit.isHittable, "The closed opportunity still opens its private record", app: app)
+        app.terminate()
+    }
+
+    func testSavedSeparatesActiveAndClosedEnglish() throws { try closedFilter("en") }
+    func testSavedSeparatesActiveAndClosedArabic() throws { try closedFilter("ar") }
+
     func testArabicAppliedHeadingUsesEasternTwo() throws {
         begin(language: "ar", phase: "applied-heading")
         let app = try launch()
@@ -405,7 +497,7 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
         try choose(b, selected: true, count: 1, app: app)
         try choose(a, selected: true, count: 2, app: app)
         try showApplied(app)
-        try tap(button("saved.comparison.open", app: app), app: app)
+        try chromeTap(button("saved.comparison.open", app: app), app: app)
         modalTitle = localized("Compare two openings", "مقارنة فرصتين")
         try wait("The same-city comparison opens", app: app) { item("saved.comparison.content", app: app).exists }
         let context = localized("Opportunity", "فرصة")
@@ -569,11 +661,12 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
         try choose(a, selected: true, count: 1, app: app)
         try tapReadableRow(row("Riyadh", app: app), app: app)
         let detailTitle = localized("Saved opportunity", "فرصة محفوظة")
-        let listTitle = localized("Saved opportunities", "الفرص المحفوظة")
+        let listTitle = savedListTitle
         let englishDetail = "Saved opportunity"
         try wait("The Saved detail is the selected posting", app: app) {
             bars(detailTitle, app: app).count == 1 && (language == "en" || bars(englishDetail, app: app).count == 0)
         }
+        try reveal(item("saved.posting.open", app: app), app: app)
         let postingLabel = localized("Open employer posting", "فتح إعلان جهة العمل")
         let linkQuery = app.links.matching(NSPredicate(format: "label == %@", postingLabel))
         let buttonQuery = app.buttons.matching(NSPredicate(format: "label == %@", postingLabel))
@@ -590,16 +683,18 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
         try require(URL(string: identity)?.host == "example.com" && identity.hasPrefix("https://example.com/synthetic/"),
             "The only posting target is the seeded synthetic URL", app: app)
         try tap(link, app: app)
-        let left = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.state != .runningForeground }, object: nil)
-        let leftResult = XCTWaiter.wait(for: [left], timeout: 15)
-        try require(leftResult == .completed, "The synthetic posting link leaves the app so return can be observed", app: app)
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        try require(safari.wait(for: .runningForeground, timeout: 30),
+            "The synthetic posting opens Safari so return can be observed", app: app)
         app.activate()
-        try wait("Return stays on the selected Saved posting", app: app, timeout: 8) {
+        try wait("Return stays on the selected Saved posting", app: app, timeout: 8, inFlightGrace: 10) {
             app.state == .runningForeground && bars(detailTitle, app: app).count == 1
                 && (language == "en" || bars(englishDetail, app: app).count == 0)
         }
         let back = app.navigationBars[detailTitle].buttons[listTitle]
-        try wait("Back navigation is present after return", app: app) { whole(back, app: app, chrome: true) }
+        try wait("Back navigation is present after return", app: app, timeout: 20, inFlightGrace: 10) {
+            fits(back, app: app, chrome: true)
+        }
         let barMidX = app.navigationBars[detailTitle].frame.midX
         if language == "ar" {
             try require(back.frame.midX > barMidX, "Arabic navigation keeps the back control on the trailing side", app: app)
@@ -648,6 +743,7 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
         try tapReadableRow(row("Riyadh", app: app), app: app)
         let detailTitle = localized("Saved opportunity", "فرصة محفوظة")
         try wait("The largest-text Saved detail is open", app: app) { bars(detailTitle, app: app).count == 1 }
+        try reveal(item("saved.posting.open", app: app), app: app)
         let postingLabel = localized("Open employer posting", "فتح إعلان جهة العمل")
         let linkQuery = app.links.matching(NSPredicate(format: "label == %@", postingLabel))
         let buttonQuery = app.buttons.matching(NSPredicate(format: "label == %@", postingLabel))
@@ -686,3 +782,227 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
     }
 }
 #endif
+
+/// Area 32: the actual Saved list, isolated offline records, and optional display-only organization.
+@MainActor
+final class CareerFinderSavedOrganizationUITests: SavedComparisonUITestCase {
+    override func launch() throws -> XCUIApplication {
+        modalTitle = nil
+        let app = XCUIApplication()
+        app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ar" ? "ar_SA" : "en_US",
+            "-UIPreferredContentSizeCategoryName", largeText ? "UICTContentSizeCategoryAccessibilityXXXL" : "UICTContentSizeCategoryL"]
+        app.launchEnvironment["CAREER_UI_TEST_ID"] = fixtureID
+        app.launchEnvironment["CAREER_UI_SAVED_COMPARISON"] = "organization"
+        app.launch()
+        try wait("Isolated offline Saved organization fixture", app: app) { item("acceptance.offline", app: app).exists }
+        try require(app.tabBars.buttons.count == 4, "Existing four-tab flow remains intact", app: app)
+        try chromeTap(app.tabBars.buttons.matching(NSPredicate(format: "label == %@", localized("Saved", "المحفوظات"))).element, app: app)
+        try wait("Saved organization opens through the real tab", app: app) { button("saved.organization", app: app).exists }
+        return app
+    }
+    private func savedRow(_ index: Int, app: XCUIApplication) -> XCUIElement {
+        button(String(format: "saved.row.local-organization-%03d", index), app: app)
+    }
+    private func organize(_ title: String, app: XCUIApplication) throws {
+        try tap(button("saved.organization", app: app), app: app, forward: false)
+        let option = app.buttons.matching(NSPredicate(format: "label == %@", title)).element
+        try wait("Organization menu exposes \(title)", app: app) { option.exists }
+        for _ in 0..<6 where !whole(option, app: app, chrome: true) { try scroll(170, app: app) }
+        try chromeTap(option, app: app)
+    }
+    private func snapshot(_ name: String, app: XCUIApplication) {
+        let label = "saved-organization-\(language)-\(largeText ? "AXXXL" : "normal")-\(name)"
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = label; screenshot.lifetime = .keepAlways; add(screenshot)
+        let hierarchy = XCTAttachment(string: app.debugDescription)
+        hierarchy.name = label + "-AX"; hierarchy.lifetime = .keepAlways; add(hierarchy)
+    }
+    private func organizationValue(_ app: XCUIApplication) -> String {
+        let organizer = button("saved.organization", app: app)
+        return normalized(organizer.label + " " + (organizer.value as? String ?? ""))
+    }
+    private func runOrganization(arabic: Bool, accessible: Bool) throws {
+        language = arabic ? "ar" : "en"; largeText = accessible
+        fixtureID = UUID().uuidString; phase = "area32"
+        print("Saved organization fixtureID=\(fixtureID) locale=\(language) largeText=\(largeText)")
+        var app = try launch()
+        try require(whole(button("saved.organization", app: app), app: app), "Organization is reachable without setup", app: app)
+        if accessible {
+            try require(button("saved.organization", app: app).frame.height < 250,
+                "The large-text organizer leaves room for the Saved list", app: app)
+        }
+        try require(organizationValue(app).contains(localized("Job title", "المسمى الوظيفي")), "Default is title order", app: app)
+        if arabic {
+            try wait("Arabic title order starts with the Arabic payroll role", app: app) { savedRow(119, app: app).exists }
+            snapshot("default-title-controls", app: app)
+            try reveal(savedRow(119, app: app), app: app)
+        } else {
+            try wait("Both title-sorted saved roles are present", app: app) {
+                savedRow(0, app: app).exists && savedRow(1, app: app).exists
+            }
+            try require(savedRow(0, app: app).frame.minY < savedRow(1, app: app).frame.minY,
+                "Title order puts Accountant 2 before Accountant 10", app: app)
+        }
+        snapshot("default-title", app: app)
+
+        try organize(localized("Employer", "جهة العمل"), app: app)
+        try wait("Employer sort is visible", app: app) { organizationValue(app).contains(localized("Employer", "جهة العمل")) }
+        if arabic {
+            try wait("Arabic employer order keeps the Arabic employer visible", app: app) { savedRow(119, app: app).exists }
+        } else {
+            try wait("The first two Beacon roles are visible", app: app) {
+                savedRow(1, app: app).exists && savedRow(5, app: app).exists
+            }
+            try require(savedRow(1, app: app).frame.minY < savedRow(5, app: app).frame.minY
+                && !savedRow(0, app: app).exists,
+                "Employer order puts Beacon before Cedar and reverses the title order", app: app)
+            try require(normalized(savedRow(1, app: app).label).contains("Accountant 10"), "Sort preserves original title", app: app)
+        }
+        snapshot("employer-sort", app: app)
+
+        try organize(localized("Group by employer", "تجميع حسب جهة العمل"), app: app)
+        let group = item(arabic ? "saved.employerGroup.employer:شركة تجريبية" : "saved.employerGroup.employer:synthetic beacon", app: app)
+        try wait("Optional employer group and count appear", app: app) { group.exists }
+        try require(normalized(group.label).contains(arabic ? "شركة تجريبية" : "Synthetic Beacon")
+            && normalized(group.label).contains(arabic ? "٣٠" : "30"),
+            "The employer group counts existing active rows", app: app)
+        try require(organizationValue(app).contains(localized("Grouped by employer", "مجمّعة حسب جهة العمل")), "Current grouping remains explicit", app: app)
+        snapshot("employer-groups", app: app)
+
+        try organize(localized("Reset organization", "إعادة ضبط التنظيم"), app: app)
+        try wait("Reset returns title order without grouping", app: app) {
+            organizationValue(app).contains(localized("Job title", "المسمى الوظيفي"))
+                && organizationValue(app).contains(localized("No grouping", "بدون تجميع")) && !group.exists
+        }
+        try selectSavedFilter(localized("Follow-ups", "المتابعات"), app: app)
+        try require(!button("saved.organization", app: app).exists, "Follow-ups preserves its date-first view", app: app)
+        try wait("Earliest dated follow-up is present", app: app) { savedRow(1, app: app).exists }
+        if savedRow(0, app: app).exists {
+            try require(savedRow(1, app: app).frame.minY < savedRow(0, app: app).frame.minY,
+                "Follow-up dates take priority over title order", app: app)
+        } else {
+            for _ in 0..<8 where !savedRow(0, app: app).exists { try scroll(170, app: app) }
+            try require(savedRow(0, app: app).exists,
+                "Later dated follow-up appears after scrolling forward from the earliest one", app: app)
+        }
+        snapshot("follow-up-order", app: app)
+        try selectSavedFilter(localized("All", "الكل"), app: app)
+
+        let searchButton = app.navigationBars.buttons[localized("Search", "بحث")]
+        if searchButton.exists && searchButton.isHittable { searchButton.tap() }
+        let field = app.searchFields.firstMatch
+        try require(field.waitForExistence(timeout: 5) && field.isHittable, "Existing Saved search is available", app: app)
+        field.tap(); field.typeText("Payroll\n")
+        try wait("Search finds an old mixed-language saved job", app: app) { savedRow(119, app: app).exists }
+        try require(normalized(savedRow(119, app: app).label).contains("محاسب الرواتب"), "Search preserves the Arabic title", app: app)
+        try require(!savedRow(0, app: app).exists && !savedRow(1, app: app).exists, "The query filters only the displayed collection", app: app)
+        snapshot("find-old-row", app: app)
+
+        try tapReadableRow(savedRow(119, app: app), app: app)
+        try wait("The older saved job opens its real detail", app: app) {
+            app.navigationBars[localized("Saved opportunity", "فرصة محفوظة")].exists
+                && app.staticTexts["محاسب الرواتب Payroll"].exists
+        }
+        snapshot("opened-old-row", app: app)
+        try chromeTap(app.navigationBars.buttons.firstMatch, app: app)
+        try wait("Back returns to the matching Saved job", app: app) { savedRow(119, app: app).exists }
+
+        app.terminate()
+        app = try launch()
+        if arabic {
+            try wait("Cold reopen retains the Arabic saved role", app: app) { savedRow(119, app: app).exists }
+            let savedTab = app.tabBars.buttons.matching(NSPredicate(format: "label == %@", localized("Saved", "المحفوظات"))).element
+            try require((savedTab.value as? String ?? "").contains("١٢٠"),
+                "Cold reopen retains the 120 saved roles at the largest Arabic text", app: app)
+        } else {
+            try wait("Cold reopen retains the original saved role", app: app) { savedRow(0, app: app).exists }
+            try require(normalized(savedRow(0, app: app).label).contains(localized("You marked: Applied", "وضعت علامة: تم التقديم")),
+                "Organization never turns a manual status into a provider submission", app: app)
+        }
+        snapshot("reopened", app: app)
+        app.terminate()
+    }
+    func testEnglishSavedOrganization() throws { try runOrganization(arabic: false, accessible: false) }
+    func testArabicLargestTextSavedOrganization() throws { try runOrganization(arabic: true, accessible: true) }
+    func testSaudiCityNarrowsTheLargeSavedListAndPreservesSearch() throws {
+        for locale in ["en", "ar"] {
+            language = locale; largeText = locale == "ar"
+            fixtureID = UUID().uuidString; phase = "saved-city"
+            let app = try launch()
+            defer { app.terminate() }
+            let riyadh = localized("Riyadh", "الرياض")
+            let jeddah = localized("Jeddah", "جدة")
+            let payroll = savedRow(119, app: app)
+            let count = item("saved.opportunityCount", app: app)
+            try selectSavedFilter(localized("All", "الكل"), app: app)
+            try wait("All 120 jobs are available before choosing a city", app: app) {
+                count.exists && count.label.contains(self.localized("120", "١٢٠"))
+            }
+            func selectCity(_ name: String) throws {
+                try organize(localized("City", "المدينة"), app: app)
+                let option = app.buttons.matching(NSPredicate(format: "label == %@", name)).element
+                try wait("The city menu contains \(name)", app: app) { option.exists }
+                for _ in 0..<6 where !whole(option, app: app, chrome: true) { try scroll(170, app: app) }
+                try chromeTap(option, app: app)
+                try wait("The organizer exposes the selected city", app: app) { organizationValue(app).contains(name) }
+            }
+
+            try selectCity(riyadh)
+            try wait("Riyadh narrows the list to 60 jobs", app: app) {
+                count.exists && count.label.contains(self.localized("60", "٦٠"))
+            }
+            let searchButton = app.navigationBars.buttons[localized("Search", "بحث")]
+            if searchButton.exists && searchButton.isHittable { searchButton.tap() }
+            let field = app.searchFields.firstMatch
+            try require(field.waitForExistence(timeout: 5) && field.isHittable, "Saved search still works after the city choice", app: app)
+            field.tap(); field.typeText("Payroll\n")
+            let clearCity = button("saved.empty.clearCity", app: app)
+            try wait("The Jeddah role is outside the Riyadh selection", app: app) { clearCity.exists && !payroll.exists }
+            try tap(clearCity, app: app)
+            try wait("Clearing the city retains the search and restores the matching job", app: app) {
+                payroll.exists && !organizationValue(app).contains(riyadh) && !savedRow(0, app: app).exists
+            }
+
+            try selectCity(jeddah)
+            try tapReadableRow(payroll, app: app)
+            try wait("The matching Saved detail opens", app: app) { app.staticTexts["محاسب الرواتب Payroll"].exists }
+            try chromeTap(app.navigationBars.buttons.firstMatch, app: app)
+            try wait("Back restores the selected city and the matching job", app: app) {
+                payroll.exists && organizationValue(app).contains(jeddah)
+            }
+            try organize(localized("Reset organization", "إعادة ضبط التنظيم"), app: app)
+            try wait("Reset clears the city without changing the search", app: app) {
+                payroll.exists && !organizationValue(app).contains(jeddah) && !savedRow(0, app: app).exists
+            }
+        }
+    }
+    func testTrackingStageSortEnglishAndArabic() throws {
+        for locale in ["en", "ar"] {
+            language = locale; largeText = false; fixtureID = UUID().uuidString; phase = "area32-stage"
+            let app = try launch()
+            defer { app.terminate() }
+            try selectSavedFilter(localized("All", "الكل"), app: app)
+            let searchButton = app.navigationBars.buttons[localized("Search", "بحث")]
+            if searchButton.exists && searchButton.isHittable { searchButton.tap() }
+            let field = app.searchFields.firstMatch
+            try require(field.waitForExistence(timeout: 5) && field.isHittable, "Saved search is reachable", app: app)
+            field.tap(); field.typeText("Fictional role 2\n")
+            let closed = savedRow(2, app: app), unmarked = savedRow(20, app: app)
+            try wait("The query retains marked and unmarked fictional jobs", app: app) {
+                closed.exists && unmarked.exists && closed.frame.minY < unmarked.frame.minY
+            }
+            try organize(localized("Application stage", "مرحلة الطلب"), app: app)
+            try wait("Tracking-stage sort is selected in this language", app: app) {
+                organizationValue(app).contains(self.localized("Application stage", "مرحلة الطلب"))
+                    && unmarked.exists && self.whole(unmarked, app: app)
+            }
+            try require(!whole(closed, app: app) || unmarked.frame.minY < closed.frame.minY,
+                "Unmarked jobs precede the job the user marked Closed", app: app)
+            snapshot("tracking-stage-first", app: app)
+            try reveal(closed, app: app)
+            try require(normalized(closed.label).contains(localized("You marked: Closed", "وضعت علامة: مغلقة")),
+                "Sorting preserves the private Closed mark and does not create an application receipt", app: app)
+            snapshot("tracking-stage-closed", app: app)
+        }
+    }
+}

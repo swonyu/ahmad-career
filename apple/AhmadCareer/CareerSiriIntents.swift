@@ -7,7 +7,8 @@ struct CareerAutomationResult: Equatable {
 }
 
 enum CareerAutomationFailure: LocalizedError {
-    case emptyRole, invalidQuery(String), incompleteSearch(Int), noSavedSearch, checkInProgress, unreadableWatch, incompleteWatch
+    case emptyRole, invalidQuery(String), incompleteSearch(Int), noSavedSearch, chooseWatch, checkInProgress, unreadableWatch, incompleteWatch
+    case watchedSearchRateLimited(Date)
 
     var errorDescription: String? {
         switch self {
@@ -15,9 +16,11 @@ enum CareerAutomationFailure: LocalizedError {
         case .invalidQuery(let issue): return issue
         case .incompleteSearch: return "Search incomplete. A complete total is unavailable."
         case .noSavedSearch: return "No watched search is saved for the current workspace."
+        case .chooseWatch: return "Open job alerts and choose a search to check."
         case .checkInProgress: return "A watched-search check is already running. Try again when it finishes."
         case .unreadableWatch: return "The saved watched search cannot be read. Its data was preserved."
         case .incompleteWatch: return "The watched search could not be checked completely. Its baseline was not changed."
+        case .watchedSearchRateLimited: return DiscoveryFailure.searchBusyMessage
         }
     }
 
@@ -26,13 +29,18 @@ enum CareerAutomationFailure: LocalizedError {
         if case .incompleteSearch(let count) = self {
             return copy.format("Search incomplete. {0} jobs matched so far, but a complete total is unavailable.", [String(count)])
         }
+        if case .watchedSearchRateLimited(let deadline) = self {
+            let when = Calendar.current.isDateInToday(deadline) ? copy.time(deadline) : copy.date(deadline, includeTime: true)
+            return copy.format("Try again after {0}.", [when])
+        }
         return copy(localizedDescription)
     }
 }
 
-struct CareerIntentLocalizedFailure: Error, CustomLocalizedStringResourceConvertible {
+struct CareerIntentLocalizedFailure: LocalizedError, CustomLocalizedStringResourceConvertible {
     let message: String
     let locale: Locale
+    var errorDescription: String? { message }
     var localizedStringResource: LocalizedStringResource {
         LocalizedStringResource(String.LocalizationValue(message), locale: locale)
     }
@@ -72,6 +80,7 @@ struct SearchJobsIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
+        if CareerDiscoveryStore.publicEmployerBoardSearchUnavailable { throw CareerAutomationSearch.rightsUnavailable }
         do {
             let result = try await CareerAutomationSearch.run(
                 role: role, city: city, service: CareerAppEnvironment.discoveryServiceForIntent())
@@ -84,6 +93,33 @@ struct SearchJobsIntent: AppIntent {
     }
 }
 
+@available(iOS 27.0, *)
+@AppIntent(schema: .system.searchInApp)
+struct SearchInCareerFinderIntent: ShowInAppSearchResultsIntent, TargetContentProvidingIntent {
+    static var searchScopes: [StringSearchScope] = [.general]
+    var criteria: StringSearchCriteria
+
+    func validatedQuery() throws -> DiscoveryQuery {
+        let term = criteria.term.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { throw CareerAutomationFailure.emptyRole }
+        let query = DiscoveryQuery(keywords: term)
+        if let issue = query.validationError { throw CareerAutomationFailure.invalidQuery(issue) }
+        return query
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        if CareerDiscoveryStore.publicEmployerBoardSearchUnavailable { throw CareerAutomationSearch.rightsUnavailable }
+        do { _ = try validatedQuery() }
+        catch {
+            let locale = CareerAutomationSearch.locale
+            let message = (error as? CareerAutomationFailure)?.localizedMessage(locale: locale) ?? error.localizedDescription
+            throw CareerIntentLocalizedFailure(message: message, locale: locale)
+        }
+        return .result()
+    }
+}
+
 struct CheckWatchedSearchIntent: AppIntent {
     static let title: LocalizedStringResource = "Check watched search now"
     static let description = IntentDescription("Check the saved watched search now and report newly found jobs.")
@@ -91,9 +127,13 @@ struct CheckWatchedSearchIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
+        if CareerDiscoveryStore.publicEmployerBoardSearchUnavailable { throw CareerAutomationSearch.rightsUnavailable }
         switch await CareerSearchAlerts.shared.checkNow() {
         case .noSavedSearch:
             throw CareerIntentLocalizedFailure(message: CareerAutomationFailure.noSavedSearch.localizedMessage(locale: CareerAutomationSearch.locale),
+                                                locale: CareerAutomationSearch.locale)
+        case .chooseWatch:
+            throw CareerIntentLocalizedFailure(message: CareerAutomationFailure.chooseWatch.localizedMessage(locale: CareerAutomationSearch.locale),
                                                 locale: CareerAutomationSearch.locale)
         case .busy:
             throw CareerIntentLocalizedFailure(message: CareerAutomationFailure.checkInProgress.localizedMessage(locale: CareerAutomationSearch.locale),
@@ -104,6 +144,10 @@ struct CheckWatchedSearchIntent: AppIntent {
         case .incomplete:
             throw CareerIntentLocalizedFailure(message: CareerAutomationFailure.incompleteWatch.localizedMessage(locale: CareerAutomationSearch.locale),
                                                 locale: CareerAutomationSearch.locale)
+        case .rateLimited(let deadline):
+            let locale = CareerAutomationSearch.locale
+            throw CareerIntentLocalizedFailure(message: CareerAutomationFailure.watchedSearchRateLimited(deadline).localizedMessage(locale: locale),
+                                                locale: locale)
         case .complete(let count, let titles, let earlierPendingCount):
             let copy = NativeCopy(locale: CareerAutomationSearch.locale)
             let message: String
@@ -145,30 +189,16 @@ struct AnalyzeJobPostingIntent: AppIntent {
 
 extension CareerAutomationSearch {
     static func localeCopy(_ text: String) -> String { NativeCopy(locale: locale)(text) }
+    static var rightsUnavailable: CareerIntentLocalizedFailure {
+        let locale = Self.locale
+        return CareerIntentLocalizedFailure(message: NativeCopy(locale: locale)(
+            "In-app employer-board search is unavailable while source display rights are reviewed."), locale: locale)
+    }
 }
 
 struct CareerFinderShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
-        AppShortcut(
-            intent: SearchJobsIntent(),
-            phrases: [
-                "Search for jobs with \(.applicationName)",
-                "Find jobs with \(.applicationName)",
-                "ابحث عن وظائف باستخدام \(.applicationName)"
-            ],
-            shortTitle: "Search jobs",
-            systemImageName: "magnifyingglass"
-        )
-        AppShortcut(
-            intent: CheckWatchedSearchIntent(),
-            phrases: [
-                "Check my watched search with \(.applicationName)",
-                "Check for new jobs with \(.applicationName)",
-                "تحقق من بحثي المحفوظ باستخدام \(.applicationName)"
-            ],
-            shortTitle: "Check new jobs",
-            systemImageName: "bell.badge"
-        )
+        // Existing search shortcuts can still resolve their intent and show the rights notice.
         AppShortcut(
             intent: AnalyzeJobPostingIntent(),
             phrases: [

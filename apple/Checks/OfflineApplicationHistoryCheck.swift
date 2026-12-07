@@ -165,7 +165,7 @@ private final class HistorySuite {
             && !reopened.submissionAvailable && !reopened.canExportApplicationReceipts, "restored display cache carries no operational authority")
         let beforeActions = offline.calls
         let resumed = reopened.resumeReview(["id": .string(planID), "digest": .string("not-authority")])
-        let submitted = await reopened.submitReviewed()
+        let submitted = await reopened.submitReviewed(approval: nil)
         await reopened.stopAndCheckReceipt(planID: planID, attemptID: attemptID)
         try check(!resumed && !submitted && offline.calls == beforeActions, "cached rows cannot resume, submit or Stop a receipt")
         let export = await reopened.exportReceipts()
@@ -212,6 +212,16 @@ private final class HistorySuite {
         let read = await store.refresh(); try check(read, "classification fixture is accepted by actual snapshot path")
         try check(store.displayConfirmedApplicationCount == 1 && store.displayUncertainApplicationCount == 2,
             "Fresh counts include only a live verified receipt and every row displayed as needing verification")
+        try check(store.currentRecord(for: job)?.stage == .saved && store.canDraftFollowUp(for: job),
+            "A verified live receipt can ground a matching draft alongside a private note that never marked the job applied")
+        var otherJob = job
+        otherJob["url"] = .string("https://jobs.lever.co/synthetic-native-journey/other")
+        try check(!store.canDraftFollowUp(for: otherJob), "A receipt for a different posting cannot ground a draft")
+        let (untestedStore, _, _, _) = try fixture("nonlive-follow-up", bytes: good,
+            snapshot: snapshot(rows.filter { $0["id"]?.string != "confirmed" }))
+        let readWithoutLiveReceipt = await untestedStore.refresh()
+        try check(readWithoutLiveReceipt && !untestedStore.canDraftFollowUp(for: job),
+            "Prepared, uncertain, unverified and test receipts cannot ground a follow-up draft by themselves")
         try check(store.attempts == rows && !store.showingSavedApplicationHistory && store.applicationHistorySavedAt == nil,
             "Presentation classification neither rewrites raw evidence nor labels a fresh snapshot as cached")
         let (offline, _, _, _) = try fixture("classification-restart", bytes: bytes(folder), offline: true)

@@ -22,6 +22,14 @@ class NativeResourceContract(unittest.TestCase):
     def test_most_specific_template_precedes_a_general_prefix(self):
         _,templates=g.generate(self.catalog({'Saved {0}':'حُفظ {0}','Saved {0} on this phone.':'حُفظ {0} على هذا الهاتف.'}))
         self.assertEqual(templates[0]['key'],'Saved {0} on this phone.')
+    def test_saved_status_uses_its_own_label_in_both_languages(self):
+        catalog = json.loads((g.ROOT / 'localization/native-copy.json').read_text())
+        output, _ = g.generate(catalog)
+        english = output['apple/AhmadCareer/en.lproj/Localizable.strings']
+        arabic = output['apple/AhmadCareer/ar.lproj/Localizable.strings']
+        self.assertIn('"Saved status" = "Saved";', english)
+        self.assertIn('"Saved status" = "محفوظة";', arabic)
+        self.assertIn('"Saved" = "المحفوظات";', arabic)
     def test_platform_escaping_preserves_quotes_spaces_and_newlines(self):
         values={'Prefix ':'بادئة ','The "record"\nIsn\'t changed':'«السجل»\nلم يتغير'}
         out,_=g.generate(self.catalog(values))

@@ -38,48 +38,84 @@ enum NativeSavedSearch {
 
 /// Saved list filters. The visible choice stays on screen; this value is not stored with a record.
 enum NativeSavedFilter: String, CaseIterable, Identifiable {
+    case active = "Active", closed = "Closed"
     case all = "All", applied = "Applied", followUps = "Follow-ups"
+    var id: String { rawValue }
+
+    func includes(closed: Bool) -> Bool {
+        switch self {
+        case .active: return !closed
+        case .closed: return closed
+        case .all, .applied, .followUps: return true
+        }
+    }
+}
+
+/// Read-only organization of existing Saved rows. Never use these display keys as record identities.
+enum NativeSavedSort: String, CaseIterable, Identifiable {
+    case title = "Job title", employer = "Employer", trackingStage = "Application stage"
     var id: String { rawValue }
 }
 
-/// Apply's message can stay textually identical across separate successful Adds.
-/// Keep the visible-message dedupe, but deliver each editor completion once after its sheet closes.
-struct NativeApplyAnnouncementState {
-    private var lastVisibleMessage: String?
-    private var pendingAddResult: String?
+struct NativeSavedGroup<Row>: Identifiable {
+    let id: String
+    /// nil is the ungrouped list; an empty string is an employer that was not recorded.
+    let employer: String?
+    let rows: [Row]
+}
 
-    mutating func observe(_ message: String?, addEditorPresented: Bool) -> String? {
-        if addEditorPresented { lastVisibleMessage = message; return nil }
-        guard let message else { lastVisibleMessage = nil; return nil }
-        guard message != lastVisibleMessage else { return nil }
-        lastVisibleMessage = message
-        return message
-    }
-
-    mutating func completedAdd(_ message: String?) {
-        lastVisibleMessage = message
-        pendingAddResult = message ?? "Saved in your application workspace"
-    }
-
-    mutating func dismissedAdd() -> String? {
-        defer { pendingAddResult = nil }
-        return pendingAddResult
+enum NativeSavedOrganization {
+    static func groups<Row>(_ rows: [Row], sort: NativeSavedSort, grouped: Bool, locale: Locale,
+                            title: (Row) -> String, employer: (Row) -> String,
+                            identity: (Row) -> String, stageRank: (Row) -> Int = { _ in 0 }) -> [NativeSavedGroup<Row>] {
+        func company(_ row: Row) -> String { employer(row).trimmingCharacters(in: .whitespacesAndNewlines) }
+        func compare(_ a: String, _ b: String) -> ComparisonResult {
+            if a.isEmpty != b.isEmpty { return a.isEmpty ? .orderedDescending : .orderedAscending }
+            return a.compare(b, options: [.caseInsensitive, .numeric, .diacriticInsensitive], locale: locale)
+        }
+        let sorted = rows.sorted { a, b in
+            if sort == .trackingStage {
+                let left = stageRank(a), right = stageRank(b)
+                if left != right { return left < right }
+            }
+            let fields = sort == .employer ? [(company(a), company(b)), (title(a), title(b))]
+                : [(title(a), title(b)), (company(a), company(b))]
+            for (left, right) in fields {
+                let order = compare(left, right)
+                if order != .orderedSame { return order == .orderedAscending }
+            }
+            return identity(a) < identity(b)
+        }
+        guard grouped else {
+            return sorted.isEmpty ? [] : [NativeSavedGroup(id: "all", employer: nil, rows: sorted)]
+        }
+        let buckets = Dictionary(grouping: sorted) { NativeSavedSearch.normalized(company($0)) }
+        return buckets.keys.sorted { a, b in
+            let order = compare(a, b)
+            return order == .orderedSame ? a < b : order == .orderedAscending
+        }.map { key in
+            let members = buckets[key]!
+            return NativeSavedGroup(id: "employer:" + key, employer: company(members[0]), rows: members)
+        }
     }
 }
 
 /// How an empty Saved list recovers. The decision reads the query and filter only.
 enum NativeSavedEmptyRecovery: Equatable {
+    case noActiveJobs, noClosedJobs
     /// Follow-ups is selected and this filter has no dated follow-up, even with the query removed.
     case noSavedFollowUps
     /// A search is hiding dated follow-ups. Clearing it leaves Follow-ups selected.
     case noFollowUpsMatch
-    /// A search is hiding rows in All or Applied. Clearing it leaves that filter selected.
+    /// A search is hiding rows in the current filter. Clearing it leaves that filter selected.
     case noMatchesClearQuery
     /// The current filter has nothing to show once the query is empty, so recovery returns to every saved row.
     case noMatchesShowAll
 
     var title: String {
         switch self {
+        case .noActiveJobs: return "No active saved jobs."
+        case .noClosedJobs: return "No closed saved jobs."
         case .noSavedFollowUps: return "No follow-ups to show."
         case .noFollowUpsMatch: return "No follow-ups match."
         case .noMatchesClearQuery, .noMatchesShowAll: return "No saved roles match this view."
@@ -87,6 +123,8 @@ enum NativeSavedEmptyRecovery: Equatable {
     }
     var message: String {
         switch self {
+        case .noActiveJobs: return "Open a closed job to change its stage."
+        case .noClosedJobs: return "Jobs you mark Closed appear here."
         case .noSavedFollowUps: return "Open an opportunity and add a follow-up date to Your record."
         case .noFollowUpsMatch, .noMatchesClearQuery:
             return "Your opportunities are still here. Try another term or clear the search."
@@ -97,20 +135,27 @@ enum NativeSavedEmptyRecovery: Equatable {
     var buttonTitle: String {
         switch self {
         case .noFollowUpsMatch, .noMatchesClearQuery: return "Clear search"
-        case .noSavedFollowUps, .noMatchesShowAll: return "Show all opportunities"
+        case .noActiveJobs, .noClosedJobs, .noSavedFollowUps, .noMatchesShowAll: return "Show all opportunities"
         }
     }
     /// False when the button clears only the query. That action must not change the selected filter.
     var resetsFilterToAll: Bool {
         switch self {
         case .noFollowUpsMatch, .noMatchesClearQuery: return false
-        case .noSavedFollowUps, .noMatchesShowAll: return true
+        case .noActiveJobs, .noClosedJobs, .noSavedFollowUps, .noMatchesShowAll: return true
         }
     }
 
     static func decide(filter: NativeSavedFilter, query: String, currentFilterHasRowsWithoutQuery: Bool) -> NativeSavedEmptyRecovery {
-        if filter == .followUps && !currentFilterHasRowsWithoutQuery { return .noSavedFollowUps }
-        if !NativeSavedSearch.terms(query).isEmpty && currentFilterHasRowsWithoutQuery {
+        if !currentFilterHasRowsWithoutQuery {
+            switch filter {
+            case .active: return .noActiveJobs
+            case .closed: return .noClosedJobs
+            case .followUps: return .noSavedFollowUps
+            case .all, .applied: return .noMatchesShowAll
+            }
+        }
+        if !NativeSavedSearch.terms(query).isEmpty {
             return filter == .followUps ? .noFollowUpsMatch : .noMatchesClearQuery
         }
         return .noMatchesShowAll
@@ -210,22 +255,43 @@ struct NativeCopy {
         }
         return result
     }
+    /// Keep each Latin phrase in one isolate so multiword names retain their word order.
+    /// Only internal token punctuation is included; sentence punctuation stays outside.
+    /// This applies only to localized app-owned text, before inserting original payloads.
+    private func isolateLatinRuns(_ text: String) -> String {
+        // Join ordinary/nonbreaking spaces, but never placeholders, tabs or newlines.
+        let expression = try! NSRegularExpression(
+            pattern: #"[A-Za-z][A-Za-z0-9]*(?:[._+-][A-Za-z0-9]+)*(?:[ \u00A0\u202F]+[A-Za-z0-9]+(?:[._+-][A-Za-z0-9]+)*)*"#)
+        let matches = expression.matches(in: text, range: NSRange(text.startIndex..., in: text))
+        var result = text
+        for match in matches.reversed() {
+            guard let range = Range(match.range, in: result) else { continue }
+            let phrase = String(result[range])
+            result.replaceSubrange(range, with: "\u{2068}" + phrase + "\u{2069}")
+        }
+        return result
+    }
+
     func callAsFunction(_ text: String) -> String {
         guard isArabic else { return text }
-        if let direct = value(text) { return direct }
+        if let direct = value(text) { return isolateLatinRuns(direct) }
         guard text.utf16.count <= 12_000 else { return text }
         for template in Self.templates {
             guard let arguments = arguments(in: text, for: template), let translated = value(template.key) else { continue }
-            return interpolate(translated, arguments)
+            return interpolate(isolateLatinRuns(translated), arguments)
         }
         return text
+    }
+    func contextualLabel(_ key: String) -> String {
+        isArabic ? self(key) : value(key) ?? key
     }
     /// Typed labels and container captions are app copy; string payload fields stay original.
     func displayValue(_ value: ApplicationValue?) -> String {
         nativeDisplayValue(value, appCopy: { self($0) })
     }
     func format(_ key: String, _ arguments: [String]) -> String {
-        interpolate(isArabic ? value(key) ?? key : key, arguments)
+        let translated = isArabic ? value(key) ?? key : key
+        return interpolate(isArabic ? isolateLatinRuns(translated) : translated, arguments)
     }
     /// App errors only. Unknown details are preserved under a general localized prefix.
     func message(_ text: String) -> String {
@@ -277,6 +343,70 @@ struct NativeCopy {
         formatter.dateStyle = .medium
         formatter.timeStyle = includeTime ? .short : .none
         return formatter.string(from: date)
+    }
+
+    func postingAge(_ published: Date, now: Date = Date()) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Riyadh") ?? .gmt
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: published),
+                                          to: calendar.startOfDay(for: now)).day ?? -1
+        guard (0...30).contains(days) else { return date(published) }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = locale
+        formatter.dateTimeStyle = .named
+        return formatter.localizedString(from: DateComponents(day: -days))
+    }
+
+    func publishedExperience(_ fact: PublishedPostingExperience) -> String? {
+        guard !fact.value.isEmpty, fact.value.count <= 50 else { return nil }
+        // Earlier responses carried only the original value.
+        guard let quantity = fact.quantity, let unit = fact.unit else { return fact.value }
+        guard (0...99).contains(quantity), unit == "month" || unit == "year" else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = locale
+        let formatter = DateComponentsFormatter()
+        formatter.calendar = calendar
+        formatter.unitsStyle = .full
+        formatter.allowedUnits = unit == "year" ? .year : .month
+        formatter.zeroFormattingBehavior = .pad
+        func duration(_ number: Int) -> String? {
+            formatter.string(from: unit == "year" ? DateComponents(year: number) : DateComponents(month: number))
+        }
+        guard let lower = duration(quantity) else { return nil }
+        if let upper = fact.upperQuantity {
+            guard (quantity...99).contains(upper), fact.atLeast != true, let upperText = duration(upper) else { return nil }
+            if upper == quantity { return lower }
+            // Arabic singular and dual may omit the numeral. Retain the whole unit in that case.
+            let numbers = IntegerFormatStyle<Int>.number.locale(locale)
+            if upperText.contains(upper.formatted(numbers)) {
+                return format("{0} to {1}", [quantity.formatted(numbers), upperText])
+            }
+            return format("{0} – {1}", [lower, upperText])
+        }
+        return fact.atLeast == true ? format("{0} or more", [lower]) : lower
+    }
+
+    func publishedPay(_ pay: PublishedPostingPay?) -> String? {
+        guard let pay, pay.currency.count == 3,
+              pay.currency.utf8.allSatisfy({ (65...90).contains($0) }) else { return nil }
+        let number = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...3)).locale(locale)
+        let amounts = [pay.min, pay.max].compactMap { $0 }
+        guard !amounts.isEmpty, amounts.allSatisfy({ $0.isFinite && $0 >= 0 }) else { return nil }
+        let amount: String
+        switch (pay.min, pay.max) {
+        case let (lower?, upper?) where lower <= upper:
+            amount = lower == upper ? lower.formatted(number) :
+                format("{0}–{1}", [lower.formatted(number), upper.formatted(number)])
+        case let (lower?, nil): amount = format("From {0}", [lower.formatted(number)])
+        case let (nil, upper?): amount = format("Up to {0}", [upper.formatted(number)])
+        default: return nil
+        }
+        switch pay.interval {
+        case "hour": return format("{0} {1} per hour", [amount, pay.currency])
+        case "month": return format("{0} {1} per month", [amount, pay.currency])
+        case "year": return format("{0} {1} per year", [amount, pay.currency])
+        default: return nil
+        }
     }
 }
 

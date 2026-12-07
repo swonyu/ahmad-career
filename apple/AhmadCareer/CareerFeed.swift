@@ -309,12 +309,17 @@ enum CareerFeed {
 
     // Internal so the offline transport fixture can exercise the exact production byte cap.
     static func json(_ request: URLRequest, session: URLSession) async throws -> [String: Any] {
+        let data = try await responseData(request, session: session)
+        guard let value = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw FeedError.invalidResponse }
+        return value
+    }
+
+    static func responseData(_ request: URLRequest, session: URLSession, limit: Int = 8_000_000) async throws -> Data {
         let (bytes, response) = try await session.bytes(for: request)
         // Cancel rejected/oversized streams rather than buffering the entire response first.
         defer { bytes.task.cancel() }
         guard let http = response as? HTTPURLResponse else { throw FeedError.invalidResponse }
         guard (200..<300).contains(http.statusCode) else { throw FeedError.http(http.statusCode) }
-        let limit=8_000_000
         guard response.expectedContentLength<=limit else {throw FeedError.tooLarge}
         var data=Data()
         data.reserveCapacity(min(max(Int(response.expectedContentLength),0),limit))
@@ -323,8 +328,7 @@ enum CareerFeed {
             data.append(byte)
         }
         try Task.checkCancellation()
-        guard let value = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw FeedError.invalidResponse }
-        return value
+        return data
     }
 
     private enum FeedError: LocalizedError {

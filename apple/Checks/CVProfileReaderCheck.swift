@@ -1,10 +1,22 @@
 import AppKit
 import Foundation
+import ImageIO
 import PDFKit
 import Vision
 
 @main
 struct CVProfileReaderCheck {
+    static let linkedInFixture = """
+    Name: Ada Example
+    Email: ada@example.test
+    Top Skills
+    Swift, SQL
+    Experience
+    Quality Engineer at Example Systems
+    Education
+    Example University
+    """
+
     static func check(_ condition: @autoclosure () -> Bool, _ message: String) {
         precondition(condition(), message)
     }
@@ -53,8 +65,8 @@ struct CVProfileReaderCheck {
         return bytes as Data
     }
 
-    static func scanPDF(_ lines: [String]) -> Data {
-        let image = NSImage(size: NSSize(width: 1200, height: 1600), flipped: false) { rect in
+    static func scanImage(_ lines: [String]) -> NSImage {
+        NSImage(size: NSSize(width: 1200, height: 1600), flipped: false) { rect in
             NSColor.white.setFill(); rect.fill()
             let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 44), .foregroundColor: NSColor.black]
             for (index, line) in lines.enumerated() {
@@ -62,8 +74,30 @@ struct CVProfileReaderCheck {
             }
             return true
         }
+    }
+
+    static func tiffPages(_ pages: [[String]]) -> Data {
+        let output = CFDataCreateMutable(nil, 0)!
+        let destination = CGImageDestinationCreateWithData(output, "public.tiff" as CFString, pages.count, nil)!
+        for lines in pages {
+            let source: NSImage
+            if lines.isEmpty {
+                source = NSImage(size: NSSize(width: 32, height: 32), flipped: false) { rect in
+                    NSColor.white.setFill(); rect.fill(); return true
+                }
+            } else {
+                source = scanImage(lines)
+            }
+            let options = [kCGImagePropertyTIFFDictionary: [kCGImagePropertyTIFFCompression: 5]] as CFDictionary
+            CGImageDestinationAddImage(destination, source.cgImage(forProposedRect: nil, context: nil, hints: nil)!, options)
+        }
+        check(CGImageDestinationFinalize(destination), "Synthetic multi-page TIFF is valid")
+        return output as Data
+    }
+
+    static func scanPDF(_ lines: [String]) -> Data {
         let document = PDFDocument()
-        document.insert(PDFPage(image: image)!, at: 0)
+        document.insert(PDFPage(image: scanImage(lines))!, at: 0)
         return document.dataRepresentation()!
     }
 
@@ -97,7 +131,347 @@ struct CVProfileReaderCheck {
         try checkProfile(nil)
     }
 
-    static func main() throws {
+    static func checkGroundedAppleAutofill() throws {
+        let source = CVProfileSuggestions(text: """
+        Nora Example
+        Email: nora.work@example.test
+        Delivery toolkit
+        I use Swift, SQL and VoiceOver every week.
+        References
+        Morgan Vendor knows Kotlin
+        """, fingerprint: "grounded")
+        let line = source.appleSourceLines.firstIndex { $0.contains("VoiceOver") }! + 1
+        let merged = source.addingVerifiedAppleQuotes([
+            ("skills", line, "VoiceOver"), ("skills", line, "Kotlin"),
+            ("skills", line, "Voice"),
+            ("city", 0, "Riyadh"), ("city", 1, "Nora Example"),
+            ("skills", line, "I use Swift, SQL and VoiceOver every week."),
+            ("fullName", 1, "Morgan Vendor")
+        ])
+        check(merged.values[.skills]?.contains("VoiceOver") == true && merged.values[.skills]?.contains("Kotlin") == false,
+              "Apple skill suggestions must be complete words quoted from the numbered CV line")
+        check(merged.values[.skills]?.contains("Voice") == true && merged.values[.skills] != "Voice" && merged.values[.city] == nil
+              && merged.values[.email] == source.values[.email] && merged.sections == source.sections,
+              "Unverified words, line numbers and contact changes cannot overwrite the original PDF evidence")
+        check(!source.appleSourceLines.contains(where: { $0.contains("Morgan Vendor") }), "References stay out of the Apple Intelligence input")
+        check(!source.appleSourceLines.contains(where: { $0.contains("@") }), "Contact e-mails are parsed separately from Apple Intelligence")
+        for text in [
+            "Nora Example\nEmail: nora@example.test\nLocation: Paris, France\nCountry: Saudi Arabia",
+            "Nora Example\nEmail: nora@example.test\nEmployment History\nCity: Paris\nCountry: France"
+        ] {
+            let profile = CVProfileSuggestions(text: text, fingerprint: "fictional-location")
+            let line = profile.appleSourceLines.firstIndex { $0.contains("Paris") }! + 1
+            let enriched = profile.addingVerifiedAppleQuotes([("city", line, "Paris")])
+            check(enriched.values[.city] == nil && enriched.values[.country] == nil
+                  && enriched.values[.email] == "nora@example.test",
+                  "CV review excludes conflicting applicant locations and employer cities, including Apple quotes")
+        }
+        let locationQuote = CVProfileSuggestions(text: "Nora Example\nBased in Riyadh\nEmail: nora@example.test",
+                                                 fingerprint: "fictional-location-quote")
+        let locationLine = locationQuote.appleSourceLines.firstIndex(of: "Based in Riyadh")! + 1
+        check(locationQuote.addingVerifiedAppleQuotes([("city", locationLine, "Riyadh")]).values[.city] == "Riyadh",
+              "an exact model quote still fills a city from the applicant's contact header")
+
+        var draft = PhoneApplicationProfile()
+        draft.firstName = "Ada"; draft.email = "ada@example.test"; draft.headline = "Saved headline"
+        try draft.selectResume(textPDF("Name: Ada Example\nEmail: ada@example.test"), filename: "CV.pdf")
+        let linkedin = CVProfileSuggestions(text: linkedInFixture, fingerprint: "separate-source")
+        let combined = linkedin.fillingFromLinkedInExport(into: draft)!
+        check(combined.resumeData == draft.resumeData && combined.resumeSHA256 == draft.resumeSHA256
+              && combined.headline == draft.headline, "A LinkedIn export cannot change the CV or override existing fields")
+        check(combined.skills.contains("Swift") && combined.linkedInSections.contains { $0.title == "Experience" },
+              "LinkedIn fills skills and retains work history in a distinct local record")
+        draft.email = "someone-else@example.test"
+        check(linkedin.fillingFromLinkedInExport(into: draft) == nil, "A conflicting LinkedIn email cannot adopt profile fields")
+    }
+
+    private static func checkMarkdownCVs() {
+        let fixtures: [(String, String, String, String, String?)] = [
+            ("English", """
+            # Fictional Candidate
+            **Professional headline: Software Engineer**
+            **City: Riyadh**
+            **Country: Saudi Arabia**
+            """, "Software Engineer", "Riyadh", nil),
+            ("Arabic", """
+            # ليان مثال
+            **المسمى الوظيفي: مهندسة برمجيات**
+            **المدينة: الرياض**
+            **الدولة: السعودية**
+            """, "مهندسة برمجيات", "الرياض", nil),
+            ("Mixed", """
+            # Fictional Applicant
+            **المسمى الوظيفي:** Data Analyst
+            __City__: Jeddah
+            **الدولة: Saudi Arabia**
+            Email: fictional.applicant@example.test
+            """, "Data Analyst", "Jeddah", "fictional.applicant@example.test")
+        ]
+        let references = """
+        ## Projects
+        Built C# tools with a method named __init__.
+        ## References ##
+        Full name: Rowan Referee
+        Professional headline: Reference Coordinator
+        City: London
+        Country: United Kingdom
+        Email: rowan.referee@example.test
+        Phone: +44 20 7946 0123
+        Target roles: Reference Coordinator
+        """
+        var failures: [String] = []
+        for (label, markdown, title, city, email) in fixtures {
+            let parsed = CVProfileSuggestions(text: markdown + "\n\n" + references, fingerprint: "fictional-md-\(label)")
+            let values = parsed.values
+            let search = CVProfileReader.jobSearchProfile(from: parsed)
+            if search.headline != title || search.city != city || search.country != "SA"
+                || ![search.targetRoles, search.firstName, search.lastName, search.email, search.phone, search.linkedin].allSatisfy(\.isEmpty)
+                || !search.cvSections.isEmpty || search.resumeData != nil {
+                failures.append("\(label) prepared a search with the wrong role, location or private values")
+            }
+            if !parsed.sections.contains(where: { $0.text.contains("Built C# tools with a method named __init__.") })
+                || !parsed.sections.contains(where: { $0.text.contains(markdown.components(separatedBy: .newlines)[1]) }) {
+                failures.append("\(label) changed the original CV text retained for review")
+            }
+            if values[.headline] != title || values[.city] != city || values[.country] != "SA" {
+                failures.append("\(label) role/location: got \(String(describing: values[.headline])), \(String(describing: values[.city])), \(String(describing: values[.country]))")
+            }
+            if values[.targetRoles] != nil || values[.email] != email || values[.phone] != nil
+                || values[.firstName] == "Rowan" || values[.lastName] == "Referee" {
+                failures.append("\(label) references changed the candidate contact or role evidence")
+            }
+        }
+        for failure in failures { print("FAIL Markdown CV: \(failure)") }
+        guard failures.isEmpty else { exit(1) }
+        print("PASS Markdown CV title, city, country and reference separation in English, Arabic and mixed text")
+    }
+
+    private static func checkOrdinaryCVOccupations() async {
+        checkSearchEvidenceLayouts()
+        let occupations = ["Legal Counsel", "Fitness Trainer", "Accountant", "Software Engineer", "Chef",
+                           "محاسبة", "مهندسة برمجيات", "ممثل خدمة العملاء", "طاه", "مستشار إداري", "مستشارة إدارية"]
+        var failures: [String] = []
+        for occupation in occupations {
+            let arabic = occupation.first?.isASCII == false
+            let name = arabic ? "ندى مثال" : "Avery Example"
+            let contact = arabic ? "المدينة: الرياض\nالبريد: ordinary@example.test"
+                : "City: Riyadh\nEmail: ordinary@example.test"
+            let employment = arabic ? "الخبرة العملية\n\(occupation) | شركة مثال | ٢٠٢١–٢٠٢٤"
+                : "Work Experience\n\(occupation) at Example Systems | 2021–2024"
+            let workSection = arabic ? "الخبرة" : "Work Experience"
+            let employer = arabic ? "شركة مثال" : "Example Gulf Services"
+            let projectSection = arabic ? "المهارات\nالمشاريع" : "Projects"
+            let surname = arabic ? "الاسم الكامل: ندى \(occupation)" : "Name: Avery \(occupation)"
+            let references = arabic ? "المراجع\nريم مثال\n\(occupation)" : "References\nRowan Example\n\(occupation)"
+            let unrelated = arabic ? "المشاريع\nأرسلت سجلات المشروع إلى \(occupation)."
+                : "Projects\nWe routed records to the \(occupation)."
+            let cases: [(String, String, String?)] = [
+                ("title first", [occupation, contact].joined(separator: "\n"), occupation),
+                ("title beneath labeled identity", [arabic ? "الاسم: ندى مثال" : "Name: Avery Example", occupation, contact].joined(separator: "\n"), occupation),
+                ("header", [name, occupation, contact].joined(separator: "\n"), occupation),
+                ("single employment", [name, contact, employment].joined(separator: "\n"), occupation),
+                ("bulleted employment", [name, contact, workSection, "• \(occupation) | \(employer)"].joined(separator: "\n"), occupation),
+                ("surname only", [surname, contact].joined(separator: "\n"), nil),
+                ("referee title", [name, contact, references].joined(separator: "\n"), nil),
+                ("bulleted referee title", [name, contact, references.replacingOccurrences(of: "\n\(occupation)", with: "\n• \(occupation)")].joined(separator: "\n"), nil),
+                ("unrelated body sentence", [name, contact, unrelated].joined(separator: "\n"), nil),
+                ("plain project entry", [name, contact, projectSection, occupation].joined(separator: "\n"), nil),
+                ("bulleted project entry", [name, contact, projectSection, "• \(occupation)"].joined(separator: "\n"), nil)
+            ]
+            for (label, text, expected) in cases {
+                let suggestions = CVProfileSuggestions(text: text, fingerprint: "fictional-ordinary-occupation")
+                let profile = CVProfileReader.jobSearchProfile(from: suggestions)
+                let roles = profile.targetRoleShortcuts + (profile.headline.isEmpty ? [] : [profile.headline])
+                let matched = expected.map { roles.first == $0 } ?? roles.isEmpty
+                if !matched {
+                    failures.append("\(occupation) / \(label): expected \(expected?.debugDescription ?? "no role"), got \(roles)")
+                }
+            }
+        }
+        for decoy in ["أرسلت السجلات إلى مستشار إداري", "نسقت الاجتماعات مع مستشارة إدارية"] {
+            let text = "ندى مثال\nالخبرة العملية\n" + decoy
+            let suggestions = CVProfileSuggestions(text: text, fingerprint: "fictional-third-party-consultant")
+            if !CVProfileReader.jobSearchProfile(from: suggestions).headline.isEmpty {
+                failures.append("Third-party consultant mentioned in a work duty was treated as the applicant’s title")
+            }
+        }
+        for failure in failures { print("FAIL ordinary CV: \(failure)") }
+        guard failures.isEmpty else { exit(1) }
+        let bulletedWork: [(heading: String, row: String, role: String)] = [
+            ("Work Experience", "- Accountant | Example Gulf Services", "Accountant"),
+            ("Work Experience", "▪ Software Engineer | Example Gulf Services | 2021–Present", "Software Engineer"),
+            ("الخبرة العملية", "◦ مهندسة برمجيات | شركة مثال | ٢٠٢١–حتى الآن", "مهندسة برمجيات"),
+            ("Work Experience", "● Software Engineer | Example Gulf Services", "Software Engineer"),
+            ("Work Experience", "* Software Engineer | Example Gulf Services", "Software Engineer")
+        ]
+        for entry in bulletedWork {
+            let details = CVProfileSuggestions(text: "\(entry.heading)\n\(entry.row)",
+                                               fingerprint: "fictional-bulleted-work")
+            check(CVProfileReader.jobSearchProfile(from: details).headline == entry.role
+                && details.sections.contains { $0.text == entry.row },
+                  "The bullet on \(entry.row.debugDescription) must preserve both the search role and the printed row")
+        }
+        let nonWork = CVProfileSuggestions(
+            text: "Projects\n▪ Software Engineer | Example Gulf Services\nالمراجع\n◦ مهندسة برمجيات | شركة مثال",
+            fingerprint: "fictional-bulleted-project-and-reference")
+        check(CVProfileReader.jobSearchProfile(from: nonWork).headline.isEmpty,
+              "A bullet must not promote a project or reference role to an applicant title")
+        let degree = CVProfileSuggestions(text: "Name: Avery Accountant\nEducation\nBachelor of Science in Computer Science",
+                                           fingerprint: "fictional-education-role")
+        check(CVProfileReader.jobSearchProfile(from: degree).headline == "Computer Science",
+              "A named degree field stays searchable when no professional title is given")
+        for role in ["منسقة لوجستيات", "معلم رياضيات", "مشرفة موقع", "مشرف مبيعات التجزئة", "منسق أبحاث سريرية",
+                     "مشرف مخزون", "ممرضة", "محاسبة", "Accountant"] {
+            let history = "Work Experience\n• \(role) | Example Group | 2022–2025\nRecruitment Specialist | Example Group | 2019–2021"
+            let decoy = "Name: Avery \(role)\nProjects\n\(role) | Example Group"
+            let cases = [(history, role), (decoy, ""), ("Headline: Data Analyst\n" + history, "Data Analyst")]
+            for (text, expected) in cases {
+                let details = CVProfileSuggestions(text: text, fingerprint: "fictional-work-role")
+                check(CVProfileReader.jobSearchProfile(from: details).headline == expected,
+                      "Expected search headline \(expected.debugDescription) for fictional CV \(text.debugDescription)")
+            }
+        }
+        let requested = CVProfileSuggestions(text: "Target roles: Software Engineer\nWork Experience\nAccountant",
+                                             fingerprint: "fictional-explicit-target")
+        check(CVProfileReader.jobSearchProfile(from: requested).targetRoleShortcuts == ["Software Engineer"],
+              "An inferred work title keeps the candidate's stated target roles intact")
+        let mention = CVProfileSuggestions(text: "الخبرة العملية\nأرسلت السجلات إلى منسقة لوجستيات",
+                                           fingerprint: "fictional-third-party-occupation")
+        check(CVProfileReader.jobSearchProfile(from: mention).headline.isEmpty,
+              "A coordinator mentioned inside an Arabic work sentence is not a coordinator title at the start of the row")
+        for decoy in ["Worked with Accountant", "We routed records to the Accountant.", "Name: Avery Accountant"] {
+            let cv = CVProfileSuggestions(text: "Work Experience\n\(decoy)\nExample Group | Software Engineer | 2020–2024",
+                                          fingerprint: "fictional-employer-first")
+            check(CVProfileReader.jobSearchProfile(from: cv).headline == "Software Engineer",
+                  "A work duty or contact field cannot outrank a genuine employer-first job row: \(decoy)")
+        }
+        let imported = await CVProfileReader.importForJobSearch(pdfBytes: textPDF("""
+            Avery Accountant
+            Email: avery.accountant@example.test
+            Projects
+            We routed records to the Accountant.
+            """), locale: Locale(identifier: "en"), useAppleIntelligence: false)
+        check(!imported.isPartial && imported.suggestions?.values[.lastName] == "Accountant"
+            && imported.searchProfile.headline.isEmpty && imported.searchProfile.targetRoleShortcuts.isEmpty,
+              "A readable PDF preserves the candidate's surname without using it or their project prose to find jobs")
+        for (cv, row, quote, expected): (String, String, String, String?) in [
+            ("Accountant | Tax operations", "Accountant | Tax operations", "Accountant", "Accountant"),
+            ("مهندسة برمجيات", "مهندسة برمجيات", "مهندسة برمجيات", "مهندسة برمجيات"),
+            ("Name: Avery Accountant", "Name: Avery Accountant", "Accountant", nil),
+            ("Avery Accountant\nEmail: avery.accountant@example.test", "Avery Accountant", "Avery Accountant", nil),
+            ("Projects\nWe routed records to the Accountant.", "We routed records to the Accountant.", "Accountant", nil),
+            ("مهندسة برمجيات\nالمشاريع\nمهندسة برمجيات", "مهندسة برمجيات", "مهندسة برمجيات", nil)
+        ] {
+            let source = CVProfileSuggestions(text: cv, fingerprint: "fictional-headline-quote")
+            let index = source.appleSourceLines.lastIndex(of: row)!
+            let enriched = source.addingVerifiedAppleQuotes([("headline", index + 1, quote)])
+            check(source.values[.headline] == nil && enriched.values[.headline] == expected,
+                  "An Apple headline quote must come from the applicant's own headline row: \(row)")
+        }
+        print("PASS ordinary CV occupation headers, education, work history and unrelated text")
+    }
+
+    private static func checkSearchEvidenceLayouts() {
+        let spacedSummary = CVProfileSuggestions(text: """
+            Full name: Nora Example
+            City: Riyadh
+            Country: Saudi Arabia
+            Email: nora@example.test
+            Summary    Contacted a former manager at manager@example.test.
+            Exampleville, US
+            """, fingerprint: "fictional-spaced-summary")
+        check(spacedSummary.values[.city] == "Riyadh" && spacedSummary.values[.country] == "SA"
+            && spacedSummary.values[.email] == "nora@example.test",
+              "A space-separated summary heading ends applicant contact before body locations and emails")
+        let arabicSummary = CVProfileSuggestions(text: """
+            الاسم الكامل: ندى مثال
+            المدينة: الرياض
+            الدولة: السعودية
+            الملخص    نبذة مهنية خيالية.
+            جدة، السعودية
+            """, fingerprint: "fictional-arabic-spaced-summary")
+        check(arabicSummary.values[.city] == "الرياض" && arabicSummary.values[.country] == "SA",
+              "A spaced Arabic summary does not replace the applicant's stated city")
+        let profile = CVProfileSuggestions(text: "Profile\nFull name: Avery Example\nEmail: avery@example.test\nProfessional headline: Systems Analyst",
+                                           fingerprint: "fictional-labeled-profile-section")
+        check(profile.values[.firstName] == "Avery" && profile.values[.email] == "avery@example.test"
+            && profile.values[.headline] == "Systems Analyst", "A Profile section can introduce the candidate's own header")
+        let job = "**• منسقة لوجستيات | شركة مثال | ٢٠٢٣–الآن**"
+        let markdown = CVProfileSuggestions(text: "## الخبرة العملية ##\n\(job)\n## المراجع ##\n**ممرضة**",
+                                             fingerprint: "fictional-markdown-job")
+        check(CVProfileReader.jobSearchProfile(from: markdown).headline == "منسقة لوجستيات"
+            && markdown.sections.first?.text == job, "Markdown work evidence retains its printed spelling in review")
+        let arabic = CVProfileSuggestions(text: "الاسم: مها مثال\nالمدينة: الرياض\nالدولة: السعودية\nالمسمى الوظيفي:\nمحلل مالي",
+                                          fingerprint: "fictional-wrapped-title-city")
+        let location = CVProfileReader.jobSearchProfile(from: arabic)
+        check(location.headline == "محلل مالي" && location.city == "الرياض" && location.country == "SA",
+              "An Arabic headline on the next line keeps the separately labeled residence")
+        let mali = CVProfileSuggestions(text: "الاسم: مها مثال\nالموقع: باماكو، مالي\nالمسمى الوظيفي:\nمحلل مالي",
+                                        fingerprint: "fictional-wrapped-title-mali")
+        let maliProfile = CVProfileReader.jobSearchProfile(from: mali)
+        check(maliProfile.headline == "محلل مالي" && maliProfile.city == "باماكو" && maliProfile.country == "ML",
+              "Mali remains a valid country on the candidate's location line")
+        let oldest = "Accountant | Example Group | 2012–2016"
+        let cases = [
+            ("Professional headline:\nDirector of Operations\nWork Experience\n\(oldest)", "Director of Operations"),
+            ("Headline:\nProjects\nSoftware Engineer", ""),
+            ("Headline:\nWe routed records to the Accountant", ""),
+            ("Education\n**Bachelor in**\n**Computer Science**", "Computer Science"),
+            ("التعليم\nبكالوريوس في\nعلوم الحاسب", "علوم الحاسب"),
+            ("Education\nBachelor in\nProjects\nData Analysis", ""),
+            ("Education\nBachelor in\nCity: Riyadh", ""),
+            ("Work Experience\n\(oldest)\nSoftware Engineer | Example Group | 2021–Present", "Software Engineer"),
+            ("الخبرة العملية\n\(oldest)\nممرضة | شركة مثال | ٢٠٢٣–حتى الآن", "ممرضة"),
+            ("Work Experience\nAccountant | Example Group\n2012–2016\nSoftware Engineer | Example Group\n2021–Present", "Software Engineer"),
+            ("الخبرة العملية\nمحاسبة | شركة مثال\n٢٠١٢–٢٠١٦\nممرضة | شركة مثال\n٢٠٢٣–حتى الآن", "ممرضة"),
+            ("Work Experience\n\(oldest)\nSoftware Engineer | Example Group\nCustomer project 2021–Present", "Accountant"),
+            ("Work Experience\n\(oldest)\nSoftware Engineer | Example Group | 2018–2020\n2021–Present", "Accountant"),
+            ("Work Experience\n\(oldest)\nSoftware Engineer | Example Group\nProjects\n2021–Present", "Accountant"),
+            ("Work Experience\n\(oldest)\nSoftware Engineer | Present Technologies | 2018–2020", "Accountant"),
+            ("Work Experience\n\(oldest)\nProjects\nSoftware Engineer | Example Group | 2021–Present", "Accountant")
+        ]
+        for (text, expected) in cases {
+            let source = CVProfileSuggestions(text: text, fingerprint: "fictional-search-layout")
+            check(CVProfileReader.jobSearchProfile(from: source).headline == expected,
+                  "Expected \(expected.debugDescription) for fictional CV \(text.debugDescription)")
+        }
+        let education = "Diploma in Network Support\nUniversity coursework in Computer Systems, no degree completed"
+        let noDegree = CVProfileSuggestions(
+            text: "Work Experience\n\(oldest)\nSoftware Engineer | Example Group\n2021–Present\nEducation\n\(education)",
+            fingerprint: "fictional-diploma-and-coursework")
+        let search = CVProfileReader.jobSearchProfile(from: noDegree)
+        check(search.headline == "Software Engineer" && search.targetRoleShortcuts.isEmpty
+            && noDegree.sections.filter { $0.title == "Education" }.map(\.text) == [education],
+              "A diploma and unfinished coursework stay as written while current work drives the search")
+    }
+
+    static func main() async throws {
+        if CommandLine.arguments == [CommandLine.arguments[0], "--image-pages-only"] {
+            checkImagePages()
+            return
+        }
+        if CommandLine.arguments == [CommandLine.arguments[0], "--public-links-only"] {
+            checkPublicLinksAfterInlineSkills()
+            return
+        }
+        if CommandLine.arguments == [CommandLine.arguments[0], "--ordinary-cv-occupations-only"] {
+            await checkOrdinaryCVOccupations()
+            return
+        }
+        if CommandLine.arguments == [CommandLine.arguments[0], "--markdown-cv-only"] {
+            checkMarkdownCVs()
+            return
+        }
+        if CommandLine.arguments == [CommandLine.arguments[0], "--apple-intelligence-smoke"] {
+            let data = textPDF("Name: Nora Example\nEmail: nora@example.test\nI use Swift and VoiceOver every week.")
+            let result = await CVProfileReader.inspectForAutofill(data, fingerprint: "apple-smoke", locale: Locale(identifier: "en-US"), useAppleIntelligence: true)
+            guard case .suggestions(let profile, _) = result.outcome else { preconditionFailure("The synthetic PDF did not parse") }
+            let skills = MobileApplicationPolicy.profileListItems(profile.values[.skills] ?? "")
+            print("Apple Intelligence: \(result.appleStatus.rawValue). Synthetic skills: \(skills).")
+            guard result.usedAppleIntelligence, skills.contains("Swift"), profile.values[.city] == nil else { exit(1) }
+            return
+        }
+        try checkGroundedAppleAutofill()
         try checkLinkedInAnnotation()
         for availability in [" · On-site, hybrid or remote", " — Available Full-Time (On-Site, Hybrid, or Remote)"] {
             let header = CVProfileSuggestions(text: "Nora Example\nJeddah, Saudi Arabia (Saudi National)" + availability + "\nnora@example.test",
@@ -189,21 +563,138 @@ struct CVProfileReaderCheck {
             PROFESSIONAL EXPERIENCE
             Workshop lead | Fictional Gallery
             """
+        if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--emit-search-formats" {
+            let folder = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
+            let lines = ["Ada Example", "Professional headline: Software Engineer", "City: Riyadh"]
+            let text = lines.joined(separator: "\n")
+            let attributed = NSAttributedString(string: text)
+            let docx = try attributed.data(from: NSRange(location: 0, length: attributed.length),
+                                           documentAttributes: [.documentType: NSAttributedString.DocumentType.officeOpenXML])
+            try docx.write(to: folder.appendingPathComponent("CV-Word.docx"), options: .withoutOverwriting)
+            let image = scanImage(lines)
+            guard let tiff = image.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
+            else { throw CocoaError(.fileWriteUnknown) }
+            try png.write(to: folder.appendingPathComponent("CV-Photo.png"), options: .withoutOverwriting)
+            let twoPage = tiffPages([
+                ["Full name: Ada Example", "Email: ada@example.test"],
+                ["Professional headline: Software Engineer", "City: Riyadh"]
+            ])
+            check(twoPage.count <= MobileApplicationPolicy.maximumSearchCVBytes, "The two-page TIFF fits the search CV limit")
+            try twoPage.write(to: folder.appendingPathComponent("CV-Photo-Two-Pages.tiff"), options: .withoutOverwriting)
+            try Data(text.utf8).write(to: folder.appendingPathComponent("CV-Text.txt"), options: .withoutOverwriting)
+            return
+        }
+        if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--emit-home-import-files" {
+            let folder = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
+            let role = textPDF("Full name: Ada Example\nEmail: ada@example.test\nTarget roles: Software Engineer\nCity: Riyadh")
+            let filler = (1...12).map { textPDF("Synthetic page \($0) with readable text and no profile claims") }
+            func paginated(_ pages: [Data]) -> Data {
+                let result = PDFDocument()
+                for data in pages { result.insert(PDFDocument(data: data)!.page(at: 0)!, at: result.pageCount) }
+                return result.dataRepresentation()!
+            }
+            let malformed = Data("%PDF-1.4\nNo objects or trailer\n".utf8)
+            check(PDFDocument(data: malformed) == nil, "malformed fixture must fail PDFKit parsing")
+            let locked = PDFDocument(data: role)!.dataRepresentation(options: [
+                PDFDocumentWriteOption.userPasswordOption: "synthetic-CV-user-password",
+                PDFDocumentWriteOption.ownerPasswordOption: "synthetic-CV-owner-password"
+            ])!
+            check(PDFDocument(data: locked)?.isLocked == true, "encrypted fixture requires its user password")
+            let markdown = """
+            # Fictional Candidate
+            **Professional headline: Software Engineer**
+            **المدينة: الرياض**
+            **Country: Saudi Arabia**
+            **Email: candidate@example.test**
+
+            ## References
+            Professional headline: Reference Coordinator
+            City: London
+            Country: United Kingdom
+            Email: referee@example.test
+            """
+            let fixtures = [
+                ("CV-Home-Mixed.md", Data(markdown.utf8)),
+                ("CV-Home-Structured.pdf", role),
+                ("CV-Home-Bulleted-Experience.pdf", renderedTextPDF(
+                    "Name: Ada Example\nEmail: ada@example.test\nCity: Riyadh\nWork Experience\n• Software Engineer | Example Gulf Services")),
+                ("CV-Home-Bulleted-Experience-Arabic.txt", Data(
+                    "الاسم: مها مثال\nالمدينة: الرياض\nالخبرة\n• مهندسة برمجيات | شركة مثال".utf8)),
+                ("CV-Home-Accountant.pdf", textPDF("Full name: Ada Example\nEmail: ada@example.test\nTarget roles: Accountant\nCity: Riyadh")),
+                ("CV-Home-Partial.pdf", paginated([role] + filler)),
+                ("CV-Home-Role-On-Page-13.pdf", paginated(filler + [role])),
+                ("CV-Home-Blank.pdf", textPDF("")),
+                ("CV-Home-Malformed.pdf", malformed),
+                ("CV-Home-Locked.pdf", locked),
+                ("CV-Home-Different-Identity.pdf", textPDF("Full name: Eli Example\nEmail: eli@example.test\nTarget roles: Software Engineer")),
+                ("CV-Home-Arabic-Scan.pdf", scanPDF(["مها مثال", "المسميات المستهدفة: محاسب تمهير", "المدينة: الرياض", "Email: scan@example.test"]))
+            ]
+            for (name, data) in fixtures { try data.write(to: folder.appendingPathComponent(name), options: .withoutOverwriting) }
+            return
+        }
+        if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--emit-publication-boundary-file" {
+            let folder = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
+            try renderedTextPDF("ليان مثال\nالبريد الإلكتروني: publication@example.test\nالمدينة: الرياض\nالمسميات المستهدفة\nمهندس برمجيات")
+                .write(to: folder.appendingPathComponent("CV-Reader-Publication-Ar.pdf"), options: .withoutOverwriting)
+            return
+        }
         if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--emit-files" {
             let folder = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try a.write(to: folder.appendingPathComponent("CV-Reader-A.pdf"), options: .withoutOverwriting)
             try b.write(to: folder.appendingPathComponent("CV-Reader-B.pdf"), options: .withoutOverwriting)
+            let submitted = b + Data("\n% CV preview fixture A\n".utf8)
+            let alternate = b + Data("\n% CV preview fixture B\n".utf8)
+            try submitted.write(to: folder.appendingPathComponent("CV-Reader-Review.pdf"), options: .withoutOverwriting)
+            try submitted.write(to: folder.appendingPathComponent("CV-Reader-Review-copy.pdf"), options: .withoutOverwriting)
+            try alternate.write(to: folder.appendingPathComponent("CV-Reader-Review-alternate.pdf"), options: .withoutOverwriting)
             try realistic.write(to: folder.appendingPathComponent("CV-Reader-Realistic.pdf"), options: .withoutOverwriting)
+            try textPDF("Full name: Luc Example\nEmail: luc@example.test\nLocation: Paris, France")
+                .write(to: folder.appendingPathComponent("CV-Reader-Paris.pdf"), options: .withoutOverwriting)
             try textPDF(laterContactNativeText).write(to: folder.appendingPathComponent("CV-Reader-Later-Contact.pdf"), options: .withoutOverwriting)
             try textPDF(wrappedExpertiseText).write(to: folder.appendingPathComponent("CV-Reader-Expertise.pdf"), options: .withoutOverwriting)
             try textPDF(physicalToolLinesText).write(to: folder.appendingPathComponent("CV-Reader-Tools-Lines.pdf"), options: .withoutOverwriting)
+            try textPDF(linkedInFixture).write(to: folder.appendingPathComponent("CV-Reader-LinkedIn.pdf"), options: .withoutOverwriting)
             try scanPDF(["المدينة: الرياض", "البريد: arabic@example.test"])
                 .write(to: folder.appendingPathComponent("CV-Reader-Scan.pdf"), options: .withoutOverwriting)
+            try renderedTextPDF("Name: Example Applicant\nCity: Riyadh\nTarget roles\nAccountant — Tamheer")
+                .write(to: folder.appendingPathComponent("CV-Reader-Tamheer.pdf"), options: .withoutOverwriting)
+            try renderedTextPDF("Name: Example Applicant\nCity: Riyadh\nالمسميات المستهدفة\nمحاسب – تمهير")
+                .write(to: folder.appendingPathComponent("CV-Reader-Tamheer-Ar.pdf"), options: .withoutOverwriting)
             print("Synthetic text and scan-only PDF fixtures created")
             return
         }
+        checkMarkdownCVs()
+        await checkOrdinaryCVOccupations()
         check(PDFDocument(data: a)?.page(at: 0)?.string?.contains("ada@example.test") == true, "real PDFKit text document")
+        for (text, expected) in [
+            ("Target roles\nAccountant — Tamheer", "Accountant Tamheer"),
+            ("Job title: Tamheer Program — Accountant", "Tamheer Program Accountant"),
+            ("Target roles\nAccountant (Co-op)", "Accountant Co-op"),
+            ("Job title: Accountant — Example Employer", "Accountant")
+        ] {
+            let input = renderedTextPDF("Name: Example Applicant\nCity: Riyadh\n" + text)
+            let imported = await CVProfileReader.jobSearchProfile(input, locale: Locale(identifier: "en_SA"),
+                                                                  useAppleIntelligence: false)
+            check((imported.targetRoleShortcuts.first ?? imported.headline) == expected &&
+                  imported.firstName.isEmpty && imported.email.isEmpty,
+                  "The automatic search keeps a labeled program next to its occupation and excludes unrelated text")
+        }
+        let programArabic = renderedTextPDF("Name: Example Applicant\nCity: Riyadh\nالمسميات المستهدفة\nمحاسب – تمهير")
+        check(CVProfileReader.hasCorruptArabicTextLayer(#"اﻟﻤﺴﻤٮ.ﺎت اﻟﻤﺴٮ&ﻬﺪڡ" ﺔ ﻣﺤﺎﺳﺐ – ٮ&ﻤﻬٮ.ﺮ"#),
+              "ASCII punctuation attached to dotless glyphs identifies a damaged Arabic PDF text layer")
+        let programImport = await CVProfileReader.importForJobSearch(pdfBytes: programArabic, locale: Locale(identifier: "ar_SA"),
+                                                                    useAppleIntelligence: false)
+        let programProfile = programImport.searchProfile
+        let programRole = programProfile.targetRoleShortcuts.first ?? programProfile.headline
+        let recoveredProgram = programRole.contains("محاسب") && programRole.contains("تمهير")
+        if !recoveredProgram {
+            let repeatRead = CVProfileReader.inspect(programArabic, fingerprint: "fictional-arabic-program")
+            let pageText = PDFDocument(data: programArabic)?.page(at: 0)?.string ?? ""
+            let languages = (try? VNRecognizeTextRequest().supportedRecognitionLanguages()) ?? []
+            FileHandle.standardError.write(Data("Arabic Vision fixture: role=\(programRole.debugDescription), partial=\(programImport.isPartial), pdfText=\(pageText.debugDescription), languages=\(languages), repeatCoverage=\(repeatRead.coverage.limitations), repeatOCRPages=\(repeatRead.coverage.ocrPages)\n".utf8))
+        }
+        check(recoveredProgram, "Vision recovers enough Arabic role evidence for the automatic search")
         var initial = PhoneApplicationProfile()
         try initial.selectResume(a, filename: "A.pdf")
         let first: CVProfileSuggestions
@@ -1165,7 +1656,8 @@ struct CVProfileReaderCheck {
               "repeated Latin glyphs inside shaped Arabic words signal a damaged PDF text layer")
         check(!CVProfileReader.hasCorruptArabicTextLayer("ﻣﻨﻰ ﻣﺜﺎﻝ\nاﻟﻤﻮﻗﻊ: اﻟﺮﻳﺎﺽ | اﻟﺒﺮﻳﺪ: testing@example.test")
               && !CVProfileReader.hasCorruptArabicTextLayer("الموقع: الرياض | الجوال: ٠٥٠ ١٢٣ ٤٥٦٧ | البريد: testing@example.test")
-              && !CVProfileReader.hasCorruptArabicTextLayer("ﻣﻨﻰ ﻣﺜﺎﻝ\nمهندسAبيانات"),
+              && !CVProfileReader.hasCorruptArabicTextLayer("ﻣﻨﻰ ﻣﺜﺎﻝ\nمهندسAبيانات")
+              && !CVProfileReader.hasCorruptArabicTextLayer("ﻣﻨﻰ ﻣﺜﺎﻝ\nاﻟﺮﻳﺎﺽ/ﺟﺪة واﻟﺮﻳﺎﺽ/ﺟﺪة"),
               "valid shaped Arabic, bilingual contact details and one mixed token do not warn")
         let saudiBarePhone = CVProfileSuggestions(text: "Muna Lab\nSoftware Engineer\nRiyadh, Saudi Arabia\ntesting@example.test | 050 123 4567",
                                                   fingerprint: "saudi-bare")
@@ -1197,7 +1689,13 @@ struct CVProfileReaderCheck {
         check(foreignBarePhone.values[.phone] == nil, "unlabeled Saudi mobile is not inferred for a foreign applicant location")
         let conflictingCountries = CVProfileSuggestions(text: "Muna Lab\nSoftware Engineer\nParis, France\nCountry: Saudi Arabia | 050 123 4567",
                                                         fingerprint: "country-conflict")
-        check(conflictingCountries.values[.phone] == nil, "conflicting country evidence cannot enable domestic phone inference")
+        check(conflictingCountries.values[.city] == nil && conflictingCountries.values[.country] == nil
+              && conflictingCountries.values[.phone] == nil,
+              "conflicting residence evidence cannot prefill an inconsistent location or infer a domestic number")
+        let uppercaseLocation = CVProfileSuggestions(text: "Nora Example\nSoftware Engineer\nRIYADH SAUDI ARABIA\nnora@example.test",
+                                                     fingerprint: "uppercase-location")
+        check(uppercaseLocation.values[.city] == "RIYADH" && uppercaseLocation.values[.country] == "SA",
+              "uppercase locations before the work history remain valid")
         let ambiguousBarePhones = CVProfileSuggestions(text: "Muna Lab\nSoftware Engineer\nRiyadh, Saudi Arabia\n050 123 4567 | 059 123 4567",
                                                        fingerprint: "ambiguous-bare")
         check(ambiguousBarePhones.values[.phone] == nil, "distinct bare mobile candidates remain ambiguous")
@@ -1212,6 +1710,16 @@ struct CVProfileReaderCheck {
         let preservedCompact = compactEnglish.applying(Set(CVProfileSuggestions.Field.allCases), to: enteredCompact)
         check(preservedCompact.phone == enteredCompact.phone && preservedCompact.city == enteredCompact.city
               && preservedCompact.country == enteredCompact.country, "CV contact suggestions preserve entered phone and location")
+        enteredCompact.country = ""; enteredCompact.city = "Jeddah"
+        let filledCountry = compactEnglish.applying([.city, .country], to: enteredCompact)
+        check(filledCountry.city == "Jeddah" && filledCountry.country == "SA",
+              "autofill fills the country while preserving the manually entered city")
+        enteredCompact.country = "FR"; enteredCompact.city = ""
+        check(!compactEnglish.availableFields(in: enteredCompact).contains(.city),
+              "autofill does not pair a PDF city with a different saved country")
+        enteredCompact.country = " sa "
+        check(compactEnglish.availableFields(in: enteredCompact).contains(.city),
+              "autofill fills a missing city when the saved country matches")
         let targetSentence = CVProfileSuggestions(text: "Target jobs in Riyadh, Saudi Arabia (UTC+3) · Preferred location\nContact: a.example@example.test",
                                                   fingerprint: "synthetic-negative")
         check(targetSentence.values[.city] == nil && targetSentence.values[.country] == nil,
@@ -1270,5 +1778,78 @@ struct CVProfileReaderCheck {
         default: preconditionFailure("Arabic scan-only PDF did not reach Vision review")
         }
         print("CV PDF text, on-device scan, language support, replacement, cancel, stale and existing-field checks passed")
+    }
+
+    private static func checkPublicLinksAfterInlineSkills() {
+        let printed = textPDF("Full name: Ada Example\nEmail: ada@example.test\nPhone: +966 501234567\nCity: Riyadh\nProfessional headline: Software Engineer\nSkills: Swift, PDFKit\nhttps://www.linkedin.com/in/ada-example\nhttps://example.com/portfolio")
+        guard case .suggestions(let value, scanned: false) = CVProfileReader.read(printed, fingerprint: "fictional-inline-skills-links") else {
+            preconditionFailure("The text PDF should yield candidate suggestions")
+        }
+        check(value.values[.linkedin] == "https://www.linkedin.com/in/ada-example"
+            && value.values[.website] == "https://example.com/portfolio",
+              "Adjacent candidate links after inline Skills survive PDF text extraction")
+        let body = CVProfileSuggestions(text: """
+            Full name: Ada Example
+            Email: ada@example.test
+            Skills: Swift
+            https://www.linkedin.com/in/ada-example
+            https://example.com/portfolio
+            Summary    Worked for Example Group.
+            https://www.linkedin.com/in/referee-example
+            https://example.com/company
+            """, fingerprint: "fictional-skill-link-boundary")
+        check(body.values[.linkedin] == value.values[.linkedin] && body.values[.website] == value.values[.website],
+              "Body links after Summary cannot replace the candidate links")
+        let resource = CVProfileSuggestions(text: "Full name: Ada Example\nEmail: ada@example.test\nSkills: Swift\nhttps://example.com/portfolio",
+                                            fingerprint: "fictional-skill-resource")
+        check(resource.values[.website] == nil, "A lone skill resource is not a candidate website")
+        print("PASS candidate links after inline Skills and body boundary")
+    }
+
+    private static func checkImagePages() {
+        let two = tiffPages([
+            ["Full name: Ada Example", "Email: ada@example.test"],
+            ["Professional headline: Software Engineer", "City: Riyadh"]
+        ])
+        check(CGImageSourceGetCount(CGImageSourceCreateWithData(two as CFData, nil)!) == 2,
+              "The fictional TIFF has two actual image frames")
+        var visited = 0
+        let scanned = CVProfileReader.photoText(two) { _ in
+            visited += 1
+            return visited == 1 ? "Full name: Ada Example\nEmail: ada@example.test"
+                : "Professional headline: Software Engineer\nCity: Riyadh"
+        }!
+        let profile = CVProfileReader.jobSearchProfile(from: CVProfileSuggestions(text: scanned.text, fingerprint: "two-frame-tiff"))
+        check(visited == 2 && profile.headline == "Software Engineer" && profile.city == "Riyadh" && !scanned.isPartial,
+              "Both TIFF frames are decoded in order and the second page can supply the role")
+        var failedVisits = 0
+        let recovered = CVProfileReader.photoText(two) { _ in
+            failedVisits += 1
+            return failedVisits == 1 ? nil : "Professional headline: Software Engineer"
+        }
+        check(failedVisits == 2 && recovered?.isPartial == true
+            && recovered?.text.contains("Software Engineer") == true,
+              "A failed first frame does not hide a later title and keeps a partial warning")
+        let one = tiffPages([["Professional headline: Accountant", "City: Jeddah"]])
+        let single = CVProfileReader.photoText(one) { _ in "Professional headline: Accountant\nCity: Jeddah" }
+        check(single?.text.contains("Accountant") == true && single?.isPartial == false,
+              "A single image frame still reads fully")
+        check(CVProfileReader.photoText(Data(), recognize: { _ in "Accountant" }) == nil,
+              "Invalid image bytes fail without a profile")
+        let oversizedText = CVProfileReader.photoText(one) { _ in String(repeating: "A", count: 5_000) }
+        check(oversizedText?.isPartial == true && oversizedText?.text.count == CVProfileReader.maximumOCRCharactersPerPage,
+              "Recognized text stays within the existing per-page character bound")
+        let capped = tiffPages([["Professional headline: Software Engineer"]]
+            + Array(repeating: [], count: 11) + [["Professional headline: Accountant"]])
+        check(capped.count <= MobileApplicationPolicy.maximumSearchCVBytes, "The 13-page TIFF fits the import byte limit")
+        var cappedVisits = 0
+        let limited = CVProfileReader.photoText(capped) { _ in
+            cappedVisits += 1
+            return cappedVisits == 1 ? "Professional headline: Software Engineer" : "Blank page"
+        }
+        check(cappedVisits == 12 && limited?.isPartial == true && limited?.text.contains("Software Engineer") == true
+            && limited?.text.contains("Accountant") == false,
+              "A 13-page image decodes at most 12 frames and marks partial coverage")
+        print("PASS real TIFF frame traversal, single frame, invalid image, and 12-page cap")
     }
 }

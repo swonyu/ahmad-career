@@ -149,7 +149,7 @@ class SearchHistoryUITestCase: XCTestCase {
         // The first accessibility query after launch can spend over five seconds
         // setting up XCTest's simulator session on a loaded runner.
         try wait("The launch must expose offline acceptance provenance", app: app, timeout: 10) { app.staticTexts["acceptance.offline"].exists }
-        try require(app.tabBars.buttons.count == 5, "The real five-tab navigation remains present", app: app)
+        try require(app.tabBars.buttons.count == 4, "The real four-tab navigation remains present", app: app)
         let tab = app.tabBars.buttons[language == "ar" ? "البحث" : "Search"]
         try wait("The localized Search tab is reachable", app: app, timeout: 10) { tab.exists && tab.isHittable }
         tab.tap()

@@ -5,7 +5,7 @@ import Foundation
 /// journeys. It never constructs an HTTP client or reads production storage.
 @MainActor
 final class AcceptanceDiscoveryHistory: CareerDiscoveryServing {
-    enum Sequence: String, Codable { case ab, bc, cb, bd, unavailable }
+    enum Sequence: String, Codable { case ab, bc, cb, bd, unavailable, torontoUnavailable, quotaLimited }
     private struct Event: Codable {
         let kind: String
         let sequence: Sequence
@@ -57,7 +57,7 @@ final class AcceptanceDiscoveryHistory: CareerDiscoveryServing {
     }
 
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
-        guard cursor == nil, query.keywords.isEmpty, query.location.isEmpty, !query.remoteOnly,
+        guard cursor == nil, query.keywords.isEmpty, ["", "Toronto"].contains(query.location), !query.remoteOnly,
               query.sources.isEmpty || query.sources == [source.id] else {
             try record("rejected")
             throw DiscoveryFailure(message: "The synthetic search fixture rejected an unexpected request.")
@@ -68,18 +68,25 @@ final class AcceptanceDiscoveryHistory: CareerDiscoveryServing {
             job(103, title: "Senior Service Designer", location: "Remote", country: "GB", remote: true),
             job(104, title: "Product Researcher", location: "Remote", country: "GB", remote: true)
         ]
-        let jobs: [DiscoveryJob]
+        let matches: [DiscoveryJob]
         switch sequence {
-        case .ab: jobs = [all[0], all[1]]
+        case .ab: matches = [all[0], all[1]]
         // The matched web response also places the Senior role first. The next
         // sequence deliberately changes order without introducing an identity.
-        case .bc: jobs = [all[2], all[1]]
-        case .cb: jobs = [all[1], all[2]]
-        case .bd: jobs = [all[1], all[3]]
-        case .unavailable: jobs = []
+        case .bc, .torontoUnavailable: matches = [all[2], all[1]]
+        case .cb: matches = [all[1], all[2]]
+        case .bd: matches = [all[1], all[3]]
+        case .unavailable: matches = []
+        case .quotaLimited:
+            try record("rateLimited")
+            let raw = ProcessInfo.processInfo.environment["CAREER_UI_SEARCH_ALERT_NOW"] ?? ""
+            let clock = TimeInterval(raw).flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
+            let stamp = clock.map(Date.init(timeIntervalSince1970:)) ?? Date()
+            throw DiscoveryFailure(message: DiscoveryFailure.searchBusyMessage, statusCode: 429, retryAfter: stamp.addingTimeInterval(120))
         }
+        let unavailable = sequence == .unavailable || (sequence == .torontoUnavailable && query.location == "Toronto")
+        let jobs = unavailable ? [] : matches.filter { query.location.isEmpty || query.location == $0.location }
         try record("search", returnedIDs: jobs.map(\.id))
-        let unavailable = sequence == .unavailable
         return DiscoveryPage(ok: true, version: 1, generatedAt: checked,
             status: unavailable ? "unavailable" : "complete", jobs: jobs,
             sources: [DiscoverySourceStatus(id: source.id, name: source.name, provider: source.provider,

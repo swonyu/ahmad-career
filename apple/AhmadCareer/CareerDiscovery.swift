@@ -67,15 +67,44 @@ struct DiscoveryJob: Codable, Identifiable, Equatable {
     let checkedAt: String
     var stale: Bool
     var autoApplySupported: Bool? = nil
+    var publishedPay: PublishedPostingPay? = nil
+    var publishedEmploymentType: String? = nil
+    var publishedExperience: PublishedPostingExperience? = nil
+    var publishedSeniority: String? = nil
+}
+
+struct PublishedPostingExperience: Codable, Equatable {
+    let kind: String
+    let value: String
+    let quantity: Int?
+    let upperQuantity: Int?
+    let unit: String?
+    let atLeast: Bool?
+}
+
+struct PublishedPostingPay: Codable, Equatable {
+    let min: Double?
+    let max: Double?
+    let currency: String
+    let interval: String
 }
 
 enum DiscoveryEmployerType: Equatable {
-    case startup, government
+    case startup, government, privateSector
 
     var labelKey: String {
         switch self {
         case .startup: return "Startup · employer posting"
         case .government: return "Government employer · employer posting"
+        case .privateSector: return "Private employer · employer posting"
+        }
+    }
+
+    var shortLabelKey: String {
+        switch self {
+        case .startup: return "Startup"
+        case .government: return "Government role"
+        case .privateSector: return "Private sector"
         }
     }
 
@@ -83,6 +112,7 @@ enum DiscoveryEmployerType: Equatable {
         switch self {
         case .startup: return "building.2"
         case .government: return "building.columns"
+        case .privateSector: return "building.2"
         }
     }
 }
@@ -97,6 +127,14 @@ struct DiscoveryPage: Codable {
     let totalMatches: Int
     let limited: Bool
     let notice: String
+}
+
+struct SaudiCVFeedPage: Decodable {
+    let ok: Bool
+    let version: Int
+    let status: String
+    let jobs: [DiscoveryJob]
+    let limited: Bool
 }
 struct DiscoveryQuery: Codable, Equatable {
     var sources: [String] = []
@@ -115,12 +153,38 @@ struct DiscoveryQuery: Codable, Equatable {
         [keywords.isEmpty ? "All roles" : keywords, location.isEmpty ? "Any location" : location,
          remoteOnly ? "Remote evidence" : "Any work arrangement"].joined(separator: " · ")
     }
+
+    static func fromCV(_ profile: PhoneApplicationProfile, sources: [String]) -> Self {
+        let location = profile.searchCity ?? ""
+        let base = Self(sources: sources, location: location.count <= 100 ? location : "")
+        return base.fillingFromProfile(profile) ?? base
+    }
+
+    func fillingFromProfile(_ profile: PhoneApplicationProfile) -> Self? {
+        var draft = self
+        if draft.keywords.isEmpty {
+            let role = profile.targetRoleShortcuts.first { $0.count <= 120 }
+                ?? profile.headline.components(separatedBy: CharacterSet(charactersIn: "|•\n")).first?
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let role, !role.isEmpty, role.count <= 120 else { return nil }
+            draft.keywords = role
+        }
+        if draft.location.isEmpty { draft.location = profile.searchCity ?? "" }
+        return draft
+    }
 }
 struct DiscoveryFailure: LocalizedError {
+    static let searchBusyMessage = "Search is temporarily busy. Wait before trying again."
+
     let message: String
     var statusCode: Int? = nil
     var retryAfter: Date? = nil
     var errorDescription: String? { message }
+
+    func searchCooldownDeadline(at stamp: Date) -> Date? {
+        guard statusCode == 429 else { return nil }
+        return retryAfter ?? stamp.addingTimeInterval(60)
+    }
 }
 
 /// A result set from one completed search. It never includes later alerts or searches.
@@ -164,17 +228,24 @@ enum CurrentSearchApplicationPolicy {
         (state == "ready" || state == "cancelled") && dispatchCount == 0 && !hasDispatchTimestamp
     }
     static func unsentBatchCanBeReviewedAgain(planID: String, batchIdentities: Set<String>, readyIdentities: Set<String>,
-                                               attempts: [[String: ApplicationValue]], jobs: [[String: ApplicationValue]]) -> Bool {
-        guard !planID.isEmpty, !batchIdentities.isEmpty, !readyIdentities.isEmpty,
+                                               attempts: [[String: ApplicationValue]], jobs: [[String: ApplicationValue]],
+                                               allowNoReadyItems: Bool = false, afterConfirmedStop: Bool = false) -> Bool {
+        guard !planID.isEmpty, !batchIdentities.isEmpty,
+              allowNoReadyItems || !readyIdentities.isEmpty,
               readyIdentities.isSubset(of: batchIdentities) else { return false }
         var observed = Set<String>()
         for attempt in attempts {
             let linked = ApplicationPostingIdentity.postingIdentities(attempt, jobs: jobs)
             if linked.isDisjoint(with: batchIdentities) { continue }
-            guard linked.count == 1, let identity = linked.first, readyIdentities.contains(identity),
-                  attempt["planId"]?.string == planID, let dispatchCount = attempt["dispatchCount"]?.integer,
-                  unsentAttemptCanBeReviewedAgain(state: attempt["state"]?.string ?? "", dispatchCount: dispatchCount,
+            let state = attempt["state"]?.string ?? ""
+            guard linked.count == 1, let identity = linked.first, let attemptPlanID = attempt["planId"]?.string,
+                  !attemptPlanID.isEmpty, let dispatchCount = attempt["dispatchCount"]?.integer,
+                  unsentAttemptCanBeReviewedAgain(state: state, dispatchCount: dispatchCount,
                       hasDispatchTimestamp: attempt["dispatchedAt"] != nil && attempt["dispatchedAt"] != .null),
+                  !afterConfirmedStop || state == "cancelled" else { return false }
+            // An earlier edit can leave another never-dispatched, cancelled attempt for the same job.
+            if afterConfirmedStop && attemptPlanID != planID { continue }
+            guard readyIdentities.contains(identity), attemptPlanID == planID,
                   observed.insert(identity).inserted else { return false }
         }
         return observed == readyIdentities
@@ -190,13 +261,14 @@ struct DiscoveryBoardIdentity: Identifiable, Equatable {
 }
 
 enum DiscoveryPresentation {
-    /// The board directory has no employer-type metadata. The available Lever
-    /// summary is employer posting text; Greenhouse currently supplies none.
-    /// Require the employer to describe itself, rather than interpreting its
-    /// name, role, clients, funding, or company size as a classification.
+    /// Use a verified employer board or the employer’s description of itself.
     static func employerType(_ job: DiscoveryJob) -> DiscoveryEmployerType? {
+        if SaudiCVEmployerBoards.isGovernmentPosting(job) { return .government }
+        if SaudiCVEmployerBoards.isPrivatePosting(job) { return .privateSector }
         let text = String(job.summary.prefix(1_000))
             .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+            // Foundation's fold leaves Arabic shadda and other vowel marks in place.
+            .replacingOccurrences(of: #"[\u0640\u064B-\u065F\u0670]"#, with: "", options: .regularExpression)
         guard !text.isEmpty else { return nil }
         func says(_ patterns: [String], unlessDenied denial: String) -> Bool {
             // A later denial wins over an earlier claim. Quoted client and
@@ -219,18 +291,28 @@ enum DiscoveryPresentation {
             }
             return false
         }
+        // A sector noun followed by contractor/partner wording describes a
+        // relationship to that sector, not the employer's own classification.
+        let noNounContinuation = #"(?!['’]s\b|[ \t-]+(?:contractor|subcontractor|partner|incubator|accelerator|service[ -]provider|supplier|vendor)\b)"#
         let startup = says([
-            #"\b(?:we are|we['’]re|our (?:company|organization|organisation) is)\s+an?\s+(?:(?:early|seed)[ -]stage\s+|venture[ -]backed\s+)?start[ -]?up\b(?![ -](?:incubator|accelerator|client|partner|ecosystem|program|community|focused))"#,
-            #"\b(?:employer|company|organization|organisation) type\s*[:：]\s*(?:an?\s+)?start[ -]?up\b"#,
+            #"\b(?:we are|we['’]re|our (?:company|organization|organisation) is)\s+an?\s+(?:(?:early|seed)[ -]stage\s+|venture[ -]backed\s+)?start[ -]?up\b(?![ -](?:incubator|accelerator|client|partner|ecosystem|program|community|focused))"# + noNounContinuation,
+            #"\b(?:employer|company|organization|organisation) type\s*[:：]\s*(?:an?\s+)?start[ -]?up\b[ \t]*(?=[.,;|\n]|$)"#,
             #"(?:نحن\s+شركة\s+ناشئة|نوع\s+(?:الشركة|جهة\s+العمل)\s*[:：]\s*شركة\s+ناشئة)(?:\s|[.,،؛]|$)"#
         ], unlessDenied: #"\bnot\s+an?\s+start[ -]?up\b|\b(?:aren['’]t|isn['’]t)\s+an?\s+start[ -]?up\b|لسنا\s+شركة\s+ناشئة"#)
         let government = says([
-            #"\b(?:we are|we['’]re|our (?:agency|department|organization|organisation|employer) is)\s+(?:an?\s+|the\s+)?(?:(?:saudi|federal|state|local)\s+)?government\s+(?:agency|department|entity|body|authority|organization|organisation)\b"#,
-            #"\b(?:employer|organization|organisation) type\s*[:：]\s*(?:government\s+(?:agency|department|entity|body|authority)|government)\b"#,
+            #"\b(?:we are|we['’]re|our (?:agency|department|organization|organisation|employer) is)\s+(?:an?\s+|the\s+)?(?:(?:saudi|federal|state|local)\s+)?government\s+(?:agency|department|entity|body|authority|organization|organisation)\b"# + noNounContinuation,
+            #"\b(?:employer|organization|organisation) type\s*[:：]\s*(?:government\s+(?:agency|department|entity|body|authority)|government)\b[ \t]*(?=[.,;|\n]|$)"#,
             #"(?:نحن\s+(?:جهة|هيئة|مؤسسة)\s+حكومية|نوع\s+جهة\s+العمل\s*[:：]\s*(?:جهة|هيئة|مؤسسة)\s+حكومية)(?:\s|[.,،؛]|$)"#
         ], unlessDenied: #"\bnot\s+(?:an?\s+|the\s+)?government\s+(?:agency|department|entity|body|authority|organization|organisation)\b|\b(?:aren['’]t|isn['’]t)\s+(?:an?\s+)?government\s+(?:agency|department|entity|body|authority)\b|لسنا\s+(?:جهة|هيئة|مؤسسة)\s+حكومية"#)
-        guard startup != government else { return nil }
-        return startup ? .startup : .government
+        let privateSector = says([
+            #"\b(?:we are|we['’]re|our (?:company|organization|organisation|employer) is)\s+(?:an?\s+)?(?:privately held|private[ -]sector)\s+(?:company|employer|organization|organisation|business)\b"# + noNounContinuation,
+            #"\b(?:employer|organization|organisation) type\s*[:：]\s*private(?:[ -]sector)?(?:\s+(?:company|employer|business))?[ \t]*(?=[.,;|\n]|$)"#,
+            #"نحن\s+(?:شركة|جهة|مؤسسة)\s+خاصة(?=[ \t]*(?:[.,،؛\n]|$)|[ \t]+(?:تعمل|تقدم|تطور|مقرها|في)\b)"#,
+            #"نوع\s+جهة\s+العمل\s*[:：]\s*(?:القطاع\s+الخاص|شركة\s+خاصة)[ \t]*(?=[.,،؛|\n]|$)"#
+        ], unlessDenied: #"\bnot\s+(?:an?\s+)?(?:privately held|private[ -]sector)\s+(?:company|employer|organization|organisation|business)\b|لسنا\s+(?:شركة|جهة|مؤسسة)\s+خاصة"#)
+        if government { return startup || privateSector ? nil : .government }
+        if privateSector { return .privateSector }
+        return startup ? .startup : nil
     }
 
     static func employerDate(_ job: DiscoveryJob, now: Date = Date()) -> (date: Date, published: Bool)? {
@@ -274,16 +356,34 @@ enum DiscoveryPresentation {
     /// The result list warns for every restored row. The posting detail only
     /// receives the job, so a saved row that is not itself stale still needs
     /// the earlier-check warning. A stale posting keeps the stronger wording.
-    static func detailFreshnessKey(stale: Bool, restored: Bool) -> String? {
+    static func detailFreshnessKey(stale: Bool, restored: Bool, provider: String? = nil) -> String? {
         if stale { return "Earlier result · confirm the posting is still open" }
         if restored { return "Previous result · check employer" }
+        if let provider, ["sap", "oracle", "headcount"].contains(provider) {
+            return "Application availability unverified"
+        }
         return nil
     }
     static func detailExternalLinkKey(job: DiscoveryJob, restored: Bool) -> String {
-        if !restored && !job.stale && !CurrentSearchApplicationPolicy.canPrepare(job) {
+        guard !restored, !job.stale else { return "Open employer posting" }
+        if SaudiCVEmployerBoards.isGovernmentPosting(job) { return "Open official government posting" }
+        if !CurrentSearchApplicationPolicy.canPrepare(job) {
             return "Apply on the employer’s website"
         }
         return "Open employer posting"
+    }
+
+    static func trainingGuidance(for program: SaudiTrainingProgram) -> (titleKey: String, url: URL)? {
+        switch program {
+        case .tamheer:
+            return ("Official Tamheer rules (HRDF)",
+                    URL(string: "https://www.hrdf.org.sa/products-and-services/programs/individuals/training/graduate-development/")!)
+        case .coOp:
+            return ("HRDF co-op guidance, if applicable",
+                    URL(string: "https://www.hrdf.org.sa/products-and-services/programs/individuals/training/cooperative-training/")!)
+        case .graduate, .internship:
+            return nil
+        }
     }
     /// Identifies one incomplete result. The page time is not enough: a later
     /// page can reuse it while the hits or board states change.
@@ -295,44 +395,46 @@ enum DiscoveryPresentation {
     /// does not distinguish Greenhouse from Lever, or the EU host from the global host.
     static func directBoardLinkLabel(employer: String?, identity: DiscoveryBoardIdentity, format: (String, [String]) -> String) -> String {
         let name = employer?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let visible = name.isEmpty || name == identity.id ? identity.id : name + " · " + identity.id
-        return format("Open employer board for {0}", [visible])
+        guard !name.isEmpty, name != identity.id else {
+            return format("Open employer board for {0}", [identity.id])
+        }
+        // Each inserted field needs its own boundary inside the translated label.
+        return format("Open employer board for {0}", [name]) + " · " + format("{0}", [identity.id])
     }
     /// An individual chooser row and the posting detail show the canonical board.
     /// A repeated employer name still has to show the public board that will be used.
     static func directoryBoardLine(name: String, boardUrl: String, isolate: Bool = false) -> String {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let line: String
-        if let caption = DiscoveryPolicy.canonicalBoard(boardUrl)?.boardUrl, !caption.isEmpty {
-            line = trimmed.isEmpty ? caption : trimmed + " · " + caption
-        } else {
-            line = trimmed
-        }
-        guard isolate, !line.isEmpty else { return line }
-        return "\u{2068}" + line + "\u{2069}"
+        return employerBoardLine(name: trimmed, caption: DiscoveryPolicy.canonicalBoard(boardUrl)?.boardUrl, isolate: isolate)
     }
     /// The multi-select action and a result card use the employer name the
     /// person can scan. A canonical URL stays on the individual chooser row,
     /// the posting detail, and the fallback link.
     static func compactEmployerSummary(names: [String], boardURLs: [String], separator: String, isolate: Bool = false) -> String {
         let captions = ResultBoardCaptions(companies: names, urls: boardURLs)
-        return zip(names, boardURLs).map { name, boardURL in
+        let summary = zip(names, boardURLs).map { name, boardURL in
             compactEmployerLine(name: name, boardUrl: boardURL, captions: captions, isolate: isolate)
         }.joined(separator: separator)
+        // Nested isolates expose no strong character to a surrounding formatter.
+        // Keep the selected employers in Arabic reading order even in that case.
+        return isolate && !summary.isEmpty ? "\u{2067}" + summary + "\u{2069}" : summary
     }
     static func compactEmployerName(name: String, boardUrl: String, names: [String], boardURLs: [String], isolate: Bool = false) -> String {
         compactEmployerLine(name: name, boardUrl: boardUrl, captions: ResultBoardCaptions(companies: names, urls: boardURLs), isolate: isolate)
     }
     private static func compactEmployerLine(name: String, boardUrl: String, captions: ResultBoardCaptions, isolate: Bool) -> String {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let line: String
-        if let caption = captions.caption(company: trimmed, url: boardUrl) {
-            line = trimmed.isEmpty ? caption : trimmed + " · " + caption
-        } else {
-            line = trimmed
+        return employerBoardLine(name: trimmed, caption: captions.caption(company: trimmed, url: boardUrl), isolate: isolate)
+    }
+    /// Presentation only: keep a mixed-script employer separate from its ASCII
+    /// board URL/token. A whole-line FSI lets the fields reorder inside it.
+    private static func employerBoardLine(name: String, caption: String?, isolate: Bool) -> String {
+        guard let caption, !caption.isEmpty else {
+            return name.isEmpty ? "" : isolateCaption(name, isolate)
         }
-        guard isolate, !line.isEmpty else { return line }
-        return "\u{2068}" + line + "\u{2069}"
+        guard !name.isEmpty else { return isolateCaption(caption, isolate) }
+        guard isolate else { return name + " · " + caption }
+        return "\u{2067}" + isolateCaption(name, true) + " · \u{2066}" + caption + "\u{2069}\u{2069}"
     }
     /// Captions for one visible result set. Canonical board identity is read
     /// once per row. Each drawn row then uses an index lookup. The four
@@ -634,22 +736,1500 @@ enum DiscoveryPolicy {
 protocol CareerDiscoveryServing: AnyObject {
     func catalog() async throws -> DiscoveryCatalog
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage
+    func saudiCVFeed(titles: [String]) async throws -> SaudiCVFeedPage?
 }
+
+extension CareerDiscoveryServing {
+    func saudiCVFeed(titles: [String]) async throws -> SaudiCVFeedPage? { nil }
+}
+
+enum SaudiJobLocation {
+    private static let cityAliases = [
+        "riyadh|الرياض", "j[ie]ddah|جدة", "dammam|الدمام", "(?:al[ -])?khobar|الخبر",
+        "dhahran|الظهران", "makkah|mecca|مكة", "madinah|المدينة المنورة", "taif|الطائف",
+        "tabuk|تبوك", "abha|ابها", "jubail|الجبيل", "yanbu|ينبع", "qassim|القصيم",
+        "buraidah|بريدة", "hail|حائل|حايل", "j[ai]zan|جازان", "najran|نجران",
+        "hofuf|الهفوف", "al[ -]?ahsa|الاحساء", "al[ -]?ula|العلا", "al[ -]?kharj|الخرج",
+        "neom|نيوم", "khafji|الخفجي", "hafar al batin|حفر الباطن"
+    ]
+    private static let countryTerms = "saudi arabia|kingdom of saudi arabia|ksa|sau|السعودية|المملكة العربية السعودية"
+    private static let exclusion = #"(?<![\p{L}\p{N}])(?:outside(?: of)?|except|excluding|"#
+        + #"not(?: (?:available|allowed|supported|eligible))?(?: (?:in|within|from|for))?|unavailable(?: (?:in|within|from|for))?|"#
+        + #"خارج|باستثناء|عدا|غير (?:متاح(?:ة)?|مسموح(?:ة)?)(?: (?:في|من))?|لا (?:يشمل|تشمل))\s+(?:the\s+)?"#
+    private static let exclusionSuffix = #"\s+(?:(?:is )?(?:excluded|not (?:available|allowed|supported|eligible))|"#
+        + #"غير (?:متاح(?:ة|ت[اي]ن|ين|ات)?|مشمول(?:ة|ت[اي]ن|ين|ات)?)|مستثنا(?:ة)?)(?![\p{L}\p{N}])"#
+    private static let cityTerms = bounded(cityAliases.joined(separator: "|"))
+    private static let worksitePattern = bounded(countryTerms) + "|" + cityTerms
+    private static let countryExclusionNames = countryTerms
+        + #"|المملكة(?! (?:المتحدة|الاردنية|المغربية|البحرينية)(?![\p{L}\p{N}]))"#
+    private static let countryExclusionTerms = bounded(countryExclusionNames)
+    private static let excludedCountryPattern = exclusion + countryExclusionTerms + "|" + countryExclusionTerms + exclusionSuffix
+    private static let excludedCityPattern = exclusion + #"(?:(?:city of|مدينة)\s+)?"# + cityTerms + "|" + cityTerms + exclusionSuffix
+    private static let remoteCountryCode = #"^(?:remote(?:(?: only)? (?:in|within|from))?|عن بعد(?: (?:في|من|داخل))?):? [a-z]{2}$"#
+    private static let ambiguousRemoteCodes: Set<String> = ["ai", "hr", "it", "me", "pr", "qa"]
+    private static let eligibilitySuffix = #"\s+(?:(?:residents?\s+)?only|(?:للمقيمين\s+)?فقط)$"#
+
+    // Board metadata can say SA while a complete address field names another country.
+    // Compare complete fields so names inside a street or employer are not country evidence.
+    private static let foreignAddressFields: Set<String> = {
+        let locales = [Locale(identifier: "en"), Locale(identifier: "ar")]
+        var fields = Set(["uae", "u.a.e", "الامارات", "uk", "usa", "dubai", "دبي", "abu dhabi", "ابو ظبي",
+                          "doha", "الدوحة", "manama", "المنامة", "muscat", "مسقط"])
+        for region in Locale.Region.isoRegions where region.identifier != "SA" && region.identifier.count == 2 {
+            for locale in locales {
+                if let name = locale.localizedString(forRegionCode: region.identifier) {
+                    let field = normalized(name)
+                    fields.insert(field)
+                    if field.contains(" & ") { fields.insert(field.replacingOccurrences(of: " & ", with: " and ")) }
+                }
+            }
+        }
+        return fields
+    }()
+    private static let longestForeignField = foreignAddressFields.map { $0.split(separator: " ").count }.max() ?? 1
+    private static let foreignRegionCodes = Set(Locale.Region.isoRegions.map { $0.identifier.lowercased() }).subtracting(["sa"])
+    private static let addressDelimiters = CharacterSet(charactersIn: ",،()[]–—")
+    private static let addressPadding = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ".!"))
+
+    private static let coordinatedPlaceSeparator = #"(?:[،,]?\s+(?:and|or|nor|او)\s+|[،,]?\s+و\s*)"#
+    private static let coordinatedExclusions: NSRegularExpression = {
+        // Only positively identified place names can extend the exclusion. An
+        // independent clause such as "or available in Jeddah" stays separate.
+        let foreignPlaces = foreignAddressFields.union(["us", "ae", "gb"])
+            .sorted { ($0.count, $0) > ($1.count, $1) }
+            .map(NSRegularExpression.escapedPattern(for:))
+        let city = #"(?:(?:the )?(?:city of|مدينة)\s+)?"# + "(?:" + cityAliases.joined(separator: "|") + ")"
+        let place = "(?:" + countryExclusionNames + "|" + city + "|" + foreignPlaces.joined(separator: "|")
+            + #")(?![\p{L}\p{N}])"#
+        // The Arabic conjunction can attach directly to the next place.
+        let places = #"(?<![\p{L}\p{N}])"# + place + "(?:" + coordinatedPlaceSeparator + place + ")+"
+        return try! NSRegularExpression(pattern: exclusion + places + "|" + places + exclusionSuffix)
+    }()
+
+    private static func preserveExclusionScope(_ location: String) -> String {
+        guard location.range(of: coordinatedPlaceSeparator, options: .regularExpression) != nil else { return location }
+        let scoped = NSMutableString(string: location)
+        let matches = coordinatedExclusions.matches(in: location, range: NSRange(location.startIndex..<location.endIndex, in: location))
+        for match in matches.reversed() {
+            let excluded = scoped.substring(with: match.range)
+            // Keep an explicit country veto through splitting, while excluded
+            // cities never become preferred-city evidence.
+            let connectedCountry = coordinatedPlaceSeparator + "(?:" + countryExclusionNames + #")(?![\p{L}\p{N}])"#
+            let countryExcluded = excluded.range(of: countryExclusionTerms, options: .regularExpression) != nil
+                || excluded.range(of: connectedCountry, options: .regularExpression) != nil
+            scoped.replaceCharacters(in: match.range, with: countryExcluded ? "outside saudi arabia" : "")
+        }
+        return scoped as String
+    }
+
+    private static func namesForeignWorksite(_ part: String) -> Bool {
+        let fields = part.replacingOccurrences(of: " - ", with: ",").components(separatedBy: addressDelimiters)
+        for (index, field) in fields.enumerated() {
+            // Restriction suffixes can qualify an address without making it neutral.
+            let address = field.trimmingCharacters(in: addressPadding)
+            let place = address.replacingOccurrences(of: eligibilitySuffix, with: "", options: .regularExpression)
+                .trimmingCharacters(in: addressPadding)
+            let words = place.split(separator: " ")
+            if let code = words.last.map(String.init), foreignRegionCodes.contains(code) {
+                if index > 0 && words.count == 1 { return true }
+                // Keep department labels such as "Remote in IT" from overriding Saudi metadata.
+                if !ambiguousRemoteCodes.contains(code) {
+                    let restrictedCode = words.count == 1 && place != address
+                    if restrictedCode || place.range(of: remoteCountryCode, options: .regularExpression) != nil { return true }
+                }
+            }
+            // Accept the country or city at the end of an address field, with or without
+            // a comma. A named exclusion does not supply a positive foreign worksite.
+            for first in words.indices.suffix(longestForeignField)
+            where foreignAddressFields.contains(words[first...].joined(separator: " ")) {
+                let prefix = words[..<first].joined(separator: " ") + " "
+                if prefix.range(of: exclusion + "$", options: .regularExpression) == nil { return true }
+            }
+        }
+        return false
+    }
+
+    static func containsSaudiWorksite(_ location: String, country: String?) -> Bool {
+        !saudiWorksites(location, country: country).isEmpty
+    }
+
+    static func saudiWorksites(_ location: String, country: String?) -> [String] {
+        let country = country?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !country.isEmpty && !isSaudiCountry(country) { return [] }
+        // A comma is part of an address, while an explicit alternative can independently qualify.
+        let alternatives = preserveExclusionScope(normalized(location)).replacingOccurrences(of: #"\s+(?:or|او)\s+|[;/|؛]"#,
+            with: "\n", options: .regularExpression).components(separatedBy: "\n")
+        // Contradictory positive alternatives cannot establish eligibility after
+        // the posting explicitly rules out Saudi Arabia as a country.
+        guard !alternatives.contains(where: { $0.range(of: excludedCountryPattern, options: .regularExpression) != nil }) else {
+            return []
+        }
+        var eligible: [String] = []
+        var statedSaudi: [String] = []
+        for part in alternatives {
+            guard !namesForeignWorksite(part) else { continue }
+            let positive = part.replacingOccurrences(of: excludedCityPattern, with: "", options: .regularExpression)
+            eligible.append(positive)
+            if positive.range(of: worksitePattern, options: .regularExpression) != nil { statedSaudi.append(positive) }
+        }
+        if eligible.count == alternatives.count && !country.isEmpty { return eligible }
+        return statedSaudi
+    }
+
+    static func isSaudiCountry(_ country: String) -> Bool {
+        ["sa", "sau", "ksa", "saudi arabia", "kingdom of saudi arabia", "السعودية", "المملكة العربية السعودية"]
+            .contains(country.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+    }
+
+    static func preferredCityMatcher(for city: String?) -> NSRegularExpression? {
+        let city = normalized(city ?? "")
+        guard !city.isEmpty else { return nil }
+        let aliases = cityAliases.filter { city.range(of: bounded($0), options: .regularExpression) != nil }
+        let terms = aliases.isEmpty ? NSRegularExpression.escapedPattern(for: city) : aliases.joined(separator: "|")
+        let prefix = #"(?<!منطقة )(?<!محافظة )(?<!اقليم )(?<!خارج )(?<!باستثناء )(?<!except )(?<!excluding )(?<!outside )(?<!outside of )"#
+        let suffix = #"(?! (?:region|province|governorate)(?![\p{L}\p{N}]))"#
+        return try? NSRegularExpression(pattern: prefix + bounded(terms) + suffix)
+    }
+
+    static func matchesCity(_ worksites: [String], using matcher: NSRegularExpression) -> Bool {
+        worksites.contains { text in
+            matcher.firstMatch(in: text, range: NSRange(text.startIndex..<text.endIndex, in: text)) != nil
+        }
+    }
+
+    private static func bounded(_ terms: String) -> String {
+        #"(?<![\p{L}\p{N}])(?:"# + terms + #")(?![\p{L}\p{N}])"#
+    }
+
+    fileprivate static func normalized(_ value: String) -> String {
+        let folded = value.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        let scalars = folded.unicodeScalars.compactMap { scalar -> Unicode.Scalar? in
+            switch scalar.value {
+            case 0x0622, 0x0623, 0x0625, 0x0671: return "ا"
+            case 0x0640, 0x064B...0x065F, 0x0670: return nil
+            default: return scalar
+            }
+        }
+        return String(String.UnicodeScalarView(scalars)).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+}
+
+enum SaudiCVEmployerBoards {
+    struct Snapshot {
+        var jobs: [DiscoveryJob] = []
+        var incomplete = false
+        // True only when no board in this snapshot could supply a usable response.
+        var unavailable = false
+        var paginationIncomplete = false
+
+        mutating func merge(_ snapshot: Snapshot) {
+            jobs.append(contentsOf: snapshot.jobs)
+            let hasOtherGap = (incomplete && !paginationIncomplete) || (snapshot.incomplete && !snapshot.paginationIncomplete)
+            paginationIncomplete = (paginationIncomplete || snapshot.paginationIncomplete) && !hasOtherGap
+            incomplete = incomplete || snapshot.incomplete
+            unavailable = unavailable && snapshot.unavailable
+        }
+    }
+
+    private static let workableBoards = [
+        (account: "lucidya", employer: "Lucidya"), (account: "foodics", employer: "Foodics"),
+        (account: "mozn-ai", employer: "Mozn"), (account: "qiddiya-investment-company-1", employer: "Qiddiya"),
+        (account: "moyasar-financial-company-1", employer: "Moyasar"),
+        (account: "tawantech", employer: "TAWANTECH"), (account: "innovationteam", employer: "InnovationTeam"),
+        (account: "alborg-diagnostics", employer: "AlBorg Diagnostics"), (account: "salla", employer: "Salla"),
+        (account: "eramtalent-1", employer: "Eram Talent"), (account: "jasarapmc", employer: "JASARA PMC"),
+        (account: "abis", employer: "ABIS"), (account: "al-jomaih-energy-and-water", employer: "Al Jomaih Energy and Water"),
+        (account: "tajhr", employer: "Taj HR"), (account: "masterworksco", employer: "Master Works")
+    ]
+    private static let smartBoards = [
+        ("DeliveryHero", "Delivery Hero"), ("Devoteam", "Devoteam"), ("TurnerTownsend", "Turner & Townsend")
+    ]
+    private static let sapBoards = [
+        (id: "jhah", origin: "https://careers.jhah.com", employer: "Johns Hopkins Aramco Healthcare", keyword: "",
+         dateFormat: "MMM d, yyyy"),
+        (id: "al-futtaim", origin: "https://www.afuturewithus.com", employer: "Al-Futtaim", keyword: "Saudi Arabia",
+         dateFormat: "d MMM yyyy"),
+        (id: "sama", origin: "https://careers.sama.gov.sa", employer: "Saudi Central Bank", keyword: "",
+         dateFormat: "d MMM yyyy")
+    ]
+    private static let sapTileBoards = [
+        (id: "zatca", origin: "https://careers.zatca.gov.sa", employer: "Zakat, Tax and Customs Authority"),
+        (id: "saudia", origin: "https://careers.saudia.com", employer: "Saudia")
+    ]
+    private static let governmentBoards = ["sap:zatca": "careers.zatca.gov.sa", "sap:sama": "careers.sama.gov.sa"]
+
+    static func isGovernmentPosting(_ job: DiscoveryJob) -> Bool {
+        guard let url = URLComponents(string: job.url), url.scheme == "https", let host = url.host,
+              governmentBoards[job.sourceId] == host ||
+              (job.sourceId == "headcount:sa" && governmentBoards.values.contains(host)) else { return false }
+        // Require the same posting path accepted by the official SAP readers.
+        return url.port == nil && url.user == nil && url.password == nil && sapPostingID(url.percentEncodedPath) != nil
+    }
+
+    /// Recognize private employers from their verified job boards.
+    static func isPrivatePosting(_ job: DiscoveryJob) -> Bool {
+        guard let url = URLComponents(string: job.url), url.scheme == "https",
+              url.port == nil, url.user == nil, url.password == nil else { return false }
+        if DiscoveryPolicy.canonicalBoard(job.url)?.id == "greenhouse:tamara" {
+            return url.path.range(of: #"(?i)^/tamara/jobs/[0-9]+/?$"#, options: .regularExpression) != nil
+        }
+        if url.host == "efan.fa.em3.oraclecloud.com", ["oracle:nahdi", "headcount:sa"].contains(job.sourceId) {
+            return url.percentEncodedPath.range(of: #"^/hcmUI/CandidateExperience/en/sites/CX_(?:1|7001)/job/[0-9]{1,20}/?$"#,
+                                                  options: .regularExpression) != nil
+        }
+        // Al-Futtaim identifies itself as privately held; its direct SAP rows have no summary.
+        if url.host == "www.afuturewithus.com", ["sap:al-futtaim", "headcount:sa"].contains(job.sourceId) {
+            return sapPostingID(url.percentEncodedPath) != nil
+        }
+        return url.host == "apply.workable.com" &&
+            url.percentEncodedPath.range(of: #"^/foodics/j/[A-Za-z0-9]{1,64}/?$"#, options: .regularExpression) != nil
+    }
+    // Saudia's public SAP tile board exposes five jobs per page. Keep a finite
+    // twelve-page window so boards larger than the old four-page scan are covered
+    // without allowing a server-reported total to create unbounded requests.
+    static let sapTilePageSize = 5
+    static let sapTileMaximumPages = 12
+    static func sapTilePageOffsets() -> [Int] {
+        stride(from: 0, to: sapTilePageSize * sapTileMaximumPages, by: sapTilePageSize).map { $0 }
+    }
+
+    enum OraclePageProgress: Equatable {
+        case next(Int)
+        case complete
+        case incomplete
+    }
+
+    /// Oracle can return fewer rows than the requested page size while its nested
+    /// TotalJobsCount still advertises more matches. Advance by rows actually
+    /// returned, not by the requested limit, and keep the request count bounded.
+    static func oraclePageProgress(offset: Int, returnedCount: Int, total: Int, limit: Int,
+                                   hasRemainingPageBudget: Bool) -> OraclePageProgress {
+        guard offset >= 0, returnedCount >= 0, total >= 0, limit > 0, returnedCount <= limit else {
+            return .incomplete
+        }
+        let nextOffset = offset + returnedCount
+        if nextOffset >= total { return .complete }
+        guard returnedCount > 0, nextOffset > offset, hasRemainingPageBudget else { return .incomplete }
+        return .next(nextOffset)
+    }
+
+    private static let oracleBoards = [
+        (id: "tamer", origin: "https://eenp.fa.em3.oraclecloud.com", site: "CX_1", employer: "Tamer Group"),
+        (id: "aramco-digital", origin: "https://fa-exrn-saasfaprod1.fa.ocs.oraclecloud.com", site: "CX_5001", employer: "Aramco Digital"),
+        (id: "nahdi", origin: "https://efan.fa.em3.oraclecloud.com", site: "CX_1", employer: "Nahdi Medical Company")
+    ]
+    static let healthcareSources: Set<String> = ["sap:jhah", "workable:alborg-diagnostics", "oracle:nahdi"]
+
+    // These fixed public board requests do not include a CV, role, account or device location.
+    static func load() async -> Snapshot {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 10
+        configuration.timeoutIntervalForResource = 15
+        configuration.httpShouldSetCookies = false
+        configuration.urlCredentialStorage = nil
+        let session = URLSession(configuration: configuration, delegate: DiscoveryNoRedirect(), delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        let now = Date()
+        return await withTaskGroup(of: Snapshot.self, returning: Snapshot.self) { group in
+            for (account, employer) in workableBoards {
+                group.addTask { await workable(account: account, employer: employer, session: session, now: now) }
+            }
+            for (board, employer) in smartBoards {
+                group.addTask { await smartRecruiters(board: board, employer: employer, session: session, now: now) }
+            }
+            for board in sapBoards {
+                group.addTask {
+                    await sap(id: board.id, origin: board.origin, employer: board.employer,
+                              keyword: board.keyword, dateFormat: board.dateFormat, session: session, now: now)
+                }
+            }
+            for board in sapTileBoards {
+                group.addTask {
+                    await sapTiles(id: board.id, origin: board.origin, employer: board.employer, session: session, now: now)
+                }
+            }
+            for board in oracleBoards {
+                group.addTask {
+                    await oracle(boardID: board.id, origin: board.origin, site: board.site,
+                                 employer: board.employer, session: session, now: now)
+                }
+            }
+            var combined = Snapshot(unavailable: true)
+            for await snapshot in group {
+                combined.merge(snapshot)
+            }
+            combined.jobs.sort { ($0.publishedAt ?? "", $0.id) > ($1.publishedAt ?? "", $1.id) }
+            return combined
+        }
+    }
+
+    private static func smartRecruiters(board: String, employer: String, session: URLSession, now: Date) async -> Snapshot {
+        let url = URL(string: "https://api.smartrecruiters.com/v1/companies/\(board)/postings?country=sa&limit=100&offset=0")!
+        do {
+            let response = try await CareerFeed.json(publicRequest(url), session: session)
+            guard let rows = response["content"] as? [[String: Any]], rows.count <= 100,
+                  let total = response["totalFound"] as? Int, total >= rows.count else { return Snapshot(incomplete: true) }
+            let jobs = rows.compactMap { row -> DiscoveryJob? in
+                guard let company = row["company"] as? [String: Any], company["identifier"] as? String == board,
+                      row["visibility"] as? String == "PUBLIC",
+                      let id = row["id"] as? String, id.range(of: #"^[0-9]{1,20}\z"#, options: .regularExpression) != nil,
+                      let location = row["location"] as? [String: Any], let country = location["country"] as? String,
+                      SaudiJobLocation.isSaudiCountry(country) else { return nil }
+                let city = (location["city"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                guard var job = posting(id: id, source: "smartrecruiters:\(board.lowercased())", employer: employer,
+                                        provider: "smartrecruiters", title: row["name"],
+                                        location: city.isEmpty ? "Saudi Arabia" : city + ", Saudi Arabia",
+                                        published: row["releasedDate"], url: "https://jobs.smartrecruiters.com/\(board)/\(id)", now: now) else { return nil }
+                let terms = smartRecruitersCardTerms(row)
+                job.publishedEmploymentType = terms.employment
+                job.publishedSeniority = terms.seniority
+                return job
+            }
+            let limited = total > rows.count
+            return Snapshot(jobs: jobs, incomplete: limited, paginationIncomplete: limited)
+        } catch { return Snapshot(incomplete: true, unavailable: true) }
+    }
+
+    static func smartRecruitersCardTerms(_ row: [String: Any]) -> (employment: String?, seniority: String?) {
+        let employment = cardEmployment((row["typeOfEmployment"] as? [String: Any])?["label"] as? String)
+        let level = (row["experienceLevel"] as? [String: Any])?["id"] as? String
+        let seniority: String?
+        switch level {
+        case "entry_level": seniority = "Entry level"
+        case "associate": seniority = "Associate level"
+        case "mid_senior_level": seniority = "Mid to senior"
+        case "director": seniority = "Director level"
+        case "executive": seniority = "Executive level"
+        case "internship": seniority = "Internship"
+        default: seniority = nil
+        }
+        return (employment, seniority)
+    }
+
+    static func workableCardTerms(_ row: [String: Any]) -> (employment: String?, seniority: String?) {
+        let employment = cardEmployment(row["employment_type"] as? String)
+        let seniority: String?
+        switch row["experience"] as? String {
+        case "Entry level": seniority = "Entry level"
+        case "Associate": seniority = "Associate level"
+        case "Mid-Senior level": seniority = "Mid to senior"
+        case "Director": seniority = "Director level"
+        case "Executive": seniority = "Executive level"
+        case "Internship": seniority = "Internship"
+        default: seniority = nil
+        }
+        return (employment, seniority)
+    }
+
+    private static func cardEmployment(_ label: String?) -> String? {
+        switch label {
+        case "Full-time", "Part-time", "Contract", "Temporary", "Seasonal", "Internship", "Permanent": return label
+        default: return nil
+        }
+    }
+
+    private static func sap(id: String, origin: String, employer: String, keyword: String, dateFormat: String,
+                            session: URLSession, now: Date) async -> Snapshot {
+        let rowPattern = try! NSRegularExpression(pattern: #"(?is)<tr\b[^>]*>.*?</tr>"#)
+        let titlePattern = #"(?is)<a\b(?=[^>]*\bclass="[^"]*\bjobTitle-link\b[^"]*")(?=[^>]*\bhref="(/job/[^"]+)")[^>]*>\s*([^<]+?)\s*</a>"#
+        let locationPattern = #"(?is)<span\b[^>]*\bclass="jobLocation"[^>]*>\s*([^<]+?)\s*</span>"#
+        let datePattern = #"(?is)<span\b[^>]*\bclass="jobDate"[^>]*>\s*([^<]+?)\s*</span>"#
+        let locale = Locale(identifier: "en_US_POSIX")
+        let dateParser = DateFormatter()
+        dateParser.locale = locale
+        dateParser.timeZone = TimeZone(identifier: "Asia/Riyadh")
+        dateParser.dateFormat = dateFormat
+        var snapshot = Snapshot()
+        let pageSize = 25
+        // ponytail: scan up to three public pages per board and report any remaining coverage.
+        for offset in stride(from: 0, to: 75, by: pageSize) {
+            var url = URLComponents(string: origin + "/search/")!
+            url.queryItems = [
+                URLQueryItem(name: "q", value: keyword), URLQueryItem(name: "startrow", value: String(offset)),
+                URLQueryItem(name: "sortColumn", value: "referencedate"), URLQueryItem(name: "sortDirection", value: "desc")
+            ]
+            do {
+                let data = try await CareerFeed.responseData(publicRequest(url.url!, accept: "text/html"),
+                                                             session: session, limit: 1_000_000)
+                guard let html = String(data: data, encoding: .utf8) else { break }
+                let contents = html as NSString
+                let rows = rowPattern.matches(in: html, range: NSRange(location: 0, length: contents.length))
+                    .map { contents.substring(with: $0.range) }.filter { $0.contains("jobTitle-link") }
+                if rows.isEmpty, html.contains("id=\"noresults\"") { return snapshot }
+                if rows.isEmpty, !html.localizedCaseInsensitiveContains("searchResultsShell") { break }
+                for row in rows {
+                    guard let anchor = captures(titlePattern, in: row),
+                          let locationText = captures(locationPattern, in: row)?.first else {
+                        snapshot.incomplete = true
+                        continue
+                    }
+                    let path = decodeHTML(anchor[0])
+                    guard let postingID = sapPostingID(path) else {
+                        snapshot.incomplete = true
+                        continue
+                    }
+                    let label = decodeHTML(locationText)
+                    let last = label.components(separatedBy: ",").last?.trimmingCharacters(in: .whitespaces) ?? ""
+                    let country = last.range(of: #"^[A-Z]{2}\z"#, options: .regularExpression) != nil ? last : nil
+                    guard SaudiJobLocation.containsSaudiWorksite(label, country: country) else { continue }
+                    let location = country == "SA" ? label.replacingOccurrences(of: #"\bSA\z"#, with: "Saudi Arabia", options: .regularExpression) : label
+                    let date = captures(datePattern, in: row)?.first.flatMap(dateParser.date(from:))
+                    if let result = posting(id: postingID, source: "sap:\(id)", employer: employer, provider: "sap",
+                                            title: decodeHTML(anchor[1]), location: location, published: date.map(CareerFeed.saudiDay),
+                                            url: origin + path, now: now) {
+                        snapshot.jobs.append(result)
+                    }
+                }
+                if rows.count < pageSize { return snapshot }
+            } catch {
+                snapshot.unavailable = offset == 0
+                break
+            }
+        }
+        snapshot.incomplete = true
+        return snapshot
+    }
+
+    private static func sapPostingID(_ path: String) -> String? {
+        let pattern = #"^/job/[A-Za-z0-9_~.()%&+,@'!-]{1,210}/([0-9]{1,20})/?\z"#
+        guard let id = captures(pattern, in: path)?.first, !path.lowercased().contains("%2f"),
+              let decoded = path.removingPercentEncoding,
+              decoded.split(separator: "/").count == 3, !decoded.contains("\\"),
+              !decoded.contains("?"), !decoded.contains("#"), !decoded.contains("%"),
+              !decoded.split(separator: "/").contains(where: { $0 == "." || $0 == ".." }),
+              !decoded.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else { return nil }
+        return id
+    }
+
+    // The newer public SAP results list omits dates. Read each official
+    // posting's structured metadata instead of treating the crawl time as its date.
+    private static func sapTiles(id: String, origin: String, employer: String,
+                                 session: URLSession, now: Date) async -> Snapshot {
+        let titlePattern = #"(?is)<a\b(?=[^>]*\bclass="[^"]*\bjobTitle-link\b[^"]*")(?=[^>]*\bhref="(/job/[^"]+)")[^>]*>\s*([^<]+?)\s*</a>"#
+        let anchors = try! NSRegularExpression(pattern: titlePattern)
+        var paths: [String: (path: String, title: String)] = [:]
+        var complete = false
+        var unavailable = false
+        // Scan a finite newest-first window; remaining postings stay explicitly partial.
+        for offset in sapTilePageOffsets() {
+            let url = URL(string: origin + "/search/?q=&startrow=\(offset)&sortColumn=referencedate&sortDirection=desc&locale=en_GB")!
+            guard let data = try? await CareerFeed.responseData(publicRequest(url, accept: "text/html"), session: session, limit: 1_000_000) else {
+                unavailable = offset == 0
+                break
+            }
+            guard let html = String(data: data, encoding: .utf8) else { break }
+            if html.contains("id=\"noresults\"") && paths.isEmpty {
+                complete = true
+                break
+            }
+            let contents = html as NSString
+            let totalPattern = #"id="tile-search-results-label">\s*Showing\s+[0-9]+\s+to\s+[0-9]+\s+of\s+([0-9]+)\s+Jobs?"#
+            guard let count = captures(totalPattern, in: html)?.first.flatMap(Int.init) else { break }
+            let previousCount = paths.count
+            for match in anchors.matches(in: html, range: NSRange(location: 0, length: contents.length)) {
+                let path = decodeHTML(contents.substring(with: match.range(at: 1)))
+                guard let postingID = sapPostingID(path) else { continue }
+                paths[postingID] = (path, decodeHTML(contents.substring(with: match.range(at: 2))))
+            }
+            if paths.count == count {
+                complete = true
+                break
+            }
+            if paths.count == previousCount { break }
+        }
+        return await withTaskGroup(of: Snapshot.self, returning: Snapshot.self) { group in
+            for (postingID, fields) in paths {
+                group.addTask {
+                    await sapTile(postingID: postingID, url: origin + fields.path, title: fields.title,
+                                  source: id, employer: employer, session: session, now: now)
+                }
+            }
+            var snapshot = Snapshot(incomplete: !complete, unavailable: unavailable)
+            for await result in group {
+                snapshot.jobs += result.jobs
+                snapshot.incomplete = snapshot.incomplete || result.incomplete
+            }
+            return snapshot
+        }
+    }
+
+    private static func sapTile(postingID: String, url: String, title: String, source: String, employer: String,
+                                session: URLSession, now: Date) async -> Snapshot {
+        let request = publicRequest(URL(string: url + "?locale=en_GB")!, accept: "text/html")
+        guard let data = try? await CareerFeed.responseData(request, session: session, limit: 1_000_000),
+              let html = String(data: data, encoding: .utf8) else { return Snapshot(incomplete: true) }
+        return sapTileResult(html: html, postingID: postingID, url: url, title: title, source: source, employer: employer, now: now)
+    }
+
+    static func sapTileResult(html: String, postingID: String, url: String, title: String, source: String,
+                              employer: String, now: Date) -> Snapshot {
+        func property(_ name: String) -> String? {
+            captures(#"(?i)<meta\s+itemprop=""# + name + #""\s+content="([^"]+)""#, in: html)?.first.map(decodeHTML)
+        }
+        let parser = DateFormatter()
+        parser.locale = Locale(identifier: "en_US_POSIX")
+        parser.timeZone = TimeZone(secondsFromGMT: 0)
+        parser.dateFormat = "EEE MMM dd HH:mm:ss 'UTC' yyyy"
+        guard let location = property("streetAddress"), let posted = property("datePosted").flatMap(parser.date(from:)) else {
+            return Snapshot(incomplete: true)
+        }
+        let country = location.components(separatedBy: ",").last?.trimmingCharacters(in: .whitespaces) ?? ""
+        guard SaudiJobLocation.isSaudiCountry(country) else { return Snapshot() }
+        if let deadline = property("validThrough") {
+            guard let end = parser.date(from: deadline) else { return Snapshot(incomplete: true) }
+            guard end >= now else { return Snapshot() }
+        }
+        let label = country == "SA" ? location.replacingOccurrences(of: #"\bSA\z"#, with: "Saudi Arabia", options: .regularExpression) : location
+        let job = posting(id: postingID, source: "sap:" + source, employer: employer, provider: "sap",
+                          title: title, location: label, published: ISO8601DateFormatter().string(from: posted), url: url, now: now)
+        return Snapshot(jobs: job.map { [$0] } ?? [])
+    }
+
+    private static func captures(_ pattern: String, in value: String) -> [String]? {
+        let text = value as NSString
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: value, range: NSRange(location: 0, length: text.length)) else { return nil }
+        return (1..<match.numberOfRanges).map { text.substring(with: match.range(at: $0)) }
+    }
+
+    private static let numericHTML = try! NSRegularExpression(pattern: #"&#(x[0-9a-fA-F]{1,6}|[0-9]{1,7});"#)
+
+    private static func decodeHTML(_ value: String) -> String {
+        let named = [("&nbsp;", " "), ("&quot;", "\""), ("&#39;", "'"), ("&apos;", "'"), ("&lt;", "<"), ("&gt;", ">"), ("&amp;", "&")].reduce(value) {
+            $0.replacingOccurrences(of: $1.0, with: $1.1)
+        }
+        let original = named as NSString, result = NSMutableString(string: named)
+        for match in numericHTML.matches(in: named, range: NSRange(location: 0, length: original.length)).reversed() {
+            let entity = original.substring(with: match.range(at: 1))
+            let hex = entity.lowercased().hasPrefix("x")
+            let digits = hex ? String(entity.dropFirst()) : entity
+            guard let code = UInt32(digits, radix: hex ? 16 : 10), let scalar = UnicodeScalar(code) else { continue }
+            let unsafe = code == 160 || CharacterSet.controlCharacters.contains(scalar)
+                || (0x202A...0x202E).contains(code) || (0x2066...0x2069).contains(code)
+            result.replaceCharacters(in: match.range, with: unsafe ? " " : String(scalar))
+        }
+        return (result as String).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func workable(account: String, employer: String, session: URLSession, now: Date) async -> Snapshot {
+        let url = URL(string: "https://apply.workable.com/api/v1/widget/accounts/\(account)")!
+        do {
+            let response = try await CareerFeed.json(publicRequest(url), session: session)
+            guard let rows = response["jobs"] as? [[String: Any]] else { return Snapshot(incomplete: true) }
+            // Workable sends large boards alphabetically, so inspect the full bounded list before matching.
+            let maximumRows = 2_000
+            let jobs = rows.prefix(maximumRows).compactMap { row -> DiscoveryJob? in
+                guard let code = row["shortcode"] as? String,
+                      code.range(of: #"^[A-Za-z0-9]{1,64}\z"#, options: .regularExpression) != nil else { return nil }
+                let locations = row["locations"] as? [[String: Any]] ?? []
+                let sites = locations.isEmpty ? [row] : locations
+                let cityNames = sites.compactMap { site -> String? in
+                    guard site["hidden"] as? Bool != true,
+                          let country = (site["countryCode"] ?? site["country"]) as? String,
+                          SaudiJobLocation.isSaudiCountry(country) else { return nil }
+                    return (site["city"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                }
+                guard !cityNames.isEmpty else { return nil }
+                let location = Array(Set(cityNames.filter { !$0.isEmpty })).sorted() + ["Saudi Arabia"]
+                guard var job = posting(id: code, source: "workable:\(account)", employer: employer, provider: "workable",
+                                        title: row["title"], location: location.joined(separator: ", "),
+                                        published: row["published_on"], url: "https://apply.workable.com/\(account)/j/\(code)/", now: now) else { return nil }
+                let terms = workableCardTerms(row)
+                job.publishedEmploymentType = terms.employment
+                job.publishedSeniority = terms.seniority
+                return job
+            }
+            return Snapshot(jobs: jobs, incomplete: rows.count > maximumRows)
+        } catch { return Snapshot(incomplete: true, unavailable: true) }
+    }
+
+    // Internal so an offline URLSession fixture can exercise the production downloader.
+    static func oracle(boardID: String, origin: String, site: String, employer: String,
+                               session: URLSession, now: Date) async -> Snapshot {
+        var snapshot = Snapshot()
+        let limit = 100
+        let maximumPages = 3
+        var offset = 0
+        var observedIDs = Set<String>()
+        for pageIndex in 0..<maximumPages {
+            var url = URLComponents(string: origin + "/hcmRestApi/resources/latest/recruitingCEJobRequisitions")!
+            url.queryItems = [
+                URLQueryItem(name: "onlyData", value: "true"),
+                URLQueryItem(name: "expand", value: "requisitionList"),
+                URLQueryItem(name: "finder", value: "findReqs;siteNumber=\(site),limit=\(limit),offset=\(offset),sortBy=POSTING_DATES_DESC")
+            ]
+            do {
+                let response = try await CareerFeed.json(publicRequest(url.url!), session: session)
+                guard let list = (response["items"] as? [[String: Any]])?.first,
+                      let total = list["TotalJobsCount"] as? Int, total >= 0,
+                      let rows = list["requisitionList"] as? [[String: Any]], rows.count <= limit else {
+                    snapshot.incomplete = true
+                    snapshot.paginationIncomplete = pageIndex > 0
+                    break
+                }
+                let previousIDCount = observedIDs.count
+                var repeatedID = false
+                snapshot.jobs += rows.compactMap { row in
+                    guard let id = row["Id"] as? String,
+                          id.range(of: #"^[0-9]{1,20}\z"#, options: .regularExpression) != nil else { return nil }
+                    // Source progress includes rows rejected by the Saudi/date filters.
+                    if !observedIDs.insert(id).inserted { repeatedID = true }
+                    let location = row["PrimaryLocation"] as? String ?? ""
+                    let closing = row["PostingEndDate"] as? String ?? ""
+                    guard SaudiJobLocation.containsSaudiWorksite(location, country: row["PrimaryLocationCountry"] as? String),
+                          CareerFeed.dateIsEligible(closing, now: now, closing: true) else { return nil }
+                    // Keep changed row versions for final CV date/relevance filtering and identity deduplication.
+                    return posting(id: id, source: "oracle:" + boardID, employer: employer, provider: "oracle",
+                                   title: row["Title"], location: location.isEmpty ? "Saudi Arabia" : location,
+                                   published: row["PostedDate"], url: origin + "/hcmUI/CandidateExperience/en/sites/\(site)/job/\(id)", now: now)
+                }
+                // Overlapping pages do not prove complete coverage, even when raw offsets reach the total.
+                snapshot.incomplete = snapshot.incomplete || repeatedID
+                snapshot.paginationIncomplete = snapshot.paginationIncomplete || repeatedID
+                if !rows.isEmpty && observedIDs.count == previousIDCount {
+                    snapshot.incomplete = true
+                    snapshot.paginationIncomplete = true
+                    return snapshot
+                }
+                switch oraclePageProgress(offset: offset, returnedCount: rows.count, total: total, limit: limit,
+                                          hasRemainingPageBudget: pageIndex + 1 < maximumPages) {
+                case .complete:
+                    return snapshot
+                case .next(let nextOffset):
+                    offset = nextOffset
+                case .incomplete:
+                    snapshot.incomplete = true
+                    snapshot.paginationIncomplete = true
+                    return snapshot
+                }
+            } catch {
+                snapshot.incomplete = true
+                snapshot.unavailable = pageIndex == 0
+                snapshot.paginationIncomplete = pageIndex > 0
+                return snapshot
+            }
+        }
+        snapshot.incomplete = true
+        return snapshot
+    }
+
+    private static func publicRequest(_ url: URL, accept: String = "application/json") -> URLRequest {
+        var request = URLRequest(url: url)
+        request.setValue(accept, forHTTPHeaderField: "Accept")
+        return request
+    }
+
+    private static func posting(id: String, source: String, employer: String, provider: String, title: Any?,
+                                location: String, published: Any?, url: String, now: Date) -> DiscoveryJob? {
+        guard let title = (title as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty,
+              title.count <= 250, location.count <= 500 else { return nil }
+        let posted = published as? String ?? ""
+        guard CareerFeed.dateIsEligible(posted, now: now, closing: false) else { return nil }
+        let formatter = ISO8601DateFormatter()
+        return DiscoveryJob(id: source + ":" + id, sourceId: source, sourceName: employer, provider: provider,
+                            title: title, company: employer, url: url, location: location, country: "SA", remote: nil,
+                            summary: "", publishedAt: CareerFeed.parsedDate(posted).map(formatter.string(from:)),
+                            updatedAt: nil, checkedAt: formatter.string(from: now), stale: false)
+    }
+}
+
+@MainActor
+final class CVJobSearch: ObservableObject {
+    enum MatchBasis: Equatable {
+        case title(String), equivalentTitle(String), healthcareOperations, healthcareSupply, relatedRole, saudiOpening
+
+        var labelKey: String {
+            switch self {
+            case .title, .equivalentTitle, .healthcareOperations, .healthcareSupply:
+                return "Jobs matching your CV"
+            case .relatedRole: return "Related jobs in Saudi Arabia"
+            case .saudiOpening: return "Open jobs in Saudi Arabia"
+            }
+        }
+
+        var shortLabelKey: String {
+            switch self {
+            case .title, .equivalentTitle, .healthcareOperations, .healthcareSupply: return "Match"
+            case .relatedRole: return "Related"
+            case .saudiOpening: return "Open role"
+            }
+        }
+
+        var direct: Bool {
+            switch self {
+            case .title, .equivalentTitle, .healthcareOperations, .healthcareSupply: return true
+            case .relatedRole, .saudiOpening: return false
+            }
+        }
+    }
+
+    struct Result: Identifiable {
+        let id: String
+        let job: DiscoveryJob
+        let basis: MatchBasis
+        let inCVCity: Bool
+        let employerType: DiscoveryEmployerType?
+        let program: SaudiTrainingProgram?
+        let publishedAt: Date
+    }
+
+    private struct Request: Equatable {
+        let query: DiscoveryQuery
+        var cursor: String? = nil
+    }
+    private struct QueryCoverage {
+        let query: DiscoveryQuery
+        let totalMatches: Int
+        var rawIDs: Set<String>
+    }
+    private struct PostingSource: Hashable {
+        let id: String
+        let provider: String
+    }
+    private struct SourcePostingKey: Hashable {
+        let source: PostingSource
+        let value: String
+
+        init(_ job: DiscoveryJob, value: String) {
+            source = PostingSource(id: job.sourceId, provider: job.provider)
+            self.value = value
+        }
+    }
+    private enum RoleFamily { case software, supply, healthcare }
+
+    // The first two entries are the reviewed English and Arabic search phrases.
+    // Unlisted or specialized roles retain literal matching.
+    private static let occupationalTitles = [
+        ["Software Engineer", "مهندس برمجيات", "مهندسة برمجيات"],
+        ["Software Developer", "مطور برمجيات", "مطورة برمجيات"],
+        ["Business Developer", "مطور أعمال", "مطورة أعمال"],
+        ["Business Development Specialist", "أخصائي تطوير أعمال", "أخصائية تطوير أعمال"],
+        ["Data Analyst", "محلل بيانات", "محللة بيانات"],
+        ["Accountant", "محاسب", "محاسبة"],
+        ["Financial Analyst", "محلل مالي", "محللة مالية"],
+        ["Cybersecurity Analyst", "محلل أمن سيبراني", "محللة أمن سيبراني", "Cyber Security Analyst"],
+        ["Civil Engineer", "مهندس مدني", "مهندسة مدنية"],
+        ["Mechanical Engineer", "مهندس ميكانيكي", "مهندسة ميكانيكية"],
+        ["Electrical Engineer", "مهندس كهربائي", "مهندسة كهربائية"],
+        ["Registered Nurse", "ممرض مسجل", "ممرضة مسجلة"],
+        ["Pharmacist", "صيدلي", "صيدلاني", "صيدلانية"],
+        ["Dentist", "طبيب أسنان", "طبيبة أسنان"],
+        ["Human Resources Specialist", "أخصائي موارد بشرية", "أخصائية موارد بشرية", "HR Specialist"],
+        ["Customer Service Representative", "ممثل خدمة عملاء", "ممثلة خدمة عملاء"],
+        ["Procurement Specialist", "أخصائي مشتريات", "أخصائية مشتريات"],
+        ["Project Manager", "مدير مشروع", "مديرة مشروع", "مدير مشاريع", "مديرة مشاريع"],
+        ["Receptionist", "موظف استقبال", "موظفة استقبال"],
+        ["Systems Analyst", "محلل نظم", "محللة نظم", "System Analyst", "محلل أنظمة", "محللة أنظمة"]
+    ].map { group in group.map { (label: $0, words: aliasWords(words($0))) } }
+
+    private static let titleQualifiers: Set<String> = [
+        "assistant", "manager", "director", "head", "supervisor", "trainee", "apprentice",
+        "مساعد", "مساعدة", "مدير", "مديرة", "رئيس", "رئيسة", "مشرف", "مشرفة"
+    ]
+    private static let recruiterTerms: Set<String> = ["recruiter", "recruiters"]
+
+    // A leading occupation can make a later Arabic alias its subject or department:
+    // "مدرس محاسبة" is a teacher, while "محاسبة في مدرسة" is an accountant.
+    private static let arabicContextHeads = [
+        "مدرس", "مدرسة", "مدرب", "مدربة", "سكرتير", "سكرتيرة", "منسق", "منسقة",
+        "مسؤول توظيف", "مسؤولة توظيف", "أخصائي توظيف", "أخصائية توظيف"
+    ].map { aliasWords(words($0)) }
+
+    @MainActor
+    private struct RoleTarget {
+        let label: String
+        let occupation: [String]
+        let program: SaudiTrainingProgram?
+        let aliases: [(label: String, words: [String])]
+
+        init(_ label: String) {
+            self.label = label
+            let split = CVJobSearch.trainingTitle(CVJobSearch.words(label))
+            occupation = split.occupation
+            program = split.program
+            let key = CVJobSearch.aliasWords(occupation)
+            aliases = CVJobSearch.occupationalTitles.first { group in group.contains { $0.words == key } } ?? []
+        }
+
+        var feedTerms: [String] {
+            if let program { return Array(program.titles.prefix(2)) }
+            guard aliases.count >= 2 else { return [] }
+            let arabic = label.unicodeScalars.contains { (0x0600...0x06FF).contains($0.value) }
+            return [aliases[arabic ? 0 : 1].label]
+        }
+
+        func hasConflictingContext(_ title: [String], rawTitle: String) -> Bool {
+            // In “Accountant Recruiter”, accountant is the recruiting specialty.
+            if CVJobSearch.recruiterTerms.isDisjoint(with: title)
+                != CVJobSearch.recruiterTerms.isDisjoint(with: occupation) { return true }
+            if !Set(occupation).isDisjoint(with: CVJobSearch.supplyWords),
+               let opening = rawTitle.firstIndex(of: "("),
+               let closing = rawTitle[opening...].firstIndex(of: ")") {
+                // ponytail: Add other separators only when a real feed title needs the same boundary.
+                let primary = Set(CVJobSearch.words(String(rawTitle[..<opening])))
+                let inside = Set(CVJobSearch.words(String(rawTitle[rawTitle.index(after: opening)..<closing])))
+                // ponytail: Extend the conflicting occupations only after a real title proves one.
+                if primary.isDisjoint(with: CVJobSearch.supplyWords)
+                    && !inside.isDisjoint(with: CVJobSearch.supplyWords)
+                    && primary.contains("construction") { return true }
+            }
+            let tokens = CVJobSearch.aliasWords(title)
+            for head in CVJobSearch.arabicContextHeads where tokens.starts(with: head) {
+                let subject = Array(tokens.dropFirst(head.count))
+                return aliases.contains {
+                    guard !$0.words.starts(with: head) else { return false }
+                    // Keep employer/role boundaries that words() intentionally discards.
+                    // A later delimiter must not excuse "مدرسة محاسبة – دوام كامل".
+                    if head == ["مدرسة"] {
+                        let raw = SaudiJobLocation.normalized(rawTitle)
+                        guard let start = raw.range(of: #"(?<![\p{L}\p{N}])(?:ال)?مدرسة(?![\p{L}\p{N}])"#,
+                                                    options: .regularExpression) else { return subject.starts(with: $0.words) }
+                        // Program separators before the head do not separate the school from its subject.
+                        let contextTitle = String(raw[start.lowerBound...])
+                        let boundary = contextTitle.range(of: #"[–—|]|\s+-\s+"#, options: .regularExpression)
+                        let field = boundary.map { String(contextTitle[..<$0.lowerBound]) } ?? contextTitle
+                        let context = CVJobSearch.aliasWords(
+                            CVJobSearch.trainingTitle(CVJobSearch.words(field)).occupation)
+                        return context.starts(with: head) && context.dropFirst(head.count).starts(with: $0.words)
+                    }
+                    return CVJobSearch.contains($0.words, in: subject)
+                }
+            }
+            return false
+        }
+
+        func match(_ title: [String], rawTitle: String) -> MatchBasis? {
+            if CVJobSearch.isSoftwareEducationField(occupation)
+                || hasConflictingContext(title, rawTitle: rawTitle) { return nil }
+            if occupation.isEmpty { return program == nil ? nil : .title(label) }
+            let tokens = CVJobSearch.aliasWords(title)
+            let qualifiers = CVJobSearch.titleQualifiers.intersection(tokens)
+            let exact = CVJobSearch.aliasWords(occupation)
+            // Unlisted occupations use a complete phrase, like listed aliases.
+            // Prefix overlap would treat “nursery” as “nurse” or “accounting” as “account”.
+            if CVJobSearch.phraseRange(exact, in: tokens) != nil, qualifiers.isSubset(of: exact) {
+                return .title(label)
+            }
+            return aliases.contains {
+                CVJobSearch.phraseRange($0.words, in: tokens) != nil && qualifiers.isSubset(of: $0.words)
+            } ? .equivalentTitle(label) : nil
+        }
+    }
+
+    private static let programPhrases = SaudiTrainingProgram.allCases.map { program in
+        (program: program, phrases: program.titles.map { aliasWords(words($0)) }.sorted { $0.count > $1.count })
+    }
+
+    private static let healthcareWords: Set<String> = [
+        "healthcare", "hospital", "hospitals", "medical", "clinic", "clinics", "clinical",
+        "مستشفى", "المستشفى", "مستشفيات", "الصحة", "صحي", "الصحي", "صحية", "الصحية", "طبي", "طبية"
+    ]
+    private static let operationWords: Set<String> = [
+        "operation", "operations", "administration", "تشغيل", "التشغيل", "عمليات", "العمليات", "ادارة"
+    ]
+    private static let supplyWords: Set<String> = [
+        "supply", "procurement", "logistics", "purchasing", "warehouse", "inventory",
+        "امداد", "الامداد", "توريد", "مشتريات", "المشتريات", "لوجستيات", "مخزون", "مستودعات"
+    ]
+    private static let trainingWords: Set<String> = ["trainee", "apprentice", "intern", "internship", "graduate", "تدريب", "متدرب", "متدربة"]
+    private static let nonSoftwareDevelopment = [
+        "business developer", "business development", "property developer", "real estate developer", "sales developer",
+        "content developer", "curriculum developer",
+        "مطور أعمال", "مطورة أعمال", "تطوير أعمال", "مطور عقاري", "مطورة عقارية",
+        "مطور محتوى", "مطورة محتوى", "مطور مناهج", "مطورة مناهج"
+    ].map { aliasWords(words($0)) }
+    private static let softwareEducationFields: Set<String> = [
+        "computer science", "computer sciences", "علوم حاسب", "علوم الكمبيوتر"
+    ]
+    private static func isSoftwareEducationField(_ occupation: [String]) -> Bool {
+        softwareEducationFields.contains(aliasWords(occupation).joined(separator: " "))
+    }
+    private static let nonOperationalWords: Set<String> = [
+        "sales", "marketing", "loyalty", "retail", "brand", "product", "ecommerce",
+        "مبيعات", "المبيعات", "تسويق", "التسويق", "تجزئة", "التجزئة"
+    ]
+
+    private enum CoverageGap { case unavailable, stale, pagination, unclassified }
+
+    @Published private(set) var isLoading = false
+    @Published private var coverageGaps: Set<CoverageGap> = []
+    @Published private(set) var paginationRevision = 0
+    @Published private(set) var results: [Result] = []
+    let cvCity: String?
+    private let preferredCity: NSRegularExpression?
+    private let targets: [RoleTarget]
+    private let healthcareOperationsTarget: Bool
+    private let healthcareSupplyTarget: Bool
+    private let service: any CareerDiscoveryServing
+    private let includeSaudiBoards: Bool
+    private let directBoards: @MainActor () async -> SaudiCVEmployerBoards.Snapshot
+    private(set) var lastFinishedAt: Date?
+    private var started = false
+    private var seen = Set<SourcePostingKey>()
+    private var completedPages: [Request] = []
+    private var coverage: [QueryCoverage] = []
+    private var nextPages: [Request] = []
+    private var checkedCurrentSource = false
+    private static let maximumLicensedSearchTitles = 6
+    static let postingWindowDays = 30
+
+    init(profile: PhoneApplicationProfile, service: any CareerDiscoveryServing, includeSaudiBoards: Bool = false,
+         directBoards: @escaping @MainActor () async -> SaudiCVEmployerBoards.Snapshot = { await SaudiCVEmployerBoards.load() }) {
+        let primary = DiscoveryQuery.fromCV(profile, sources: []).keywords
+        var seen = Set<[String]>()
+        targets = ([primary] + profile.targetRoleShortcuts).filter { title in
+            let words = Self.aliasWords(Self.words(title))
+            return title.utf16.count <= 120 && !words.isEmpty && seen.insert(words).inserted
+        }.prefix(Self.maximumLicensedSearchTitles).map { RoleTarget($0) }
+        let healthcareTracks = targets.map { Set($0.occupation) }.filter(Self.hasHealthcareContext)
+        healthcareOperationsTarget = healthcareTracks.contains {
+            !$0.isDisjoint(with: Self.operationWords) && $0.isDisjoint(with: Self.supplyWords)
+        }
+        healthcareSupplyTarget = healthcareTracks.contains { !$0.isDisjoint(with: Self.supplyWords) }
+        let cityMatcher = SaudiJobLocation.preferredCityMatcher(for: profile.searchCity)
+        preferredCity = cityMatcher
+        cvCity = cityMatcher == nil ? nil : profile.searchCity
+        self.service = service
+        self.includeSaudiBoards = includeSaudiBoards
+        self.directBoards = directBoards
+    }
+
+    var previewResults: [Result] {
+        var seen = Set<String>()
+        var preview: [Result] = []
+        for direct in [true, false] {
+            for result in results where result.basis.direct == direct {
+                let title = result.job.title.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+                guard seen.insert(title).inserted else { continue }
+                preview.append(result)
+                if preview.count == 3 { return preview }
+            }
+        }
+        return preview
+    }
+
+    func refreshWhenDue(after interval: TimeInterval) async {
+        guard let lastFinishedAt else { return }
+        let delay = lastFinishedAt.addingTimeInterval(interval).timeIntervalSinceNow
+        if delay > 0 {
+            do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+        }
+        guard !Task.isCancelled, self.lastFinishedAt == lastFinishedAt, !isLoading else { return }
+        await retry()
+    }
+
+    var matchingJobs: [DiscoveryJob] { results.filter(\.basis.direct).map(\.job) }
+    var otherJobs: [DiscoveryJob] { results.filter { !$0.basis.direct }.map(\.job) }
+    var canLoadMore: Bool { !nextPages.isEmpty }
+    var hasCVRole: Bool { !targets.isEmpty }
+    // Navigation exposes the search before its start task runs.
+    // An interrupted attempt has coverage gaps and must keep its recovery state.
+    var isAwaitingInitialSearch: Bool { hasCVRole && !started && !incomplete }
+    var incomplete: Bool { !coverageGaps.isEmpty }
+    var coverageWarning: String? {
+        guard incomplete else { return nil }
+        if !checkedCurrentSource, results.allSatisfy(\.job.stale) {
+            if !results.isEmpty, coverageGaps.isSubset(of: [.unavailable, .stale]) {
+                return "Only earlier listings are available. Current openings could not be checked."
+            }
+            if coverageGaps == [.unavailable] {
+                return "No job source could be checked."
+            }
+        }
+        if coverageGaps == [.pagination] {
+            return "Some result pages could not be fully checked."
+        }
+        return "Some job sources could not be fully checked."
+    }
+    func start() async {
+        guard !started, !isLoading else { return }
+        started = true
+        isLoading = true
+        // Earlier non-Headcount rows have no public display clearance.
+        results.removeAll()
+        seen = []
+        completedPages = []
+        coverage = []
+        defer {
+            if Task.isCancelled {
+                started = false
+                coverageGaps.insert(.unclassified)
+                results.removeAll { $0.job.provider == "headcount" }
+            } else {
+                lastFinishedAt = Date()
+            }
+            isLoading = false
+            paginationRevision += 1
+        }
+        nextPages = []
+        coverageGaps = []
+        checkedCurrentSource = false
+        await loadLicensedFeed()
+    }
+
+    private static func earlierResult(_ result: Result) -> Result {
+        var job = result.job
+        job.stale = true
+        return Result(id: result.id, job: job, basis: result.basis, inCVCity: result.inCVCity,
+                      employerType: result.employerType, program: result.program, publishedAt: result.publishedAt)
+    }
+
+    private func retireUnobservedRowsIfComplete() {
+        guard !Task.isCancelled, !incomplete, nextPages.isEmpty else { return }
+        results.removeAll { $0.job.stale }
+    }
+
+    private func recordCoverage(_ page: DiscoveryPage, query: DiscoveryQuery, cursor: String?) {
+        let requested = Set(query.sources)
+        if !requested.isEmpty, requested != Set(page.sources.map(\.id)) { coverageGaps.insert(.unclassified) }
+        let rawIDs = Set(page.jobs.map(\.id))
+        if cursor == nil {
+            coverage.removeAll { $0.query == query }
+            coverage.append(QueryCoverage(query: query, totalMatches: page.totalMatches, rawIDs: rawIDs))
+        } else if let index = coverage.firstIndex(where: { $0.query == query }) {
+            if coverage[index].totalMatches != page.totalMatches { coverageGaps.insert(.pagination) }
+            coverage[index].rawIDs.formUnion(rawIDs)
+        } else {
+            coverageGaps.insert(.pagination)
+            return
+        }
+        if page.nextCursor == nil, let current = coverage.first(where: { $0.query == query }),
+           current.rawIDs.count != current.totalMatches { coverageGaps.insert(.pagination) }
+    }
+
+    private func loadDirectBoards() async {
+        guard includeSaudiBoards else { return }
+        let local = await directBoards()
+        guard !Task.isCancelled else { return }
+        if local.unavailable { coverageGaps.insert(.unavailable) }
+        else if local.paginationIncomplete { coverageGaps.insert(.pagination) }
+        else if local.incomplete { coverageGaps.insert(.unclassified) }
+        checkedCurrentSource = checkedCurrentSource || (!local.incomplete && !local.unavailable)
+            || local.jobs.contains { !$0.stale }
+        appendSaudiJobs(local.jobs)
+    }
+
+    private func loadLicensedFeed() async {
+        do {
+            guard let page = try await service.saudiCVFeed(titles: licensedSearchTitles) else {
+                if !Task.isCancelled { coverageGaps.insert(.unavailable) }
+                return
+            }
+            guard !Task.isCancelled else { return }
+            if page.status != "complete" || page.limited { coverageGaps.insert(.unclassified) }
+            checkedCurrentSource = true
+            let cleared = page.jobs.filter { $0.sourceId == "headcount:sa" && $0.provider == "headcount" && !$0.stale }
+            if cleared.count != page.jobs.count { coverageGaps.insert(.unclassified) }
+            appendSaudiJobs(cleared)
+        } catch {
+            if !Task.isCancelled { coverageGaps.insert(.unavailable) }
+        }
+    }
+
+    private func loadHostedBoards() async {
+        let catalog = try? await service.catalog()
+        guard !Task.isCancelled else { return }
+        if catalog == nil { coverageGaps.insert(.unavailable) }
+        let ids = catalog?.sources.map(\.id) ?? []
+        let size = max(1, min(DiscoveryPolicy.maximumSources, catalog?.limits.maxSources ?? DiscoveryPolicy.maximumSources))
+        func requests(_ sources: [String], keywords: String) -> [Request] {
+            let groups = sources.isEmpty ? [[]] : stride(from: 0, to: sources.count, by: size)
+                .map { Array(sources[$0..<min($0 + size, sources.count)]) }
+            return groups.map { Request(query: DiscoveryQuery(sources: $0, keywords: keywords)) }
+        }
+        if let primary = targets.first {
+            guard await fetch(requests(ids, keywords: primary.label)) else { return }
+        }
+        let saudiIDs = catalog?.sources.filter { $0.employerCountry == "SA" }.map(\.id) ?? []
+        let fallbackIDs = saudiIDs.isEmpty ? ids : saudiIDs
+        if let alternative = targets.dropFirst().first, results.lazy.filter({ $0.basis.direct && !$0.job.stale }).count < 20 {
+            guard await fetch(requests(fallbackIDs, keywords: alternative.label)) else { return }
+        }
+        if results.lazy.filter({ $0.basis.direct && !$0.job.stale }).count < 20 {
+            _ = await fetch(requests(fallbackIDs, keywords: ""))
+        }
+    }
+
+    func loadMore() async {
+        guard !isLoading, canLoadMore else { return }
+        isLoading = true
+        defer { isLoading = false; paginationRevision += 1 }
+        await fetchNextPages()
+        retireUnobservedRowsIfComplete()
+    }
+
+    private func fetchNextPages() async {
+        let requests = nextPages
+        nextPages = []
+        _ = await fetch(requests)
+    }
+
+    func retry() async {
+        guard !isLoading else { return }
+        started = false
+        await start()
+    }
+
+    private func recordSourceEvidence(_ page: DiscoveryPage) {
+        let stale = page.sources.contains { $0.status == "stale" } || page.jobs.contains(where: \.stale)
+        let unavailable = page.status == "unavailable" || page.sources.contains { $0.status == "unavailable" }
+        let limited = page.limited || page.sources.contains(where: \.limited)
+        let currentSources = page.sources.filter { ["fresh", "cached"].contains($0.status) && $0.error == nil }
+        if stale { coverageGaps.insert(.stale) }
+        if unavailable { coverageGaps.insert(.unavailable) }
+        if limited { coverageGaps.insert(.pagination) }
+        if page.sources.contains(where: { $0.error != nil && ["fresh", "cached"].contains($0.status) })
+            || (page.status == "partial" && !stale && !unavailable && !limited) {
+            coverageGaps.insert(.unclassified)
+        }
+        if page.status != "unavailable", currentSources.contains(where: { source in
+            let observations = page.jobs.filter { $0.sourceId == source.id && $0.provider == source.provider }
+            return observations.isEmpty || observations.contains { !$0.stale }
+        }) {
+            checkedCurrentSource = true
+        }
+    }
+
+    private func fetch(_ requests: [Request]) async -> Bool {
+        for (index, request) in requests.enumerated() {
+            defer {
+                if Task.isCancelled, request.cursor != nil {
+                    nextPages.insert(contentsOf: requests[index...], at: 0)
+                }
+            }
+            guard !Task.isCancelled else { return false }
+            do {
+                let query = DiscoveryPolicy.serviceQuery(request.query)
+                var page = try await service.search(query, cursor: request.cursor)
+                try DiscoveryPolicy.validate(page)
+                guard !Task.isCancelled else { return false }
+                // Publish the useful first page while a partial source is retried.
+                appendHostedPage(page)
+                if request.cursor == nil, page.status != "complete", !page.limited, !Task.isCancelled,
+                   let recovered = try? await service.search(query, cursor: nil),
+                   (try? DiscoveryPolicy.validate(recovered)) != nil,
+                   recovered.status == "complete" || recovered.jobs.count > page.jobs.count {
+                    guard !Task.isCancelled else { return false }
+                    let previewKeys = Set(page.jobs.filter { !$0.stale }.map(Self.sourceJobKey))
+                    results = results.map { previewKeys.contains(Self.sourceJobKey($0.job)) ? Self.earlierResult($0) : $0 }
+                    page = recovered
+                    appendHostedPage(page)
+                    if page.nextCursor == nil, results.contains(where: {
+                        $0.job.stale && previewKeys.contains(Self.sourceJobKey($0.job))
+                    }) { coverageGaps.insert(.stale) }
+                }
+                guard !Task.isCancelled else { return false }
+                recordSourceEvidence(page)
+                recordCoverage(page, query: query, cursor: request.cursor)
+                completedPages.append(Request(query: query, cursor: request.cursor))
+                if let cursor = page.nextCursor {
+                    let next = Request(query: query, cursor: cursor)
+                    if completedPages.contains(next) {
+                        coverageGaps.insert(.pagination)
+                    } else if !nextPages.contains(next) {
+                        nextPages.append(next)
+                    }
+                }
+            } catch {
+                guard !Task.isCancelled else { return false }
+                coverageGaps.insert(request.cursor == nil ? .unavailable : .pagination)
+                if (error as? DiscoveryFailure)?.statusCode == 429 { return false }
+            }
+        }
+        return true
+    }
+
+    private static func sourceJobKey(_ job: DiscoveryJob) -> SourcePostingKey { SourcePostingKey(job, value: job.id) }
+
+    private func appendHostedPage(_ page: DiscoveryPage) {
+        let weakened = Set(page.sources.filter { ["stale", "unavailable"].contains($0.status) }
+            .map { PostingSource(id: $0.id, provider: $0.provider) })
+        let repeatedStale = Set(page.jobs.filter(\.stale).map(Self.sourceJobKey))
+        if !weakened.isEmpty || !repeatedStale.isEmpty {
+            results = results.map { result in
+                weakened.contains(PostingSource(id: result.job.sourceId, provider: result.job.provider))
+                    || repeatedStale.contains(Self.sourceJobKey(result.job))
+                    ? Self.earlierResult(result) : result
+            }
+        }
+        appendSaudiJobs(page.jobs.filter { !weakened.contains(PostingSource(id: $0.sourceId, provider: $0.provider)) })
+    }
+
+    private func appendSaudiJobs(_ jobs: [DiscoveryJob]) {
+        let now = Date()
+        let healthcareTarget = healthcareOperationsTarget || healthcareSupplyTarget
+        let targetTerms = Set(targets.flatMap(\.occupation))
+        let seeksGenericTraining = !targetTerms.isDisjoint(with: Self.trainingWords)
+        var rows: [String: Result] = [:]
+        var rowForURL: [SourcePostingKey: String] = [:], rowForJob: [String: String] = [:]
+        for result in results {
+            rows[result.id] = result
+            rowForURL[SourcePostingKey(result.job, value: MobileApplicationPolicy.jobIdentity(result.job.url))] = result.id
+            rowForJob[result.job.id] = result.id
+        }
+        var changed = false
+        for job in jobs {
+            let worksites = SaudiJobLocation.saudiWorksites(job.location, country: job.country)
+            guard !worksites.isEmpty,
+                  let date = Self.recentPublicationDate(job, now: now) else { continue }
+            let title = Self.words(job.title)
+            let terms = Set(title)
+            let healthcare = healthcareTarget && isHealthcareJob(job, title: terms)
+            let posting = Self.trainingTitle(title)
+            let requiresCommercialMatch = (healthcare || healthcareSupplyTarget)
+                && !terms.isDisjoint(with: Self.nonOperationalWords)
+            let eligible = targets.filter { $0.program == posting.program }
+            let fallbackTargets = eligible.filter {
+                !$0.hasConflictingContext(posting.occupation, rawTitle: job.title)
+            }
+            if posting.program == nil && !seeksGenericTraining && !terms.isDisjoint(with: Self.trainingWords) { continue }
+            let directTargets = requiresCommercialMatch
+                ? eligible.filter { !Self.nonOperationalWords.isDisjoint(with: $0.occupation) }
+                : eligible
+            let basis: MatchBasis
+            if let match = directTargets.lazy.compactMap({ $0.match(posting.occupation, rawTitle: job.title) }).first {
+                basis = match
+            } else if requiresCommercialMatch {
+                continue
+            } else if healthcare, let function = healthcareFunction(terms, targets: fallbackTargets) {
+                basis = function
+            } else if !hasCVRole {
+                basis = .saudiOpening
+            } else if posting.program != nil {
+                guard !healthcareTarget, targets.contains(where: {
+                    $0.program == nil && $0.match(posting.occupation, rawTitle: job.title) != nil
+                }) else { continue }
+                basis = .relatedRole
+            } else if relatedRole(title, sourceID: job.sourceId, healthcareEmployer: healthcare,
+                                  family: roleFamily(for: fallbackTargets)) {
+                basis = .relatedRole
+            } else {
+                continue
+            }
+            let identity = MobileApplicationPolicy.jobIdentity(job.url)
+            guard !identity.isEmpty else { continue }
+            // A shared destination does not make separate providers' evidence interchangeable.
+            let sourceURL = SourcePostingKey(job, value: identity)
+            let matchingID = rowForJob[job.id]
+            let matchingURL = rowForURL[sourceURL]
+            if let matchingID, let previous = rows[matchingID]?.job {
+                let previousURL = SourcePostingKey(previous, value: MobileApplicationPolicy.jobIdentity(previous.url))
+                // A repeated row id cannot denote a second current URL or board.
+                // Preserve the first evidence instead of creating duplicate SwiftUI ids.
+                if previous.sourceId != job.sourceId || previous.provider != job.provider
+                    || (previousURL != sourceURL && seen.contains(previousURL)) {
+                    coverageGaps.insert(.unclassified)
+                    continue
+                }
+                if let matchingURL, matchingURL != matchingID, let other = rows[matchingURL],
+                   !previous.stale || !other.job.stale || seen.contains(sourceURL) {
+                    coverageGaps.insert(.unclassified)
+                    continue
+                }
+            }
+            let matchedRow = matchingID ?? matchingURL
+            if seen.contains(sourceURL), let matchedRow, rows[matchedRow]?.job.stale == false { continue }
+            var rowID = matchedRow ?? job.id
+            if matchedRow == nil, rows[rowID] != nil { rowID = UUID().uuidString }
+            for key in Set([matchingID, matchingURL].compactMap { $0 }) {
+                if let old = rows.removeValue(forKey: key) {
+                    rowForURL.removeValue(forKey: SourcePostingKey(old.job, value: MobileApplicationPolicy.jobIdentity(old.job.url)))
+                    rowForJob.removeValue(forKey: old.job.id)
+                }
+            }
+            rows[rowID] = Result(id: rowID, job: job, basis: basis,
+                                 inCVCity: preferredCity.map { SaudiJobLocation.matchesCity(worksites, using: $0) } ?? false,
+                                 employerType: DiscoveryPresentation.employerType(job),
+                                 program: posting.program, publishedAt: date)
+            rowForURL[sourceURL] = rowID
+            rowForJob[job.id] = rowID
+            seen.insert(sourceURL)
+            changed = true
+        }
+        if changed {
+            results = rows.values.sorted { first, second in
+                if first.inCVCity != second.inCVCity { return first.inCVCity }
+                if first.publishedAt != second.publishedAt { return first.publishedAt > second.publishedAt }
+                return first.id < second.id
+            }
+        }
+    }
+
+    private static func hasHealthcareContext(_ terms: Set<String>) -> Bool {
+        !terms.isDisjoint(with: healthcareWords) || (terms.contains("health") && terms.contains("care"))
+    }
+
+    private func isHealthcareJob(_ job: DiscoveryJob, title: Set<String>) -> Bool {
+        if SaudiCVEmployerBoards.healthcareSources.contains(job.sourceId) { return true }
+        return Self.hasHealthcareContext(title) || Self.hasHealthcareContext(Set(Self.words(job.company)))
+    }
+
+    private func healthcareFunction(_ title: Set<String>, targets: [RoleTarget]) -> MatchBasis? {
+        let tracks = targets.map { Set($0.occupation) }.filter(Self.hasHealthcareContext)
+        if tracks.contains(where: { !$0.isDisjoint(with: Self.supplyWords) }),
+           !title.isDisjoint(with: Self.supplyWords) { return .healthcareSupply }
+        if tracks.contains(where: { !$0.isDisjoint(with: Self.operationWords) && $0.isDisjoint(with: Self.supplyWords) }),
+           !title.isDisjoint(with: Self.operationWords) && Self.hasHealthcareContext(title) {
+            return .healthcareOperations
+        }
+        return nil
+    }
+
+    private var roleFamily: RoleFamily? { roleFamily(for: targets) }
+
+    private func roleFamily(for targets: [RoleTarget]) -> RoleFamily? {
+        let intent = Set(targets.flatMap(\.occupation))
+        if targets.contains(where: { Self.isSoftwareEducationField($0.occupation) }) {
+            return .software
+        }
+        if targets.contains(where: {
+            !Set($0.occupation).isDisjoint(with: ["software", "developer", "programmer", "برمجيات", "مطور", "مطورة", "مبرمج", "مبرمجة"])
+                && !Self.isNonSoftwareDevelopment($0.occupation)
+        }) { return .software }
+        if !intent.isDisjoint(with: Self.supplyWords) { return .supply }
+        if !intent.isDisjoint(with: Self.healthcareWords) || intent.contains("health") { return .healthcare }
+        return nil
+    }
+
+    private var licensedSearchTitles: [String] {
+        let related: [String]
+        switch roleFamily {
+        case .software: related = ["software developer", "backend engineer", "full stack developer", "مهندس برمجيات"]
+        case .supply:
+            related = healthcareSupplyTarget ? ["supply chain", "healthcare procurement", "مشتريات طبية", "hospital supply chain", "medical inventory"]
+                : ["supply chain", "procurement", "logistics", "سلاسل الإمداد"]
+        case .healthcare: related = ["hospital operations", "patient journey", "patient experience", "إدارة صحية"]
+        case nil: related = []
+        }
+        var seen = Set<String>()
+        return Array((targets.map(\.label) + targets.flatMap(\.feedTerms) + related).filter {
+            !$0.isEmpty && $0.utf16.count <= 120 && seen.insert(Self.words($0).joined(separator: " ")).inserted
+        }.prefix(Self.maximumLicensedSearchTitles))
+    }
+
+    private func relatedRole(_ title: [String], sourceID: String, healthcareEmployer: Bool, family: RoleFamily?) -> Bool {
+        func matchesAny(_ phrases: [String]) -> Bool {
+            phrases.contains { Self.contains(Self.words($0), in: title) }
+        }
+        switch family {
+        case .software:
+            guard !Self.isNonSoftwareDevelopment(title) else { return false }
+            if !Set(title).isDisjoint(with: ["developer", "programmer", "مطور", "مطورة", "مبرمج", "مبرمجة"]) { return true }
+            return matchesAny(["software engineer", "software developer", "frontend engineer", "frontend developer", "front end",
+                               "backend engineer", "backend developer", "back end", "full stack", "fullstack",
+                               "mobile engineer", "android engineer", "ios developer", "application developer",
+                               "ai engineer", "ai expert", "machine learning engineer", "data engineer", "platform engineer",
+                               "devops engineer", "site reliability engineer", "test automation", "qa engineer",
+                               "quality assurance engineer", "مبرمج", "مطور تطبيقات", "مهندس برمجيات"])
+        case .supply:
+            return (SaudiCVEmployerBoards.healthcareSources.contains(sourceID) && matchesAny(["contracting", "warehouse", "inventory"]))
+                || matchesAny(["supply chain", "supply planner", "procurement", "logistics", "medical warehouse",
+                               "medical inventory", "سلاسل الامداد", "توريد", "مشتريات", "لوجستيات"])
+        case .healthcare:
+            let healthcare = healthcareEmployer || SaudiCVEmployerBoards.healthcareSources.contains(sourceID)
+                || matchesAny(["healthcare", "health care", "hospital", "medical", "patient", "رعاية صحية", "مستشفى", "طبية"])
+            return healthcare && matchesAny(["operations", "operation center", "operational excellence", "administration",
+                                             "support services", "healthcare services", "healthcare planning",
+                                             "patient experience", "patient journey", "patient services", "patient safety", "care coordination",
+                                             "business improvement", "business analytics", "process improvement", "service delivery", "contracting",
+                                             "تشغيل", "عمليات", "خدمات مساندة", "خدمات المرضى", "ادارة صحية"])
+        case nil:
+            return false
+        }
+    }
+
+    private static func words(_ text: String) -> [String] {
+        SaudiJobLocation.normalized(text)
+            .split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+            .map(String.init)
+            .filter { !["and", "the", "for", "of", "in", "و", "في"].contains($0) }
+    }
+
+    private static func isNonSoftwareDevelopment(_ words: [String]) -> Bool {
+        let title = aliasWords(words)
+        return nonSoftwareDevelopment.contains { phraseRange($0, in: title) != nil }
+    }
+
+    private static func aliasWords(_ words: [String]) -> [String] {
+        words.map { $0.hasPrefix("ال") && $0.count > 4 ? String($0.dropFirst(2)) : $0 }
+    }
+
+    private static func phraseRange(_ phrase: [String], in title: [String]) -> Range<Int>? {
+        for start in title.indices where start + phrase.count <= title.count {
+            let range = start..<(start + phrase.count)
+            if title[range].elementsEqual(phrase) { return range }
+        }
+        return nil
+    }
+
+    private static func trainingTitle(_ title: [String]) -> (program: SaudiTrainingProgram?, occupation: [String]) {
+        let tokens = aliasWords(title)
+        for (program, phrases) in programPhrases {
+            for phrase in phrases {
+                guard let range = phraseRange(phrase, in: tokens) else { continue }
+                var occupation = title
+                occupation.removeSubrange(range)
+                return (program, occupation)
+            }
+        }
+        return (nil, title)
+    }
+
+    static func trainingProgram(for job: DiscoveryJob) -> SaudiTrainingProgram? {
+        guard SaudiJobLocation.containsSaudiWorksite(job.location, country: job.country) else { return nil }
+        return trainingTitle(words(job.title)).program
+    }
+
+    private static func contains(_ phrase: [String], in title: [String]) -> Bool {
+        !phrase.isEmpty && phrase.allSatisfy { term in
+            title.contains { $0 == term || (term.count >= 4 && $0.hasPrefix(term)) }
+        }
+    }
+
+    static func recentlyPosted(_ job: DiscoveryJob, now: Date) -> Bool {
+        recentPublicationDate(job, now: now) != nil
+    }
+
+    private static func recentPublicationDate(_ job: DiscoveryJob, now: Date) -> Date? {
+        guard !job.stale else { return nil }
+        return publicationDateWithinWindow(job, now: now)
+    }
+
+    private static func publicationDateWithinWindow(_ job: DiscoveryJob, now: Date) -> Date? {
+        guard let published = job.publishedAt.flatMap(CareerFeed.parsedDate), published <= now else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Riyadh")!
+        guard let firstDay = calendar.date(byAdding: .day, value: 1 - postingWindowDays,
+                                           to: calendar.startOfDay(for: now)), published >= firstDay else { return nil }
+        return published
+    }
+}
+
 private final class DiscoveryNoRedirect: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) { completionHandler(nil) }
 }
 @MainActor
 final class CareerDiscoveryClient: CareerDiscoveryServing {
+    private enum Endpoint: String {
+        case search, saudiCV
+        var cooldownKey: String { "career.discovery.\(rawValue).retryAfter" }
+    }
+
     private let session: URLSession
+    private let cooldownDefaults: UserDefaults?
+    private var retryAfter: [Endpoint: Date] = [:]
     #if DEBUG
     private var nativeJourneyTransport: NativeJourneyTransport?
     convenience init(nativeJourneyTransport: NativeJourneyTransport) {
-        self.init()
+        self.init(protocolClasses: nil)
         self.nativeJourneyTransport = nativeJourneyTransport
     }
     #endif
-    init(protocolClasses: [AnyClass]? = nil) {
+    convenience init() { self.init(protocolClasses: nil, cooldownDefaults: .standard) }
+
+    init(protocolClasses: [AnyClass]?, cooldownDefaults: UserDefaults? = nil) {
+        self.cooldownDefaults = cooldownDefaults
         let config = URLSessionConfiguration.ephemeral
         if let protocolClasses { config.protocolClasses = protocolClasses }
         config.httpCookieStorage = nil; config.httpShouldSetCookies = false; config.urlCredentialStorage = nil
@@ -668,7 +2248,7 @@ final class CareerDiscoveryClient: CareerDiscoveryServing {
         }
         guard (200...299).contains(http.statusCode) else {
             let retry = DiscoveryPolicy.retryAfterDeadline(http.value(forHTTPHeaderField: "Retry-After"))
-            let message = http.statusCode == 429 ? "Search is temporarily busy. Wait before trying again."
+            let message = http.statusCode == 429 ? DiscoveryFailure.searchBusyMessage
                 : http.statusCode == 400 ? "Check your board URLs and search fields. Only supported public employer boards can be searched."
                 : "The discovery service is unavailable. Your saved opportunities are still on this phone."
             throw DiscoveryFailure(message: message, statusCode: http.statusCode, retryAfter: retry)
@@ -683,9 +2263,69 @@ final class CareerDiscoveryClient: CareerDiscoveryServing {
         let result = try await fetch(DiscoveryPolicy.request(route: "sources"), as: DiscoveryCatalog.self)
         try DiscoveryPolicy.validate(result); return result
     }
+    func saudiCVFeed(titles: [String]) async throws -> SaudiCVFeedPage? {
+        try requireReady(.saudiCV)
+        var parts = URLComponents(string: MobileApplicationPolicy.hostedServiceOrigin + "/api/discovery/saudi-cv")!
+        if !titles.isEmpty { parts.queryItems = titles.map { URLQueryItem(name: "title", value: $0) } }
+        guard let url = parts.url else { return nil }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
+        request.httpShouldHandleCookies = false
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("2", forHTTPHeaderField: "X-Career-Saudi-CV-Pages")
+        do {
+            let page = try await fetch(request, as: SaudiCVFeedPage.self)
+            guard page.ok, page.version == 1, ["unconfigured", "complete"].contains(page.status),
+                  page.jobs.count <= 120, Set(page.jobs.map(\.id)).count == page.jobs.count,
+                  page.jobs.allSatisfy({
+                      $0.sourceId == "headcount:sa" && $0.sourceName == "Headcount Labs" &&
+                      $0.provider == "headcount" && $0.country == "SA" &&
+                      $0.id.hasPrefix("headcount:sa:") && !$0.title.isEmpty &&
+                      $0.company.isEmpty && $0.summary.isEmpty &&
+                      $0.autoApplySupported == false && MobileApplicationPolicy.jobURL($0.url) != nil
+                  }) else {
+                throw DiscoveryFailure(message: "The Saudi listings response could not be read.")
+            }
+            return page.status == "unconfigured" ? nil : page
+        } catch let failure as DiscoveryFailure {
+            if failure.statusCode == 404 { return nil }
+            throw recordingCooldown(failure, for: .saudiCV)
+        }
+    }
+
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
-        let result = try await fetch(DiscoveryPolicy.request(route: "search", query: query, cursor: cursor), as: DiscoveryPage.self)
-        try DiscoveryPolicy.validate(result); return result
+        try requireReady(.search)
+        do {
+            let result = try await fetch(DiscoveryPolicy.request(route: "search", query: query, cursor: cursor), as: DiscoveryPage.self)
+            try DiscoveryPolicy.validate(result)
+            return result
+        } catch let failure as DiscoveryFailure {
+            throw recordingCooldown(failure, for: .search)
+        }
+    }
+
+    private func requireReady(_ endpoint: Endpoint) throws {
+        if let deadline = activeCooldown(for: endpoint, at: Date()) {
+            throw DiscoveryFailure(message: DiscoveryFailure.searchBusyMessage, statusCode: 429, retryAfter: deadline)
+        }
+    }
+
+    private func recordingCooldown(_ failure: DiscoveryFailure, for endpoint: Endpoint) -> DiscoveryFailure {
+        let stamp = Date()
+        guard let retry = failure.searchCooldownDeadline(at: stamp) else { return failure }
+        let deadline = max(retry, activeCooldown(for: endpoint, at: stamp) ?? .distantPast)
+        if deadline > stamp {
+            retryAfter[endpoint] = deadline
+            cooldownDefaults?.set(deadline, forKey: endpoint.cooldownKey)
+        }
+        return DiscoveryFailure(message: failure.message, statusCode: failure.statusCode, retryAfter: deadline)
+    }
+
+    private func activeCooldown(for endpoint: Endpoint, at stamp: Date) -> Date? {
+        // The two endpoints have separate budgets. Keep the longest deadline
+        // for each when overlapping results arrive out of order.
+        let saved = cooldownDefaults?.object(forKey: endpoint.cooldownKey) as? Date
+        let deadline = max(retryAfter[endpoint] ?? .distantPast, saved ?? .distantPast)
+        return deadline > stamp ? deadline : nil
     }
 }
 
@@ -909,8 +2549,19 @@ private struct DiscoverySavedState: Codable {
 
 @MainActor
 final class CareerDiscoveryStore: ObservableObject {
+    nonisolated static let publicEmployerBoardSearchUnavailable = true
     @Published var query = DiscoveryQuery() { didSet { if !restoring { persist() } } }
+    /// Stays stable across pages. The revision still changes for each request.
+    @Published private(set) var searchSessionID = UUID()
     @Published private(set) var searchRevision = UUID()
+    /// A fresh submitted Search owns one ad opportunity. Paging, tab changes,
+    /// and retrying an incomplete submission retain this in-memory identity.
+    @Published private(set) var searchAdSessionID = UUID()
+    private var impressedSearchAdSessionID: UUID?
+    var currentSearchAdWasImpressed: Bool { impressedSearchAdSessionID == searchAdSessionID }
+    func markSearchAdImpressed(for session: UUID) {
+        if session == searchAdSessionID { impressedSearchAdSessionID = session }
+    }
     @Published private(set) var catalog: DiscoveryCatalog?
     @Published private(set) var jobs: [DiscoveryJob] = []
     @Published private(set) var page: DiscoveryPage?
@@ -921,6 +2572,7 @@ final class CareerDiscoveryStore: ObservableObject {
     @Published private(set) var error: String?
     @Published private(set) var catalogError: String?
     @Published private(set) var storageNotice: String?
+    var hasHiddenLegacySearch: Bool { hiddenLegacySearch != nil }
     var savedSearchRestoreBlocked: Bool { !storageReadable }
     @Published private(set) var retryAfter: Date?
     @Published private(set) var needsNewSearch = false
@@ -941,6 +2593,7 @@ final class CareerDiscoveryStore: ObservableObject {
     /// In-memory only. A relaunch retries the last saved search through lastQuery.
     private var submittedQuery: DiscoveryQuery?
     @Published private var submittedSearchFailed = false
+    private var hiddenLegacySearch: Data?
     init(file: URL? = nil, service: (any CareerDiscoveryServing)? = nil) {
         self.service = service ?? CareerDiscoveryClient()
         self.file = file ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -968,6 +2621,7 @@ final class CareerDiscoveryStore: ObservableObject {
         let key = SHA256.hash(data: Data((target.origin + "\u{0}" + target.workspaceID).utf8)).map { String(format: "%02x", $0) }.joined()
         file = target.isLocal ? baseFile : baseFile.deletingLastPathComponent().appendingPathComponent("discovery-" + key + ".json")
         restoring = true; query = DiscoveryQuery(); lastQuery = nil; page = nil; jobs = []; restoredResults = false
+        hiddenLegacySearch = nil
         searchHistory = DiscoverySearchHistory(); searchNewResult = nil; lastSearchSourceIds = nil; showNewOnly = false
         needsNewSearch = false; retryAfter = nil; error = nil; storageNotice = nil; storageReadable = true; submittedQuery = nil; submittedSearchFailed = false; restoring = false
         restore()
@@ -985,6 +2639,7 @@ final class CareerDiscoveryStore: ObservableObject {
     }
     func exportSnapshot() throws -> Data {
         guard storageReadable else { throw DiscoveryFailure(message: "The saved search is unreadable and has been preserved. Clear it deliberately or recover its original file before exporting a new workspace backup.") }
+        if let hiddenLegacySearch { return hiddenLegacySearch }
         let bytes = try JSONEncoder().encode(DiscoverySavedState(query: query, lastQuery: lastQuery, page: page, jobs: jobs,
             searchHistory: searchHistory, newResult: searchNewResult, lastSearchSourceIds: lastSearchSourceIds))
         try Self.validateBackup(bytes); return bytes
@@ -1013,7 +2668,11 @@ final class CareerDiscoveryStore: ObservableObject {
         return copy
     }
     private func restore() {
+        searchSessionID = UUID()
         searchRevision = UUID()
+        searchAdSessionID = UUID()
+        impressedSearchAdSessionID = nil
+        hiddenLegacySearch = nil
         guard FileManager.default.fileExists(atPath: file.path) else { return }
         restoring = true
         var persistRepair = false
@@ -1032,14 +2691,29 @@ final class CareerDiscoveryStore: ObservableObject {
             storageReadable = true; storageNotice = nil
             let repairedQuery = repaired(saved.query)
             let repairedLast = saved.lastQuery.map(repaired)
-            query = repairedQuery; lastQuery = repairedLast; page = saved.page; jobs = saved.jobs
-            searchHistory = saved.searchHistory ?? DiscoverySearchHistory(); searchNewResult = DiscoveryHistoryPolicy.restoredResult(saved.newResult)
-            lastSearchSourceIds = saved.lastSearchSourceIds; showNewOnly = false
-            restoredResults = saved.page != nil || !saved.jobs.isEmpty
-            if repairedQuery.validationError != nil || repairedLast?.validationError != nil {
-                storageNotice = "These search fields exceed the supported limits. Earlier saved search data is kept."
-            } else if repairedQuery.sources != saved.query.sources || repairedLast?.sources != saved.lastQuery?.sources {
-                persistRepair = true
+            var visibleQuery = repairedQuery
+            visibleQuery.sources = []
+            query = visibleQuery; showNewOnly = false
+            let legacySearch = saved.page != nil || !saved.jobs.isEmpty || saved.lastQuery != nil ||
+                !(saved.searchHistory?.searches.isEmpty ?? true) || saved.newResult != nil ||
+                saved.lastSearchSourceIds != nil || !saved.query.sources.isEmpty
+            if legacySearch {
+                hiddenLegacySearch = data
+                lastQuery = nil; page = nil; jobs = []; restoredResults = false
+                searchHistory = DiscoverySearchHistory(); searchNewResult = nil; lastSearchSourceIds = nil
+                storageNotice = "Previous employer-board search data is hidden while source display rights are reviewed. A workspace backup retains the original saved search. Search fields are read-only; clearing this phone workspace removes that saved search."
+            } else {
+                lastQuery = repairedLast; page = saved.page; jobs = saved.jobs
+                searchHistory = saved.searchHistory ?? DiscoverySearchHistory(); searchNewResult = DiscoveryHistoryPolicy.restoredResult(saved.newResult)
+                lastSearchSourceIds = saved.lastSearchSourceIds
+                restoredResults = false
+            }
+            if !legacySearch {
+                if repairedQuery.validationError != nil || repairedLast?.validationError != nil {
+                    storageNotice = "These search fields exceed the supported limits. Earlier saved search data is kept."
+                } else if visibleQuery != saved.query || repairedLast?.sources != saved.lastQuery?.sources {
+                    persistRepair = true
+                }
             }
         } catch {
             storageReadable = false; storageNotice = "The previous search file could not be read. It is preserved; new searches will stay in memory."
@@ -1058,6 +2732,11 @@ final class CareerDiscoveryStore: ObservableObject {
     }
     var canLoadMore: Bool { page?.nextCursor != nil && lastQuery == query && !isSearching && !restoredResults && !needsNewSearch }
     var criteriaChanged: Bool { lastQuery != nil && lastQuery != query }
+    var currentSearchQuery: DiscoveryQuery? {
+        guard !isSearching, !restoredResults, !needsNewSearch, !submittedSearchFailed, error == nil,
+              let page, page.status != "unavailable", let lastQuery, lastQuery == query else { return nil }
+        return lastQuery
+    }
     private var hasCompleteCurrentZero: Bool {
         guard lastQuery == query, !isSearching, !restoredResults, !needsNewSearch,
               !submittedSearchFailed, storageReadable, error == nil,
@@ -1093,13 +2772,22 @@ final class CareerDiscoveryStore: ObservableObject {
         query.keywords = ""
         await search()
     }
+    private var completeCurrentSearchPage: DiscoveryPage? {
+        guard currentSearchQuery != nil, storageReadable,
+              let page, page.status == "complete", !page.limited,
+              page.sources.allSatisfy({ ["fresh", "cached"].contains($0.status) && !$0.limited && $0.error == nil }) else {
+            return nil
+        }
+        return page
+    }
+    func reviewMatchCount(at revision: UUID?) -> Int? {
+        guard let revision, revision == searchRevision else { return nil }
+        return completeCurrentSearchPage?.totalMatches
+    }
     /// Follow the exact cursor chain that belongs to the visible, complete search.
     /// The server rejects a changed search snapshot with 409. Nothing is submitted here.
     func currentSearchApplicationSnapshot() async throws -> CurrentSearchApplicationSnapshot {
-        guard !isSearching, !restoredResults, !needsNewSearch, storageReadable,
-              let captured = lastQuery, query == captured, let first = page,
-              first.status == "complete", !first.limited,
-              first.sources.allSatisfy({ ["fresh", "cached"].contains($0.status) && !$0.limited && $0.error == nil }) else {
+        guard let captured = currentSearchQuery, let first = completeCurrentSearchPage else {
             throw DiscoveryFailure(message: "Run a complete current search before reviewing all results.")
         }
         let capturedScope = scope
@@ -1113,10 +2801,8 @@ final class CareerDiscoveryStore: ObservableObject {
         var cursor = capturedPageCursor
         var rateLimitWaits = 0
         func stillCurrent() -> Bool {
-            scope == capturedScope && searchRevision == capturedRevision
-                && query == captured && lastQuery == captured && !isSearching
-                && !restoredResults && !needsNewSearch && page?.nextCursor == capturedPageCursor
-                && jobs == capturedJobs
+            scope == capturedScope && searchRevision == capturedRevision && currentSearchQuery == captured
+                && page?.nextCursor == capturedPageCursor && jobs == capturedJobs
         }
         guard stillCurrent(), identifiers.count == collected.count, collected.count <= capturedTotal else {
             throw DiscoveryFailure(message: "These search results changed. Search again before reviewing applications.")
@@ -1163,12 +2849,11 @@ final class CareerDiscoveryStore: ObservableObject {
     var currentScope: PhoneRecordScope { scope }
     var lastSearchSources: [String]? { lastSearchSourceIds }
     var watchableQuery: DiscoveryQuery? {
-        guard storageReadable, !isSearching, !restoredResults, !needsNewSearch,
-              let lastQuery, lastQuery == query, let page, page.status == "complete", !page.limited,
-              let sources = lastSearchSourceIds, !sources.isEmpty,
-              page.sources.allSatisfy({ ["fresh", "cached"].contains($0.status) && !$0.limited && $0.error == nil })
-        else { return nil }
-        return lastQuery
+        guard completeCurrentSearchPage != nil, let sources = lastSearchSourceIds, !sources.isEmpty else { return nil }
+        return currentSearchQuery
+    }
+    func canOpenSearchAlerts(at revision: UUID?) -> Bool {
+        revision == searchRevision && watchableQuery != nil
     }
     #endif
     var newJobIDs: Set<String> { searchNewResult?.baselineReset == true ? [] : Set(searchNewResult?.newIds ?? []) }
@@ -1191,6 +2876,9 @@ final class CareerDiscoveryStore: ObservableObject {
         } catch {
             catalogError = "Employer boards could not be loaded. You can retry or search the recommended boards."
         }
+    }
+    func cvJobSearch(for profile: PhoneApplicationProfile, includeSaudiBoards: Bool = false) -> CVJobSearch {
+        CVJobSearch(profile: profile, service: service, includeSaudiBoards: includeSaudiBoards)
     }
     func boardSelected(_ raw: String) -> Bool {
         if let id = DiscoveryPolicy.canonicalBoard(raw)?.id {
@@ -1287,6 +2975,7 @@ final class CareerDiscoveryStore: ObservableObject {
         return true
     }
     func cancelSearch() {
+        searchSessionID = UUID()
         searchRevision = UUID()
         requestID = nil; requestTask?.cancel(); requestTask = nil; isSearching = false; submittedSearchFailed = false
         error = "Search stopped. Previous results and saved opportunities are kept."
@@ -1297,6 +2986,7 @@ final class CareerDiscoveryStore: ObservableObject {
         await execute(captured: captured, more: false, ignoreDraftEdits: true)
     }
     func search(more: Bool = false) async {
+        guard !Task.isCancelled else { return }
         // Preserve the provider error; the view presents a separate localized deadline.
         if let retryAfter, retryAfter > Date() { return }
         if more {
@@ -1310,30 +3000,73 @@ final class CareerDiscoveryStore: ObservableObject {
         }
         await execute(captured: query, more: false, ignoreDraftEdits: false)
     }
-    /// A later page can weaken a board that supplied a first-page row. Keep
-    /// the row's original evidence and update only its freshness marker.
-    private func mergedJobs(existing: [DiscoveryJob], page: DiscoveryPage) -> [DiscoveryJob] {
-        struct Key: Hashable { let sourceId: String; let id: String }
-        let weakenedSources = Set(page.sources.filter { ["stale", "unavailable"].contains($0.status) }.map(\.id))
-        let repeatedStale = Set(page.jobs.filter(\.stale).map { Key(sourceId: $0.sourceId, id: $0.id) })
-        var merged = existing.map { job in
-            guard !job.stale, weakenedSources.contains(job.sourceId)
-                    || repeatedStale.contains(Key(sourceId: job.sourceId, id: job.id)) else { return job }
+    private struct PostingIdentity: Hashable {
+        let id: String
+        let sourceID: String
+        let provider: String
+        let destination: String
+
+        init(_ job: DiscoveryJob) {
+            id = job.id
+            sourceID = job.sourceId
+            provider = job.provider
+            destination = MobileApplicationPolicy.jobIdentity(job.url)
+        }
+    }
+
+    /// A partial refresh cannot retire an earlier match from a failed source.
+    /// Keep only that source's unverified rows from the same submitted search.
+    private func retainedJobs(captured: DiscoveryQuery, page: DiscoveryPage) -> [DiscoveryJob] {
+        guard lastQuery == captured, page.status == "partial" else { return [] }
+        let current = Set(page.jobs.filter { !$0.stale }.map(PostingIdentity.init))
+        return jobs.compactMap { job in
+            guard let source = page.sources.first(where: { $0.id == job.sourceId && $0.provider == job.provider }),
+                  ["stale", "unavailable"].contains(source.status) || source.error != nil || source.limited else { return nil }
+            if ["fresh", "cached"].contains(source.status), current.contains(PostingIdentity(job)) { return nil }
             var retained = job
             retained.stale = true
             return retained
         }
-        var ids = Set(merged.map(\.id))
-        for job in page.jobs where ids.insert(job.id).inserted {
+    }
+    /// A later page can weaken a board that supplied a first-page row. Keep
+    /// the row's original evidence until a current observation replaces it.
+    private func mergedJobs(existing: [DiscoveryJob], page: DiscoveryPage) -> [DiscoveryJob] {
+        let weakenedSources = page.sources.filter { ["stale", "unavailable"].contains($0.status) }
+        func weakened(_ job: DiscoveryJob) -> Bool {
+            weakenedSources.contains { $0.id == job.sourceId && $0.provider == job.provider }
+        }
+        let repeatedStale = Set(page.jobs.filter(\.stale).map(PostingIdentity.init))
+        var ids = Set<String>()
+        var merged = existing.filter { ids.insert($0.id).inserted }.map { job in
+            guard !job.stale, weakened(job) || repeatedStale.contains(PostingIdentity(job)) else { return job }
+            var retained = job
+            retained.stale = true
+            return retained
+        }
+        var indices = Dictionary(uniqueKeysWithValues: merged.enumerated().map { ($0.element.id, $0.offset) })
+        for job in page.jobs {
             var added = job
-            if weakenedSources.contains(job.sourceId) { added.stale = true }
-            merged.append(added)
+            if weakened(job) { added.stale = true }
+            if let index = indices[job.id] {
+                if merged[index].stale, !added.stale, PostingIdentity(merged[index]) == PostingIdentity(added) {
+                    merged[index] = added
+                }
+            } else {
+                indices[job.id] = merged.count
+                merged.append(added)
+            }
         }
         return merged
     }
     private func execute(captured: DiscoveryQuery, more: Bool, ignoreDraftEdits: Bool) async {
+        guard !Task.isCancelled else { return }
         if let retryAfter, retryAfter > Date() { return }
         if let issue = captured.validationError { error = issue; return }
+        if !more { searchSessionID = UUID() }
+        if !more && !ignoreDraftEdits {
+            searchAdSessionID = UUID()
+            impressedSearchAdSessionID = nil
+        }
         searchRevision = UUID()
         let cursor = more ? page?.nextCursor : nil, ticket = UUID()
         requestID = ticket; isSearching = true; error = nil; retryAfter = nil; submittedSearchFailed = false
@@ -1342,9 +3075,17 @@ final class CareerDiscoveryStore: ObservableObject {
         let task = Task { try await service.search(outgoing, cursor: cursor) }
         requestTask = task
         do {
-            let result = try await task.value
+            let result = try await withTaskCancellationHandler {
+                try await task.value
+            } onCancel: {
+                task.cancel()
+            }
             guard requestID == ticket else { return }
+            try Task.checkCancellation()
             try DiscoveryPolicy.validate(result)
+            if result.status == "partial", !Set(outgoing.sources).isSubset(of: Set(result.sources.map(\.id))) {
+                throw DiscoveryFailure(message: "The search response was incomplete. Previous results are still available.")
+            }
             if !ignoreDraftEdits && query != captured {
                 isSearching = false; requestID = nil; requestTask = nil
                 error = "Your search changed. Search again to use the current fields; previous results are kept."; return
@@ -1356,12 +3097,33 @@ final class CareerDiscoveryStore: ObservableObject {
                 error = "The selected boards could not be checked. Previous results are kept; start a new search when the service is available."
                 return
             }
-            let merged = mergedJobs(existing: more ? jobs : [], page: result)
+            let retained = more ? jobs : retainedJobs(captured: captured, page: result)
+            var merged = mergedJobs(existing: retained, page: result)
+            let returned = Set(result.jobs.map(PostingIdentity.init))
+            let accepted = Dictionary(uniqueKeysWithValues: merged.map { (PostingIdentity($0), $0) })
+            if !more, !retained.isEmpty {
+                merged = result.jobs.compactMap { accepted[PostingIdentity($0)] }
+                    + merged.filter { !returned.contains(PostingIdentity($0)) }
+            }
             guard merged.count <= DiscoveryPolicy.maximumStoredJobs else { throw DiscoveryFailure(message: "This search reached its result limit. Narrow the role or location and search again.") }
+            // A successful later page does not verify rows retained from an earlier outage.
+            // Keep retry and complete-search guards aligned with the visible evidence.
+            let retainedIdentities = Set(retained.map(PostingIdentity.init))
+            let keepsEarlierRows = merged.contains { $0.stale && retainedIdentities.contains(PostingIdentity($0)) }
+            // The public/UI job ID stays unique. An incompatible observation with
+            // that same ID must not appear in the cached page or verify the older row.
+            let admitted = result.jobs.filter { accepted[PostingIdentity($0)] != nil }
+            let droppedObservation = admitted.count != result.jobs.count
+            let displayedPage = droppedObservation || (result.status == "complete" && keepsEarlierRows)
+                ? DiscoveryPage(ok: result.ok, version: result.version, generatedAt: result.generatedAt,
+                    status: result.status == "complete" ? "partial" : result.status,
+                    jobs: admitted, sources: result.sources, nextCursor: result.nextCursor,
+                    totalMatches: result.totalMatches, limited: result.limited || droppedObservation, notice: result.notice)
+                : result
             let previousHistory = searchHistory
-            let familiarity = DiscoveryHistoryPolicy.evaluate(history: searchHistory, query: captured, page: result, jobs: merged,
+            let familiarity = DiscoveryHistoryPolicy.evaluate(history: searchHistory, query: captured, page: displayedPage, jobs: merged,
                 now: Int64(Date().timeIntervalSince1970 * 1_000), previous: more ? searchNewResult : nil)
-            jobs = merged; page = result; lastQuery = captured; restoredResults = false; needsNewSearch = false
+            jobs = merged; page = displayedPage; lastQuery = captured; restoredResults = false; needsNewSearch = false
             if !more { showNewOnly = false }
             if let result = familiarity.result {
                 searchHistory = familiarity.history; searchNewResult = result; lastSearchSourceIds = familiarity.sources
@@ -1393,6 +3155,7 @@ final class CareerDiscoveryStore: ObservableObject {
     }
     @discardableResult private func persist() -> Bool {
         guard storageReadable, !restoring else { return false }
+        if hiddenLegacySearch != nil { return false }
         guard query.validationError == nil else {
             storageNotice = "These search fields exceed the supported limits. Earlier saved search data is kept."; return false
         }
