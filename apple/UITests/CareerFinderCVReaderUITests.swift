@@ -1340,7 +1340,6 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         let cityJeddah = app.buttons["cvResults.city.Jeddah"]
         let privateJob = app.buttons["discovery.job.headcount:sa:fixture-private"]
         let governmentJob = app.buttons["discovery.job.headcount:sa:fixture-government"]
-        let jeddahJob = app.buttons["discovery.job.headcount:sa:fixture-jeddah"]
         let selected = localized("Selected", "محدد")
         try wait("Import opens Saudi CV results without another search action", app: app, timeout: 35) {
             search.isSelected && filters.exists && item("cvResults.list", app: app).exists
@@ -1382,8 +1381,12 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                 filters.label.contains(localized("All Saudi cities", "كل مدن السعودية")) &&
                 filters.label.contains(localized("All sectors", "كل القطاعات"))
         }
-        try revealCVResult(governmentJob, app: app)
-        try revealCVResult(jeddahJob, app: app)
+        for id in ["fixture-government", "fixture-jeddah"] {
+            let title = app.staticTexts["cvResults.job.title.headcount:sa:" + id]
+            try revealCVResult(title, app: app)
+            try require(app.buttons["discovery.job.headcount:sa:" + id].isHittable,
+                        "The unfiltered job title and open action stay reachable", app: app)
+        }
     }
 
     func testCVResultsCityChoiceAndReset() throws {
@@ -1989,10 +1992,10 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             phone.exists && (phone.value as? String) == "+966 501234567"
         }
         let undo = app.buttons["profile.cvImport.undo"]
+        try reveal(undo, app: app, forward: false)
         try wait("The Undo button appears and becomes enabled after autofill", app: app, timeout: 15) {
             undo.exists && undo.isEnabled
         }
-        try reveal(undo, app: app)
         try require(whole(undo, app: app) && undo.isEnabled,
                     "The imported details can be undone before Save", app: app)
         let keptFirst = try profileValue("application.firstName", app: app, forward: false)
