@@ -416,6 +416,7 @@ enum GatedCVReader {
                   "Cold launch loads the same saved CV with a blank title query and provides a preview on Start")
 
         for (name, document) in [("Not a CV.pdf", pdf(text: "Invoice 724\nContact: ada@example.invalid\nPayment due within 30 days.")),
+                                 ("Empty Education.pdf", pdf(text: "Email: ada@example.invalid\nEducation")),
                                  ("Unreadable.pdf", Data("not a PDF".utf8))] {
             let rejected = folder.appendingPathComponent(name)
             try document.write(to: rejected)
@@ -423,7 +424,7 @@ enum GatedCVReader {
             try await waitUntil { !reopened.readingCV }
             try check(reopened.cvSearchIssue != nil && reopened.applications.searchCVFilename == url.lastPathComponent
                       && service.feedTitles == [[], []],
-                      "Invalid input keeps the prior CV and does not request discovery")
+                      "\(name) keeps the prior CV and does not request discovery")
         }
 
         service.feedUnavailable = true

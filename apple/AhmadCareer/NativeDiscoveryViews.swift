@@ -237,6 +237,9 @@ struct NativeCVJobResults: View {
         let matches = visible.filter(\.basis.direct)
         let otherJobs = visible.filter { !$0.basis.direct }
         let searching = search.isAwaitingInitialSearch || search.isLoading || (visible.isEmpty && search.canLoadMore)
+        let sourceScope = search.hasCVRole
+            ? "CV matching checks only recent Saudi listings returned by Headcount Labs when configured. Other sources are unavailable, and coverage may be limited."
+            : "Open roles are Saudi listings from the past 30 days supplied by Headcount Labs when available. Coverage may be limited."
         VStack(spacing: 0) {
             if filtersActive {
                 ViewThatFits(in: .vertical) {
@@ -331,7 +334,7 @@ struct NativeCVJobResults: View {
                         .listRowSeparator(.hidden)
                         .accessibilityIdentifier("cvResults.sourceCredit")
                 }
-                Text(l10n("CV matching checks only recent Saudi listings returned by Headcount Labs when configured. Other sources are unavailable, and coverage may be limited."))
+                Text(l10n(sourceScope))
                     .font(.footnote)
                     .foregroundStyle(NativeDesign.muted)
                     .listRowBackground(Color.clear)

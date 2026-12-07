@@ -744,6 +744,7 @@ struct CVProfileSuggestions {
     var supportsBroadJobSearch: Bool {
         guard values[.firstName] != nil || values[.email] != nil else { return false }
         return sections.contains {
+            guard !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
             let title = Self.heading($0.title)
             return Self.educationHeadings.contains(title) || Self.intentHistoryHeadings.contains(title)
                 || Self.skillsHeadings.contains(title)

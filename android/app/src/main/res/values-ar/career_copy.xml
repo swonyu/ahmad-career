@@ -1040,6 +1040,7 @@
     <string name="c_b14903008340" formatted="false">"لا تتوفر اقتراحات من LinkedIn لمساحة العمل هذه بعد. اربط حساب LinkedIn في المتصفح ثم حدّث التفاصيل هنا."</string>
     <string name="c_b0fc9c1c1a36" formatted="false">"لا يوجد ملف PDF"</string>
     <string name="c_7c4dda77ce57" formatted="false">"لم يُحدَّد ملف PDF"</string>
+    <string name="c_35c9392f8770" formatted="false">"لم نجد في المصادر التي فحصناها وظائف في السعودية نُشرت خلال آخر ٣٠ يومًا."</string>
     <string name="c_52577e9f4f3a" formatted="false">"لا توجد وظائف محفوظة نشطة."</string>
     <string name="c_c6adb256721f" formatted="false">"لا توجد مراجعات جاهزة للمتابعة."</string>
     <string name="c_b5b531e9dedd" formatted="false">"لم تُحدَّد أي طلبات توظيف بعد."</string>
@@ -1176,6 +1177,7 @@
     <string name="c_123595560edc" formatted="false">"فتح الإعلان الأصلي"</string>
     <string name="c_7234213a42c2" formatted="false">"افتح الملف الشخصي"</string>
     <string name="c_09cbefa1547d" formatted="false">"متاحة"</string>
+    <string name="c_d37b6a2ec80b" formatted="false">"نعرض الوظائف المتاحة في السعودية التي نُشرت خلال آخر ٣٠ يومًا، من قوائم Headcount Labs عند توفرها. قد تكون التغطية محدودة."</string>
     <string name="c_ca634557d0f6" formatted="false">"فتح الوظيفة المحفوظة"</string>
     <string name="c_9e3c4e8bfc74" formatted="false">"فتح الوظائف المحفوظة"</string>
     <string name="c_c73c91f75f78" formatted="false">"فتح الفرص المحفوظة"</string>

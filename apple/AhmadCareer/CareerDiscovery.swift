@@ -1727,7 +1727,7 @@ final class CVJobSearch: ObservableObject {
     var isAwaitingInitialSearch: Bool { !started && !incomplete }
     var emptyMessage: String {
         hasCVRole ? "No matching Saudi jobs from the past 30 days in the sources we checked."
-            : "No jobs found from the sources checked so far."
+            : "No Saudi jobs from the past 30 days were found in the sources checked."
     }
     var incomplete: Bool { !coverageGaps.isEmpty }
     var coverageWarning: String? {

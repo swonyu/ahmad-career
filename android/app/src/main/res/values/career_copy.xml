@@ -1040,6 +1040,7 @@
     <string name="c_b14903008340" formatted="false">"No LinkedIn suggestions are available for this workspace yet. Link LinkedIn in your browser, then refresh here."</string>
     <string name="c_b0fc9c1c1a36" formatted="false">"No PDF"</string>
     <string name="c_7c4dda77ce57" formatted="false">"No PDF selected"</string>
+    <string name="c_35c9392f8770" formatted="false">"No Saudi jobs from the past 30 days were found in the sources checked."</string>
     <string name="c_52577e9f4f3a" formatted="false">"No active saved jobs."</string>
     <string name="c_c6adb256721f" formatted="false">"No application reviews are ready to resume."</string>
     <string name="c_b5b531e9dedd" formatted="false">"No applications marked yet."</string>
@@ -1176,6 +1177,7 @@
     <string name="c_123595560edc" formatted="false">"Open original posting"</string>
     <string name="c_7234213a42c2" formatted="false">"Open profile"</string>
     <string name="c_09cbefa1547d" formatted="false">"Open role"</string>
+    <string name="c_d37b6a2ec80b" formatted="false">"Open roles are Saudi listings from the past 30 days supplied by Headcount Labs when available. Coverage may be limited."</string>
     <string name="c_ca634557d0f6" formatted="false">"Open saved job"</string>
     <string name="c_9e3c4e8bfc74" formatted="false">"Open saved jobs"</string>
     <string name="c_c73c91f75f78" formatted="false">"Open saved opportunities"</string>
