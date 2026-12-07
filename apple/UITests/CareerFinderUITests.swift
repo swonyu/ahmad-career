@@ -1700,9 +1700,15 @@ final class CareerFinderUITests: XCTestCase {
         cv.tap()
         let files = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"]
         XCTAssertTrue(files.waitForExistence(timeout: 20))
-        let cancel = files.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "إلغاء"])).element
-        XCTAssertTrue(cancel.waitForExistence(timeout: 10) && cancel.isHittable)
-        cancel.tap()
+        let recents = app.tabBars["DOC.browsingModeTabBar"].buttons.matching(
+            NSPredicate(format: "label IN %@", ["Recents", "الحديثة"])).element
+        XCTAssertTrue(recents.waitForExistence(timeout: 10))
+        recents.tap()
+        let cancel = files.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "إلغاء"]))
+        XCTAssertTrue(cancel.element.waitForExistence(timeout: 10))
+        XCTAssertEqual(cancel.count, 1)
+        XCTAssertTrue(cancel.element.isHittable)
+        cancel.element.tap()
         XCTAssertEqual(waitForObservation(timeout: 5) {
             !files.exists && app.tabBars.buttons[start].isSelected && app.buttons["home.addCV"].isHittable
         }, .completed)
