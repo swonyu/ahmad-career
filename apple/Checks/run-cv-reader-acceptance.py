@@ -201,6 +201,13 @@ def main():
             json.dump(receipt, file, indent=2)
             file.write("\n")
         print(json.dumps(receipt))
+        if receipt["failed"] > 0:
+            try:
+                subprocess.run(["xcrun", "xcresulttool", "export", "attachments", "--only-failures",
+                                "--path", str(bundle), "--output-path", str(output / "failure-attachments")],
+                               check=True, timeout=30)
+            except (OSError, subprocess.SubprocessError) as error:
+                print(f"::warning::Could not export CV Files failure attachments: {error}")
         expected = [{"identifier": f"{TEST_SUITE}/{case}()", "result": "Passed"} for case in sorted(cases)]
         accepted = (stable and results == expected and receipt["passed"] == len(expected)
                     and receipt["failed"] == receipt["skipped"] == 0 and apple_exit in (None, 0))

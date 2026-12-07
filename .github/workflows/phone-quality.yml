@@ -628,5 +628,6 @@ jobs:
             ${{ runner.temp }}/career-cv-files/receipt.json
             ${{ runner.temp }}/career-cv-files/simulator.log
             ${{ runner.temp }}/career-cv-files/build.log
+            ${{ runner.temp }}/career-cv-files/failure-attachments
           if-no-files-found: ignore
           retention-days: 7
