@@ -2121,7 +2121,6 @@
 "These search results changed. Search again before reviewing applications." = "تغيّرت نتائج البحث هذه. أعد البحث قبل مراجعة الطلبات.";
 "These separate planning notes stay on this device. They do not replace your application profile or go to employers." = "تبقى ملاحظات التخطيط المنفصلة هذه على جهازك. ولا تحل محل ملف التقديم الخاص بك ولا تُرسَل إلى جهات العمل.";
 "These workspace drafts need a compatible app version. The original phone data has been preserved." = "تحتاج مسودات مساحة العمل هذه إلى إصدار متوافق من التطبيق. احتُفظ ببيانات الهاتف الأصلية.";
-"This CV could not be read." = "تعذّرت قراءة السيرة الذاتية.";
 "This CV is too large to read." = "حجم السيرة الذاتية أكبر من الحد الذي يمكن قراءته.";
 "This HTTPS link could not be opened." = "تعذّر فتح رابط HTTPS هذا.";
 "This LinkedIn PDF has a different name or email. Check that it is your profile." = "يتضمن ملف LinkedIn اسمًا أو بريدًا مختلفًا. تأكّد من اختيار ملفك الشخصي.";
@@ -2395,6 +2394,7 @@
 "Watching this search" = "تتم مراقبة هذا البحث";
 "Watching this search. Earlier matches will not trigger an alert." = "تتم مراقبة هذا البحث. لن تُرسل تنبيهات للوظائف التي ظهرت سابقاً.";
 "We couldn’t identify a job title in your CV." = "لم نجد مسمى وظيفيًا في سيرتك الذاتية.";
+"We couldn’t read this CV. Try a text-based PDF, a DOCX file, or a clearer photo." = "تعذّرت قراءة سيرتك الذاتية. جرّب ملف PDF نصيًا أو ملف DOCX أو صورة أوضح.";
 "Website" = "الموقع الإلكتروني";
 "Website or portfolio" = "الموقع الإلكتروني أو ملف الأعمال";
 "Website or portfolio (optional)" = "الموقع الإلكتروني أو ملف الأعمال (اختياري)";

@@ -182,7 +182,7 @@ enum CVProfileReader {
             let bytes = try MobileApplicationPolicy.readResume(at: url)
             return await importForJobSearch(pdfBytes: bytes, locale: locale, useAppleIntelligence: useAppleIntelligence)
         }
-        let unreadable = MobileApplicationError(message: "This CV could not be read.")
+        let unreadable = MobileApplicationError(message: "We couldn’t read this CV. Try a text-based PDF, a DOCX file, or a clearer photo.")
         let limit = MobileApplicationPolicy.maximumSearchCVBytes
         let bytes = try MobileApplicationPolicy.readCVBytes(at: url, limit: limit, unavailableMessage: unreadable.message)
         guard !bytes.isEmpty else { throw unreadable }

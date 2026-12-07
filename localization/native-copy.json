@@ -1845,7 +1845,7 @@
     "This earlier workspace is no longer available.": "لم تعد مساحة العمل السابقة هذه متاحة.",
     "This entire eligible set exceeds workspace capacity. Narrow the search and check again.": "تتجاوز كل النتائج المؤهلة سعة مساحة العمل. ضيّق البحث ثم تحقّق منها مجددًا.",
     "This export is too large. Export without PDF bytes, then save the PDF separately.": "هذا التصدير كبير جدًا. صدّر دون بيانات ملفات PDF، ثم احفظ ملف PDF منفصلًا.",
-    "This CV could not be read.": "تعذّرت قراءة السيرة الذاتية.",
+    "We couldn’t read this CV. Try a text-based PDF, a DOCX file, or a clearer photo.": "تعذّرت قراءة سيرتك الذاتية. جرّب ملف PDF نصيًا أو ملف DOCX أو صورة أوضح.",
     "This CV is too large to read.": "حجم السيرة الذاتية أكبر من الحد الذي يمكن قراءته.",
     "This file contains older text that needs repair, but its original records are missing. Keep the complete recovery archive or repair the affected details before importing.": "يحتوي هذا الملف على نصوص قديمة تحتاج إلى إصلاح، لكن سجلاتها الأصلية مفقودة. احتفظ بأرشيف الاسترداد الكامل أو أصلح التفاصيل المتأثرة قبل الاستيراد.",
     "This file is damaged or uses an unsupported backup version. Existing phone data is unchanged.": "هذا الملف تالف أو يستخدم إصدار نسخ احتياطي غير مدعوم. لم تتغير بيانات الهاتف الحالية.",

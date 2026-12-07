@@ -2121,7 +2121,6 @@
 "These search results changed. Search again before reviewing applications." = "These search results changed. Search again before reviewing applications.";
 "These separate planning notes stay on this device. They do not replace your application profile or go to employers." = "These separate planning notes stay on this device. They do not replace your application profile or go to employers.";
 "These workspace drafts need a compatible app version. The original phone data has been preserved." = "These workspace drafts need a compatible app version. The original phone data has been preserved.";
-"This CV could not be read." = "This CV could not be read.";
 "This CV is too large to read." = "This CV is too large to read.";
 "This HTTPS link could not be opened." = "This HTTPS link could not be opened.";
 "This LinkedIn PDF has a different name or email. Check that it is your profile." = "This LinkedIn PDF has a different name or email. Check that it is your profile.";
@@ -2395,6 +2394,7 @@
 "Watching this search" = "Watching this search";
 "Watching this search. Earlier matches will not trigger an alert." = "Watching this search. Earlier matches will not trigger an alert.";
 "We couldn’t identify a job title in your CV." = "We couldn’t identify a job title in your CV.";
+"We couldn’t read this CV. Try a text-based PDF, a DOCX file, or a clearer photo." = "We couldn’t read this CV. Try a text-based PDF, a DOCX file, or a clearer photo.";
 "Website" = "Website";
 "Website or portfolio" = "Website or portfolio";
 "Website or portfolio (optional)" = "Website or portfolio (optional)";
