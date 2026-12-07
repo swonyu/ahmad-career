@@ -1989,10 +1989,12 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             phone.exists && (phone.value as? String) == "+966 501234567"
         }
         let undo = app.buttons["profile.cvImport.undo"]
-        try reveal(undo, app: app)
-        try wait("The imported details can be undone before Save", app: app, timeout: 15) {
+        try wait("The Undo button appears and becomes enabled after autofill", app: app, timeout: 15) {
             undo.exists && undo.isEnabled
         }
+        try reveal(undo, app: app)
+        try require(whole(undo, app: app) && undo.isEnabled,
+                    "The imported details can be undone before Save", app: app)
         let keptFirst = try profileValue("application.firstName", app: app, forward: false)
         let keptEmail = try profileValue("application.email", app: app, forward: true)
         let keptCity = try profileValue("application.city", app: app, forward: true)
