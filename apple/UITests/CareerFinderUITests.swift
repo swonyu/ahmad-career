@@ -2093,7 +2093,7 @@ final class CareerFinderUITests: XCTestCase {
             typeReturn(on: employer, text: company, in: app)
             typeReturn(on: place, text: location, in: app)
             let dismissed = waitForObservation(timeout: 5) {
-                !app.keyboards.allElementsBoundByIndex.contains { self.hasVisibleHittableFrame($0, in: app) }
+                self.snapshotShowsTypingElement(.keyboard, in: app) == false
             }
             XCTAssertEqual(dismissed, .completed, "Done must dismiss the keyboard")
             XCTAssertTrue(app.navigationBars[item.editor].exists, "Done must leave the form open")
