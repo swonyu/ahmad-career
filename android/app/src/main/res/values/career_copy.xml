@@ -2123,7 +2123,6 @@
     <string name="c_29d546fef388" formatted="false">"These search results changed. Search again before reviewing applications."</string>
     <string name="c_96191c761aae" formatted="false">"These separate planning notes stay on this device. They do not replace your application profile or go to employers."</string>
     <string name="c_6b7e16de99c4" formatted="false">"These workspace drafts need a compatible app version. The original phone data has been preserved."</string>
-    <string name="c_e510a11efcbe" formatted="false">"This CV could not be read."</string>
     <string name="c_8622a9702b90" formatted="false">"This CV is too large to read."</string>
     <string name="c_6072dd2f56f4" formatted="false">"This HTTPS link could not be opened."</string>
     <string name="c_5bdddcc651eb" formatted="false">"This LinkedIn PDF has a different name or email. Check that it is your profile."</string>
@@ -2397,6 +2396,7 @@
     <string name="c_78ba40534ea8" formatted="false">"Watching this search"</string>
     <string name="c_880a3a50e868" formatted="false">"Watching this search. Earlier matches will not trigger an alert."</string>
     <string name="c_5c6af0fcc929" formatted="false">"We couldn’t identify a job title in your CV."</string>
+    <string name="c_c9a49a17f9a9" formatted="false">"We couldn’t read this CV. Try a text-based PDF, a DOCX file, or a clearer photo."</string>
     <string name="c_b5a229ac8bec" formatted="false">"Website"</string>
     <string name="c_9d648adf2d6a" formatted="false">"Website or portfolio"</string>
     <string name="c_b19832280f3d" formatted="false">"Website or portfolio (optional)"</string>

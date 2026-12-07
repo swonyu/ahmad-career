@@ -1006,7 +1006,9 @@ private struct NativeSavedScreen: View {
     }
     private func organizationSummary(includeUngrouped: Bool) -> String {
         var parts = [l10n(sort.rawValue)]
-        if groupByEmployer || includeUngrouped { parts.append(l10n(groupByEmployer ? "Grouped by employer" : "No grouping")) }
+        if groupByEmployer || (includeUngrouped && sort != .trackingStage) {
+            parts.append(l10n(groupByEmployer ? "Grouped by employer" : "No grouping"))
+        }
         if let city { parts.append(l10n(city)) }
         return parts.joined(separator: " · ")
     }
@@ -1081,11 +1083,21 @@ private struct NativeSavedScreen: View {
         let stageRanks: [String: Int] = sort == .trackingStage
             ? Dictionary(visibleRows.map { ($0.id, trackingStageRank($0)) }, uniquingKeysWith: { first, _ in first }) : [:]
         // Follow-ups keeps its existing global overdue-first ordering, regardless of organization choices.
-        let visibleGroups = filter == .followUps
+        let organizedGroups = filter == .followUps
             ? (visibleRows.isEmpty ? [] : [NativeSavedGroup(id: "all", employer: nil, rows: visibleRows)])
             : NativeSavedOrganization.groups(visibleRows, sort: sort, grouped: groupByEmployer, locale: l10n.locale,
                 title: { $0.value["title"]?.string ?? "" }, employer: { $0.value["company"]?.string ?? "" }, identity: { $0.id },
                 stageRank: { stageRanks[$0.id] ?? 0 })
+        let showsStageSections = filter != .followUps && sort == .trackingStage && !groupByEmployer
+        let visibleGroups: [NativeSavedGroup<NativeApplicationRow>]
+        if showsStageSections, let orderedRows = organizedGroups.first?.rows {
+            let rowsByStage = Dictionary(grouping: orderedRows) { stageRanks[$0.id, default: 0] }
+            visibleGroups = rowsByStage.keys.sorted().map { rank in
+                NativeSavedGroup(id: "stage-\(rank)", employer: nil, rows: rowsByStage[rank, default: []])
+            }
+        } else {
+            visibleGroups = organizedGroups
+        }
         let earlierGroups = NativeSavedOrganization.groups(visibleEarlierRows, sort: sort, grouped: groupByEmployer, locale: l10n.locale,
             title: { $0.title }, employer: { $0.company }, identity: { $0.id },
             stageRank: { NativeCareerStore.statuses.firstIndex(of: store.status(for: $0)) ?? NativeCareerStore.statuses.count })
@@ -1223,6 +1235,13 @@ private struct NativeSavedScreen: View {
                 } header: {
                     if let employer = group.employer {
                         employerHeading(employer, count: group.rows.count, id: "saved.employerGroup." + group.id)
+                    } else if showsStageSections, let first = group.rows.first {
+                        let rank = stageRanks[first.id, default: 0]
+                        let stages = PhoneApplicationStage.allCases
+                        let title = rank < stages.count ? stages[rank].title : "Compare your private records"
+                        Text(l10n.format("{0} · {1}", [l10n(title), group.rows.count.formatted(.number.locale(l10n.locale))]))
+                            .textCase(nil).fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("saved.stageGroup.\(rank)")
                     } else if filter != .followUps {
                         Text(l10n.format("Application opportunities · {0}", [visibleRows.count.formatted(.number.locale(l10n.locale))]))
                             .accessibilityIdentifier("saved.opportunityCount")

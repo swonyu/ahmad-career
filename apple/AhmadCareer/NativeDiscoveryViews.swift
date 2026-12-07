@@ -264,6 +264,15 @@ struct NativeCVJobResults: View {
                         .listRowSeparator(.hidden)
                         .accessibilityIdentifier("cvResults.matchStatus")
                 }
+                if visible.contains(where: { $0.job.provider == "headcount" && $0.job.company.isEmpty }) {
+                    Text(l10n("Employer shown on original posting"))
+                        .font(.footnote)
+                        .foregroundStyle(NativeDesign.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .accessibilityIdentifier("cvResults.employerDisclosure")
+                }
                 if !matches.isEmpty { jobs(matches, title: "Jobs matching your CV") }
                 if !otherJobs.isEmpty {
                     jobs(otherJobs, title: search.hasCVRole ? "Related jobs in Saudi Arabia" : "Open jobs in Saudi Arabia")
@@ -382,7 +391,10 @@ struct NativeCVJobResults: View {
     @ViewBuilder
     private var filterActions: some View {
         if dynamicTypeSize.isAccessibilitySize {
-            clearFiltersButton
+            VStack(alignment: .leading, spacing: 2) {
+                editFiltersButton
+                clearFiltersButton
+            }
         } else {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 16) {
@@ -589,13 +601,7 @@ struct NativeCVJobResults: View {
                             .foregroundStyle(NativeDesign.text)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("cvResults.job.title.\(job.id)")
-                        if job.provider == "headcount" && job.company.isEmpty {
-                            Text(l10n("Employer shown on original posting"))
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(NativeDesign.muted)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("cvResults.job.employerHint.\(job.id)")
-                        } else if !job.company.isEmpty {
+                        if !job.company.isEmpty {
                             HStack(alignment: .firstTextBaseline, spacing: 5) {
                                 if !dynamicTypeSize.isAccessibilitySize,
                                    let initial = NativeEmployerInitial.glyph(for: job.company) {
@@ -797,6 +803,8 @@ private struct NativeDiscoveryListingRow<Content: View>: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("discovery.job.\(job.id)")
+                .accessibilityHint(cvMatch != nil && job.provider == "headcount" && job.company.isEmpty
+                                   ? l10n("Employer shown on original posting") : "")
                 if #available(iOS 18.0, *) {
                     jobLink.accessibilityValue(cvMatchAccessibilityValue ?? "", isEnabled: cvMatchAccessibilityValue != nil)
                 } else if let cvMatchAccessibilityValue {
@@ -2114,9 +2122,13 @@ private struct NativeDiscoveryJobDetail: View {
                     } label: {
                         Label(l10n(externalPostingTitle), systemImage: "arrow.up.right.square")
                             .font(.headline)
+                            .foregroundStyle(NativeDesign.actionText)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    }.accessibilityIdentifier("discovery.externalPosting")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(NativeDesign.actionFill)
+                    .accessibilityIdentifier("discovery.externalPosting")
                 }
                 if let savedBookmark {
                     Label(savedStatus, systemImage: "checkmark.circle")

@@ -2189,7 +2189,6 @@ private fun nativeCopyIds14(): Map<String, Int> = mapOf(
     "These search results changed. Search again before reviewing applications." to R.string.c_29d546fef388,
     "These separate planning notes stay on this device. They do not replace your application profile or go to employers." to R.string.c_96191c761aae,
     "These workspace drafts need a compatible app version. The original phone data has been preserved." to R.string.c_6b7e16de99c4,
-    "This CV could not be read." to R.string.c_e510a11efcbe,
     "This CV is too large to read." to R.string.c_8622a9702b90,
     "This HTTPS link could not be opened." to R.string.c_6072dd2f56f4,
     "This LinkedIn PDF has a different name or email. Check that it is your profile." to R.string.c_5bdddcc651eb,
@@ -2317,10 +2316,10 @@ private fun nativeCopyIds14(): Map<String, Int> = mapOf(
     "This search is incomplete. Retry it before reviewing applications." to R.string.c_c231e521a0eb,
     "This search is incomplete. Review the source details, or retry the same search." to R.string.c_218d03bc832a,
     "This search is too large to keep on the phone. Narrow the search to save it." to R.string.c_7749ca0b0f11,
+    "This search needs {0} new saved jobs, {1} reviews and up to {2} attempts." to R.string.c_d8444d90b411,
 )
 
 private fun nativeCopyIds15(): Map<String, Int> = mapOf(
-    "This search needs {0} new saved jobs, {1} reviews and up to {2} attempts." to R.string.c_d8444d90b411,
     "This search reached its result limit. Narrow the role or location and search again." to R.string.c_eaf082c0a0b4,
     "This search returned a repeated result. Search again before reviewing applications." to R.string.c_e3f9469dc2ee,
     "This search returned fewer results than reported. Search again before reviewing applications." to R.string.c_cef99e519164,
@@ -2466,6 +2465,7 @@ private fun nativeCopyIds15(): Map<String, Int> = mapOf(
     "Watching this search" to R.string.c_78ba40534ea8,
     "Watching this search. Earlier matches will not trigger an alert." to R.string.c_880a3a50e868,
     "We couldn’t identify a job title in your CV." to R.string.c_5c6af0fcc929,
+    "We couldn’t read this CV. Try a text-based PDF, a DOCX file, or a clearer photo." to R.string.c_c9a49a17f9a9,
     "Website" to R.string.c_b5a229ac8bec,
     "Website or portfolio" to R.string.c_9d648adf2d6a,
     "Website or portfolio (optional)" to R.string.c_b19832280f3d,

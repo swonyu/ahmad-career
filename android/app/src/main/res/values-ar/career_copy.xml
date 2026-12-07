@@ -2123,7 +2123,6 @@
     <string name="c_29d546fef388" formatted="false">"تغيّرت نتائج البحث هذه. أعد البحث قبل مراجعة الطلبات."</string>
     <string name="c_96191c761aae" formatted="false">"تبقى ملاحظات التخطيط المنفصلة هذه على جهازك. ولا تحل محل ملف التقديم الخاص بك ولا تُرسَل إلى جهات العمل."</string>
     <string name="c_6b7e16de99c4" formatted="false">"تحتاج مسودات مساحة العمل هذه إلى إصدار متوافق من التطبيق. احتُفظ ببيانات الهاتف الأصلية."</string>
-    <string name="c_e510a11efcbe" formatted="false">"تعذّرت قراءة السيرة الذاتية."</string>
     <string name="c_8622a9702b90" formatted="false">"حجم السيرة الذاتية أكبر من الحد الذي يمكن قراءته."</string>
     <string name="c_6072dd2f56f4" formatted="false">"تعذّر فتح رابط HTTPS هذا."</string>
     <string name="c_5bdddcc651eb" formatted="false">"يتضمن ملف LinkedIn اسمًا أو بريدًا مختلفًا. تأكّد من اختيار ملفك الشخصي."</string>
@@ -2397,6 +2396,7 @@
     <string name="c_78ba40534ea8" formatted="false">"تتم مراقبة هذا البحث"</string>
     <string name="c_880a3a50e868" formatted="false">"تتم مراقبة هذا البحث. لن تُرسل تنبيهات للوظائف التي ظهرت سابقاً."</string>
     <string name="c_5c6af0fcc929" formatted="false">"لم نجد مسمى وظيفيًا في سيرتك الذاتية."</string>
+    <string name="c_c9a49a17f9a9" formatted="false">"تعذّرت قراءة سيرتك الذاتية. جرّب ملف PDF نصيًا أو ملف DOCX أو صورة أوضح."</string>
     <string name="c_b5a229ac8bec" formatted="false">"الموقع الإلكتروني"</string>
     <string name="c_9d648adf2d6a" formatted="false">"الموقع الإلكتروني أو ملف الأعمال"</string>
     <string name="c_b19832280f3d" formatted="false">"الموقع الإلكتروني أو ملف الأعمال (اختياري)"</string>
