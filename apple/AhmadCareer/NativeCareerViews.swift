@@ -126,7 +126,8 @@ final class NativeCareerNavigation: ObservableObject {
     @Published var searchRevealRequest: SearchReveal?
     @Published var applicationActivityRequest: UUID?
     @Published private(set) var cvJobSearch: CVJobSearch?
-    @Published private(set) var showsCVResults = false
+    @Published private var prefersManualSearch = false
+    var showsCVResults: Bool { cvJobSearch != nil && !prefersManualSearch }
     private(set) var cvSource: CVSource?
     private(set) var cvReadWasPartial = false
     private var cvSearchTask: Task<Void, Never>?
@@ -149,7 +150,7 @@ final class NativeCareerNavigation: ObservableObject {
         return true
     }
     func openSearchForm() {
-        showsCVResults = false
+        prefersManualSearch = true
         searchNavigationID = UUID()
         openTab(1)
     }
@@ -165,22 +166,12 @@ final class NativeCareerNavigation: ObservableObject {
         }
     }
 
-    func refreshCVResultsIfDue(after interval: TimeInterval) {
-        guard let search = cvJobSearch, !search.isLoading, let last = search.lastFinishedAt,
-              Date().timeIntervalSince(last) >= interval else { return }
-        cvSearchTask?.cancel()
-        cvSearchTask = Task {
-            guard !Task.isCancelled else { return }
-            await search.retry()
-        }
-    }
-
     func openCVResults(_ search: CVJobSearch, selectSearch: Bool = true, partialRead: Bool = false,
                        source: CVSource? = nil) {
         let changeSearch = !showsCVResults || cvJobSearch !== search
         prepareCVResults(search, source: source, partialRead: partialRead)
         if changeSearch {
-            showsCVResults = true
+            prefersManualSearch = false
             searchRevealRequest = nil
             searchNavigationID = UUID()
         }
@@ -191,13 +182,10 @@ final class NativeCareerNavigation: ObservableObject {
         guard cvJobSearch != nil else { return }
         cvSearchTask?.cancel()
         cvSearchTask = nil
+        if showsCVResults { searchNavigationID = UUID() }
         cvSource = nil
         cvReadWasPartial = false
         cvJobSearch = nil
-        if showsCVResults {
-            showsCVResults = false
-            searchNavigationID = UUID()
-        }
     }
     func openSaved(_ key: PhoneSavedComparisonKey? = nil) {
         savedOpportunityPath = key.map { [$0] } ?? []
@@ -212,7 +200,7 @@ final class NativeCareerNavigation: ObservableObject {
         openTab(2)
     }
     func openSearchResults(_ destination: SearchReveal.Destination) {
-        showsCVResults = false
+        prefersManualSearch = true
         let request = SearchReveal(destination: destination)
         searchNavigationID = request.id
         searchRevealRequest = request
@@ -492,12 +480,15 @@ struct NativeCareerRoot: View {
         .task(id: scenePhase == .active ? cvSource : nil) {
             guard !Task.isCancelled, scenePhase == .active, let cvSource,
                   applications.workspaceScope == cvSource.scope, applications.searchCVIdentifier == cvSource.id else { return }
-            if navigation.cvSource == cvSource, let search = navigation.cvJobSearch {
-                navigation.refreshCVResultsIfDue(after: search.incomplete ? SearchAlertSchedule.failedRetry : SearchAlertSchedule.interval)
-            } else if let saved = applications.savedCVSearch {
+            if navigation.cvSource != cvSource, let saved = applications.savedCVSearch {
                 discovery.attach(to: cvSource.scope)
                 let search = discovery.cvJobSearch(for: saved.profile)
                 if search.hasCVRole { navigation.prepareCVResults(search, source: cvSource, partialRead: saved.isPartial) }
+            }
+        }
+        .background {
+            if scenePhase == .active, let cvSource, navigation.cvSource == cvSource, let search = navigation.cvJobSearch {
+                NativeCVForegroundRefresh(search: search).id(cvSource)
             }
         }
         .onChange(of: scenePhase) { phase in if phase != .active { discovery.saveDraft() } }
@@ -563,7 +554,7 @@ private struct NativeShortlistScreen: View {
                     if let id = applications.searchCVIdentifier,
                        navigation.cvSource == NativeCareerNavigation.CVSource(scope: applications.workspaceScope, id: id),
                        let search = navigation.cvJobSearch {
-                        NativeStartCVPreview(search: search)
+                        NativeStartCVPreview(search: search, partialRead: navigation.cvReadWasPartial)
                     } else if applications.searchCVIdentifier == nil {
                         Text(l10n("Add your CV to check recent Saudi listings available from Headcount Labs."))
                             .font(.footnote)
@@ -805,11 +796,30 @@ private struct NativeShortlistScreen: View {
     }
 }
 
-private struct NativeStartCVPreview: View {
-    @NativeLocalization private var l10n
+private struct NativeCVForegroundRefresh: View {
     @ObservedObject var search: CVJobSearch
 
     var body: some View {
+        Color.clear
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .task(id: search.lastFinishedAt) {
+                await search.refreshWhenDue(after: search.incomplete ? SearchAlertSchedule.failedRetry : SearchAlertSchedule.interval)
+            }
+    }
+}
+
+private struct NativeStartCVPreview: View {
+    @NativeLocalization private var l10n
+    @ObservedObject var search: CVJobSearch
+    let partialRead: Bool
+
+    var body: some View {
+        if partialRead {
+            Label(l10n("Only part of your CV could be read. Matches use the details found."), systemImage: "doc.text.magnifyingglass")
+                .font(.footnote)
+                .accessibilityIdentifier("home.cvPartialRead")
+        }
         if search.isLoading || search.isAwaitingInitialSearch {
             ProgressView(l10n("Checking Saudi job listings…"))
         } else {
@@ -817,13 +827,20 @@ private struct NativeStartCVPreview: View {
                 Text(l10n(warning))
                     .accessibilityIdentifier("home.cvCoverageWarning")
             }
-            if let first = search.results.first {
-                Text(l10n(first.basis.direct ? "Jobs matching your CV" : "Related jobs in Saudi Arabia"))
+            if !search.results.isEmpty {
+                LabeledContent(l10n("Loaded results"), value: CurrentSearchApplicationPolicy.countText(search.results.count, locale: l10n.locale))
                     .font(.subheadline)
-                    .foregroundStyle(NativeDesign.muted)
-                Text(verbatim: first.job.title)
-                    .font(.headline)
-                    .accessibilityIdentifier("home.cvFirstJob")
+                    .accessibilityIdentifier("home.cvLoadedCount")
+                ForEach(Array(search.previewResults.enumerated()), id: \.element.id) { index, result in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: result.job.title)
+                            .font(.headline)
+                            .accessibilityIdentifier("home.cvTitle." + String(index))
+                        Text(l10n(result.basis.shortLabelKey))
+                            .font(.caption)
+                            .foregroundStyle(NativeDesign.muted)
+                    }
+                }
                 Text(NativeJobSourceCredit.headcount { l10n($0) })
                     .font(.caption)
                     .foregroundStyle(NativeDesign.muted)

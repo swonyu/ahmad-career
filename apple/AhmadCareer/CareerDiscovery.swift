@@ -1663,7 +1663,7 @@ final class CVJobSearch: ObservableObject {
     private let service: any CareerDiscoveryServing
     private let includeSaudiBoards: Bool
     private let directBoards: @MainActor () async -> SaudiCVEmployerBoards.Snapshot
-    private(set) var lastFinishedAt: Date?
+    @Published private(set) var lastFinishedAt: Date?
     private var started = false
     private var seen = Set<SourcePostingKey>()
     private var completedPages: [Request] = []
@@ -1692,6 +1692,30 @@ final class CVJobSearch: ObservableObject {
         self.service = service
         self.includeSaudiBoards = includeSaudiBoards
         self.directBoards = directBoards
+    }
+
+    var previewResults: [Result] {
+        var seen = Set<String>()
+        var preview: [Result] = []
+        for direct in [true, false] {
+            for result in results where result.basis.direct == direct {
+                let title = result.job.title.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+                guard seen.insert(title).inserted else { continue }
+                preview.append(result)
+                if preview.count == 3 { return preview }
+            }
+        }
+        return preview
+    }
+
+    func refreshWhenDue(after interval: TimeInterval) async {
+        guard let lastFinishedAt else { return }
+        let delay = lastFinishedAt.addingTimeInterval(interval).timeIntervalSinceNow
+        if delay > 0 {
+            do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+        }
+        guard !Task.isCancelled, self.lastFinishedAt == lastFinishedAt, !isLoading else { return }
+        await retry()
     }
 
     var matchingJobs: [DiscoveryJob] { results.filter(\.basis.direct).map(\.job) }

@@ -70,13 +70,13 @@ private struct CVRightsScopeCheck {
         precondition(condition(), name)
         print("PASS " + name)
     }
-    static func job(_ id: String, provider: String = "headcount", country: String = "SA",
+    static func job(_ id: String, title: String = "Software Engineer", provider: String = "headcount", country: String = "SA",
                     daysOld: Double = 1, url: String? = nil) -> DiscoveryJob {
         let date = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-daysOld * 86_400))
         return DiscoveryJob(id: provider == "headcount" ? "headcount:sa:" + id : "lever:global:fictional:" + id,
             sourceId: provider == "headcount" ? "headcount:sa" : "lever:global:fictional",
             sourceName: provider == "headcount" ? "Headcount Labs" : "Fictional employer", provider: provider,
-            title: "Software Engineer", company: "",
+            title: title, company: "",
             url: url ?? "https://careers.example.org/jobs/" + id, location: "Riyadh, Saudi Arabia", country: country,
             remote: false, summary: "", publishedAt: date, updatedAt: nil, checkedAt: date,
             stale: false, autoApplySupported: false)
@@ -103,6 +103,21 @@ private struct CVRightsScopeCheck {
         await cv.retry()
         check(cv.results.isEmpty && !cv.incomplete && cv.coverageWarning == nil,
               "configured complete empty feed is a checked zero")
+
+        service.feed = [job("newer-related", title: "QA Engineer", daysOld: 0.5),
+                        job("direct", daysOld: 2), job("duplicate", daysOld: 3),
+                        job("related", title: "Data Engineer", daysOld: 4),
+                        job("fourth-title", title: "DevOps Engineer", daysOld: 5)]
+        let previousRequests = service.feedCalls
+        let cancelled = Task { await cv.refreshWhenDue(after: 21_600) }
+        cancelled.cancel()
+        await cancelled.value
+        check(service.feedCalls == previousRequests, "Leaving the foreground cancels the pending refresh")
+        await cv.refreshWhenDue(after: 0.02)
+        check(service.feedCalls == previousRequests + 1, "An uninterrupted foreground session refreshes once at its deadline")
+        check(cv.results.count == 5 && cv.results.first?.job.title == "QA Engineer" &&
+              cv.previewResults.map(\.job.title) == ["Software Engineer", "QA Engineer", "Data Engineer"],
+              "Start previews three distinct titles with direct CV matches before newer related roles")
 
         let sectorService = RightsFixture()
         let unclassified = job("unknown")
