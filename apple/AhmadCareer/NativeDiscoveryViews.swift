@@ -800,6 +800,8 @@ private struct NativeDiscoveryListingRow<Content: View>: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("discovery.job.\(job.id)")
+                .accessibilityHint(cvMatch != nil && job.provider == "headcount" && job.company.isEmpty
+                                   ? l10n("Employer shown on original posting") : "")
                 if #available(iOS 18.0, *) {
                     jobLink.accessibilityValue(cvMatchAccessibilityValue ?? "", isEnabled: cvMatchAccessibilityValue != nil)
                 } else if let cvMatchAccessibilityValue {

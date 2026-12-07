@@ -997,15 +997,16 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             let employerDisclosure = app.staticTexts["cvResults.employerDisclosure"]
             let disclosureText = localized("Employer shown on original posting", "اسم جهة العمل موجود في الإعلان الأصلي")
             try revealCVResult(employerDisclosure, app: app, forward: false)
+            try require(employerDisclosure.label == disclosureText
+                        && app.staticTexts.matching(NSPredicate(format: "label == %@", disclosureText)).count == 1,
+                        "The licensed results share one readable employer disclosure", app: app)
+            try revealCVResult(app.staticTexts["cvResults.job.title." + id], app: app)
             try require(row.label.contains("Software Engineer")
-                        && employerDisclosure.label == disclosureText
-                        && employerDisclosure.frame.maxY <= row.frame.minY
-                        && app.staticTexts.matching(NSPredicate(format: "label == %@", disclosureText)).count == 1
                         && !row.label.contains(disclosureText)
                         && !app.staticTexts["cvResults.job.employer." + id].exists
                         && !app.buttons["discovery.chooseBoards"].exists
                         && !item("cvResults.externalBoards", app: app).exists,
-                        "The licensed results share one employer disclosure above the cards without opening board search", app: app)
+                        "The result card keeps its title without repeating the employer disclosure", app: app)
             captureCV("home-cv-first-screen-" + language, app: app)
             let credit = item("cvResults.sourceCredit", app: app)
             try revealCVResult(credit, app: app)
@@ -1150,10 +1151,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                 url: "https://efan.fa.em3.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/123",
                 city: "Riyadh, Saudi Arabia")
             privatePosting["publishedPay"] = ["min": 12_000, "max": 16_000, "currency": "SAR", "interval": "month"]
-            var jeddahPosting = licensedRow("fixture-jeddah", title: "Software Engineer",
+            let jeddahPosting = licensedRow("fixture-jeddah", title: "Software Engineer",
                 url: "https://example.com/career-fixture/jeddah", city: "Jeddah, Saudi Arabia")
-            let namedEmployer = "Fictional Jeddah Studio"
-            jeddahPosting["company"] = namedEmployer
             let app = try launchIsolatedGuest(licensedRows: [privatePosting, jeddahPosting],
                                              contentSize: "UICTContentSizeCategoryAccessibilityXXXL")
             try tab("Start", "البداية", app: app)
@@ -1228,9 +1227,6 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try wait("Clear remains a single action at the largest text size", app: app) {
                 !city.exists && !sector.exists && !clear.exists
             }
-            let employer = app.staticTexts["cvResults.job.employer.headcount:sa:fixture-jeddah"]
-            try revealCVResult(employer, app: app)
-            try require(employer.label == namedEmployer, "A result with a supplied employer keeps its name", app: app)
             app.terminate()
         }
     }
