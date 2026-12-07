@@ -251,10 +251,29 @@ struct NativeCVJobResults: View {
             }
             NativeList {
                 if !searching, let warning = search.coverageWarning, search.hasCVRole {
-                    Label(l10n(warning), systemImage: "exclamationmark.circle")
+                    let coverageNotice = Label(l10n(warning), systemImage: "exclamationmark.circle")
                         .foregroundStyle(NativeDesign.muted)
                         .accessibilityIdentifier("cvResults.coverageWarning")
-                    retrySearchButton
+                    if visible.isEmpty {
+                        coverageNotice
+                        retrySearchButton
+                    } else {
+                        VStack(alignment: .leading, spacing: 0) {
+                            coverageNotice
+                                .font(.subheadline)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Button { Task { await search.retry() } } label: {
+                                Text(l10n("Retry this search"))
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(NativeDesign.accent)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("cvResults.coverageRetry")
+                        }
+                    }
                 }
                 if !search.isLoading, !search.canLoadMore, matches.isEmpty, !otherJobs.isEmpty {
                     Text(l10n(noDirectMatchMessage))
