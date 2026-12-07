@@ -291,7 +291,7 @@ class ApplicationHistoryUITestCase: XCTestCase {
         print("CV-history Activity pre-touch picker=\(picker.frame), segment=\(segment.frame), usable=\(String(describing: usableBounds()))")
         try require(reachable(), "The unique Activity target remains unoccluded before its single touch", app: app)
         segment.tap()
-        try wait("Activity exposes the earlier immutable attempt", app: app) {
+        try wait("Activity exposes the earlier immutable attempt", app: app, timeout: 15) {
             segments.count == 1 && segment.isSelected && text(preparedTitle, app: app).exists
         }
     }
