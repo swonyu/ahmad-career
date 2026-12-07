@@ -803,7 +803,7 @@ private struct NativeCVForegroundRefresh: View {
         Color.clear
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-            .task(id: search.lastFinishedAt) {
+            .task(id: search.paginationRevision) {
                 await search.refreshWhenDue(after: search.incomplete ? SearchAlertSchedule.failedRetry : SearchAlertSchedule.interval)
             }
     }

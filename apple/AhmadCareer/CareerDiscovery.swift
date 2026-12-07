@@ -1663,7 +1663,7 @@ final class CVJobSearch: ObservableObject {
     private let service: any CareerDiscoveryServing
     private let includeSaudiBoards: Bool
     private let directBoards: @MainActor () async -> SaudiCVEmployerBoards.Snapshot
-    @Published private(set) var lastFinishedAt: Date?
+    private(set) var lastFinishedAt: Date?
     private var started = false
     private var seen = Set<SourcePostingKey>()
     private var completedPages: [Request] = []

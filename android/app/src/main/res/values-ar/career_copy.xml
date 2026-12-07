@@ -972,6 +972,7 @@
     <string name="c_b0e67fc9dd7d" formatted="false">"لا تغطي المصادر المباشرة البلد الذي اخترته. تتوفر ستة مصادر محدودة تركز على السعودية؛ والسجلات المحفوظة محفوظة دون تغيير. غيّر تفضيل البلد المحلي لمراجعة هذا النطاق."</string>
     <string name="c_e03f1e48549a" formatted="false">"تحميل المزيد من النتائج"</string>
     <string name="c_e1161d465562" formatted="false">"تحميل المزيد من الوظائف"</string>
+    <string name="c_2d017716125b" formatted="false">"النتائج المعروضة"</string>
     <string name="c_e7643fb8ee34" formatted="false">"جارٍ تحميل دليل جهات العمل"</string>
     <string name="c_422d5361b79c" formatted="false">"جارٍ تحميل المزيد من الوظائف…"</string>
     <string name="c_4a186dd7a707" formatted="false">"البيانات المحلية"</string>
@@ -1172,6 +1173,7 @@
     <string name="c_30eb75ef2add" formatted="false">"فتح صفحة التقديم الرسمية"</string>
     <string name="c_e7658e77a55b" formatted="false">"فتح الإعلان الحكومي الرسمي"</string>
     <string name="c_f290c20c44be" formatted="false">"فتح صفحة وظائف جهة العمل الأصلية"</string>
+    <string name="c_123595560edc" formatted="false">"فتح الإعلان الأصلي"</string>
     <string name="c_7234213a42c2" formatted="false">"افتح الملف الشخصي"</string>
     <string name="c_09cbefa1547d" formatted="false">"متاحة"</string>
     <string name="c_ca634557d0f6" formatted="false">"فتح الوظيفة المحفوظة"</string>
