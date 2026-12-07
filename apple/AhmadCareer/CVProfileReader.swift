@@ -184,7 +184,8 @@ enum CVProfileReader {
         }
         let unreadable = MobileApplicationError(message: "We couldn’t read this CV. Try a text-based PDF, a DOCX file, or a clearer photo.")
         let limit = MobileApplicationPolicy.maximumSearchCVBytes
-        let bytes = try MobileApplicationPolicy.readCVBytes(at: url, limit: limit, unavailableMessage: unreadable.message)
+        let bytes = try MobileApplicationPolicy.readCVBytes(at: url, limit: limit,
+            unavailableMessage: "This document could not be opened. Choose it again from Files.")
         guard !bytes.isEmpty else { throw unreadable }
         guard bytes.count <= limit else { throw MobileApplicationError(message: "This CV is too large to read.") }
 

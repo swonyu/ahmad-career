@@ -33,22 +33,28 @@ import Foundation
 
         let english = "We couldn’t read this CV. Try a text-based PDF, a DOCX file, or a clearer photo."
         let arabic = "تعذّرت قراءة سيرتك الذاتية. جرّب ملف PDF نصيًا أو ملف DOCX أو صورة أوضح."
+        let unavailable = "This document could not be opened. Choose it again from Files."
+        let unavailableArabic = "تعذّر فتح هذا المستند. اختره مجددًا من «الملفات»."
+        let missing = scratch.appendingPathComponent("Missing fictional CV.docx")
         for (language, expected) in [("en", english), ("ar", arabic)] {
             let locale = Locale(identifier: language)
-            do {
-                _ = try await CVProfileReader.importForJobSearch(at: broken, locale: locale, useAppleIntelligence: false)
-                preconditionFailure("Malformed DOCX accepted")
-            } catch {
-                precondition(error.localizedDescription == english, "Reader lost its actionable recovery message")
-                let strings = try Data(contentsOf: app.appendingPathComponent("\(language).lproj/Localizable.strings"))
-                let copy = try PropertyListSerialization.propertyList(from: strings, format: nil) as? [String: String]
-                precondition(copy?[error.localizedDescription] == expected, "Missing \(language) recovery copy")
+            let strings = try Data(contentsOf: app.appendingPathComponent("\(language).lproj/Localizable.strings"))
+            let copy = try PropertyListSerialization.propertyList(from: strings, format: nil) as? [String: String]
+            for (file, source, translated) in [(broken, english, expected),
+                                               (missing, unavailable, language == "ar" ? unavailableArabic : unavailable)] {
+                do {
+                    _ = try await CVProfileReader.importForJobSearch(at: file, locale: locale, useAppleIntelligence: false)
+                    preconditionFailure("Unreadable file accepted")
+                } catch {
+                    precondition(error.localizedDescription == source, "Reader confused file access with parsing")
+                    precondition(copy?[source] == translated, "Missing \(language) recovery copy")
+                }
             }
             let replacement = try await CVProfileReader.importForJobSearch(at: pdf, locale: locale, useAppleIntelligence: false)
             precondition(replacement.isPDF && replacement.searchProfile.headline == "Software Engineer",
                          "Valid replacement did not yield the fictional role in \(language)")
         }
-        print("Malformed DOCX recovery copy and valid PDF retry passed for English and Arabic")
+        print("Malformed and unavailable DOCX recovery plus valid PDF retry passed for English and Arabic")
     }
 }
 SWIFT
