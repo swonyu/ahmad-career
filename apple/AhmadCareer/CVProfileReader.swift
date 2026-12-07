@@ -729,7 +729,7 @@ struct CVProfileSuggestions {
         let headerBoundaries: Set<String> = ["summary", "profile summary", "professional summary", "education", "projects",
                                               "الملخص", "التعليم", "المشاريع"]
         let header = Array(lines.prefix { line in
-            let title = Self.heading(line)
+            let title = Self.heading(Self.sectionTitle(in: line, index: 0)?.title ?? line)
             return !headerBoundaries.contains(title) && !Self.skillsHeadings.contains(title)
                 && !Self.intentHistoryHeadings.contains(title) && !title.hasSuffix(" experience")
         }.prefix(12))
@@ -1289,6 +1289,11 @@ struct CVProfileSuggestions {
     private static let referenceSectionHeadings: Set<String> = ["references", "professional references", "referees", "المراجع"]
 
     private static func sectionTitle(in line: String, index: Int) -> (title: String, firstLine: String?)? {
+        if let separator = line.range(of: #"(?i)^(?:summary|الملخص)[ \t]{2,}"#, options: .regularExpression) {
+            let title = String(line[..<separator.upperBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+            let detail = String(line[separator.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+            return (title, detail.isEmpty ? nil : detail)
+        }
         let colon = line.firstIndex(where: { $0 == ":" || $0 == "：" })
         let prefix = colon.map { String(line[..<$0]) } ?? line
         let normalized = heading(prefix)

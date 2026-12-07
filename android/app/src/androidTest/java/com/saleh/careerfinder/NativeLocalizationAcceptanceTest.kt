@@ -116,9 +116,15 @@ class NativeLocalizationAcceptanceTest {
             compose.onNodeWithTag("discovery.sourceScope").assertTextEquals(notice)
             compose.onNodeWithText(strings(language)("Search jobs")).assertDoesNotExist()
             compose.onNodeWithText(strings(language)("Search LinkedIn")).assertDoesNotExist()
-            compose.onNodeWithText(strings(language)("Open Saved")).performClick()
+            val openSaved = hasText(strings(language)("Open Saved")) and hasClickAction()
+            compose.onNodeWithTag("discovery-list").performScrollToNode(openSaved)
+            val openSavedButton = compose.onNode(openSaved).performScrollTo()
+            assertFullyVisible(openSavedButton)
+            openSavedButton.performClick()
             compose.onNodeWithTag("jobs-saved-tab").assertIsSelected()
-            compose.onNodeWithText(strings(language)("Add a job link")).assertExists()
+            val addLink = hasText(strings(language)("Add a job link")) and hasClickAction()
+            compose.onNodeWithTag("jobs-list").performScrollToNode(addLink)
+            compose.onNode(addLink).assertIsDisplayed()
         }
         assertEquals(0, service.calls)
     }

@@ -342,6 +342,26 @@ struct CVProfileReaderCheck {
     }
 
     private static func checkSearchEvidenceLayouts() {
+        let spacedSummary = CVProfileSuggestions(text: """
+            Full name: Nora Example
+            City: Riyadh
+            Country: Saudi Arabia
+            Email: nora@example.test
+            Summary    Contacted a former manager at manager@example.test.
+            Exampleville, US
+            """, fingerprint: "fictional-spaced-summary")
+        check(spacedSummary.values[.city] == "Riyadh" && spacedSummary.values[.country] == "SA"
+            && spacedSummary.values[.email] == "nora@example.test",
+              "A space-separated summary heading ends applicant contact before body locations and emails")
+        let arabicSummary = CVProfileSuggestions(text: """
+            الاسم الكامل: ندى مثال
+            المدينة: الرياض
+            الدولة: السعودية
+            الملخص    نبذة مهنية خيالية.
+            جدة، السعودية
+            """, fingerprint: "fictional-arabic-spaced-summary")
+        check(arabicSummary.values[.city] == "الرياض" && arabicSummary.values[.country] == "SA",
+              "A spaced Arabic summary does not replace the applicant's stated city")
         let profile = CVProfileSuggestions(text: "Profile\nFull name: Avery Example\nEmail: avery@example.test\nProfessional headline: Systems Analyst",
                                            fingerprint: "fictional-labeled-profile-section")
         check(profile.values[.firstName] == "Avery" && profile.values[.email] == "avery@example.test"

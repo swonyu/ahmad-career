@@ -93,7 +93,8 @@ bash "$task_root/Checks/check-native-recovery.sh"
 "$check_dir/discovery-check" "$task_root/Checks/Fixtures/discovery-search-v1.json"
 "$compiler" "${common[@]}" "$task_root/AhmadCareer/MobileApplicationClient.swift" \
   "$task_root/AhmadCareer/MobileApplicationState.swift" "$task_root/AhmadCareer/CareerFeed.swift" \
-  "$task_root/AhmadCareer/CareerDiscovery.swift" "$task_root/Checks/CVRightsScopeCheck.swift" \
+  "$task_root/AhmadCareer/CareerDiscovery.swift" "$task_root/AhmadCareer/NativeDiscoveryViews.swift" \
+  "$task_root/Checks/CVRightsScopeCheck.swift" \
   -o "$check_dir/cv-rights-scope-check"
 "$check_dir/cv-rights-scope-check"
 "$compiler" "${common[@]}" "${application_store_sources[@]}" \
