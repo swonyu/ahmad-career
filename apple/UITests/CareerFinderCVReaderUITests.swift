@@ -1175,11 +1175,22 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try selectCVFilter(cityOption, from: filters, app: app)
             let city = app.buttons["cvResults.removeCityFilter"]
             let sector = app.buttons["cvResults.removeSectorFilter"]
+            let edit = app.buttons["cvResults.editFilters"]
             let clear = app.buttons["cvResults.clearFilters"]
             try wait("Both selected values remain explicit at the largest text size", app: app) {
                 city.exists && sector.exists && (city.value as? String) == localized("Riyadh", "الرياض") &&
                     (sector.value as? String) == localized("Private sector", "القطاع الخاص")
             }
+            let resultViewport = cvResultsViewport(app)
+            try require([edit, clear].allSatisfy {
+                $0.exists && $0.isHittable && whole($0, app: app) &&
+                    $0.frame.width >= 43.999 && $0.frame.height >= 43.999 &&
+                    $0.frame.maxY <= resultViewport.minY
+            }, "Edit and Clear All are separate, fully reachable 44-point actions above large-text results", app: app)
+            try openCVFilters(from: edit, app: app)
+            try require((app.buttons["cvResults.city.Riyadh"].value as? String) == localized("Selected", "محدد"),
+                "The visible Edit action opens the filter sheet without changing the selected city", app: app)
+            try closeCVFilters(app)
             let pinnedFrames = try checkPinnedCVFilters(app)
             let privateJobID = "headcount:sa:fixture-private"
             let title = app.staticTexts["cvResults.job.title." + privateJobID]
@@ -1227,6 +1238,9 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try wait("Clear remains a single action at the largest text size", app: app) {
                 !city.exists && !sector.exists && !clear.exists
             }
+            try revealCVResult(app.buttons["discovery.job." + privateJobID], app: app)
+            try require(app.buttons["discovery.job." + privateJobID].isHittable,
+                "The first job remains reachable after clearing the large-text filters", app: app)
             app.terminate()
         }
     }

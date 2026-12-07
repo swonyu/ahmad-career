@@ -391,7 +391,10 @@ struct NativeCVJobResults: View {
     @ViewBuilder
     private var filterActions: some View {
         if dynamicTypeSize.isAccessibilitySize {
-            clearFiltersButton
+            VStack(alignment: .leading, spacing: 2) {
+                editFiltersButton
+                clearFiltersButton
+            }
         } else {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 16) {
