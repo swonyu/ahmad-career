@@ -1,5 +1,7 @@
 import Foundation
 import Darwin
+import CoreGraphics
+import CoreText
 
 // The gate deliberately ignores cancellation, like a synchronous decoder that
 // returns after its view/workspace has changed. It then runs the real reader.
@@ -48,6 +50,7 @@ enum GatedCVReader {
 @MainActor private final class FixtureDiscovery: CareerDiscoveryServing {
     let page: DiscoveryPage
     var nextGate: PageGate?
+    var nextFeedGate: PageGate?
     var calls = 0
     init() {
         let now = Date()
@@ -81,6 +84,18 @@ enum GatedCVReader {
         calls += 1
         if let gate = nextGate { nextGate = nil; return await gate.wait() }
         return page
+    }
+    func saudiCVFeed(titles: [String]) async throws -> SaudiCVFeedPage? {
+        let response: DiscoveryPage
+        if let gate = nextFeedGate { nextFeedGate = nil; response = await gate.wait() }
+        else { response = page }
+        let jobs = response.jobs.map { job in
+            DiscoveryJob(id: "headcount:sa:" + String(job.id.split(separator: ":").last!), sourceId: "headcount:sa",
+                         sourceName: "Headcount Labs", provider: "headcount", title: job.title, company: "",
+                         url: job.url, location: job.location, country: job.country, remote: job.remote,
+                         summary: "", publishedAt: job.publishedAt, updatedAt: nil, checkedAt: job.checkedAt, stale: job.stale)
+        }
+        return SaudiCVFeedPage(ok: true, version: 1, status: "complete", jobs: jobs, limited: false)
     }
 }
 
@@ -116,6 +131,22 @@ enum GatedCVReader {
         Skills
         \(role == "Accountant" ? "Accounting, Excel, Financial Reporting" : "Python, Swift, Software Development")
         """.utf8)
+    }
+    func pdf(_ role: String, city: String = "Riyadh") -> Data {
+        let bytes = CFDataCreateMutable(nil, 0)!
+        var box = CGRect(x: 0, y: 0, width: 612, height: 792)
+        let context = CGContext(consumer: CGDataConsumer(data: bytes)!, mediaBox: &box, nil)!
+        context.beginPDFPage(nil)
+        context.textMatrix = .identity
+        let font = CTFontCreateWithName("Helvetica" as CFString, 16, nil)
+        for (index, line) in String(decoding: cv(role, city: city), as: UTF8.self).components(separatedBy: .newlines).enumerated() {
+            context.textPosition = CGPoint(x: 60, y: 720 - 28 * index)
+            let attributes = [NSAttributedString.Key(kCTFontAttributeName as String): font]
+            CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: line, attributes: attributes)), context)
+        }
+        context.endPDFPage()
+        context.closePDF()
+        return bytes as Data
     }
     func state(_ folder: URL) throws -> PhoneApplicationState {
         try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
@@ -199,7 +230,7 @@ enum GatedCVReader {
                   "The new CV is stored only in B and A retains its previous saved source")
         guard let current = screen.navigation.cvJobSearch else { throw MobileApplicationError(message: "Missing B search") }
         try await waitUntil { current.paginationRevision > 0 && !current.isLoading }
-        try check(current.matchingJobs.map(\.id) == ["greenhouse:fictional:102"] && current.otherJobs.isEmpty,
+        try check(current.matchingJobs.map(\.id) == ["headcount:sa:102"] && current.otherJobs.isEmpty,
                   "B matches the new role and excludes the old role, foreign job, and 31-day-old job")
 
         let reopened = store(folder)
@@ -211,7 +242,7 @@ enum GatedCVReader {
                   && coldNavigation.cvJobSearch == nil, "Cold reopen keeps B's CV without reviving an old CV result object")
         let fresh = CVJobSearch(profile: reopened.savedCVSearch!.profile, service: service)
         await fresh.start()
-        try check(fresh.matchingJobs.map(\.id) == ["greenhouse:fictional:102"], "Cold reopen searches using B's saved role")
+        try check(fresh.matchingJobs.map(\.id) == ["headcount:sa:102"], "Cold reopen searches using B's saved role")
         try check(reopened.openPhoneWorkspace(PhoneRecordScope(), context: reopened.workspaceActionContext)
                   && reopened.searchCVIdentifier == oldID && reopened.profile.resumeData == SyntheticPDF.onePage,
                   "Returning to A restores A's original search CV and application PDF")
@@ -223,7 +254,7 @@ enum GatedCVReader {
         let (screen, service, folder, _, bURL, _) = try await fixture("replace-search")
         let oldID = screen.applications.searchCVIdentifier
         let old = screen.discovery.cvJobSearch(for: screen.applications.savedCVSearch!.profile)
-        let pageGate = PageGate(); service.nextGate = pageGate
+        let pageGate = PageGate(); service.nextFeedGate = pageGate
         screen.open(old, partialRead: false)
         try await waitUntil { pageGate.started }
         screen.pick(.failure(CocoaError(.userCancelled)))
@@ -241,7 +272,7 @@ enum GatedCVReader {
         pageGate.finish(service.page)
         try await waitUntil { old.paginationRevision > 0 && !old.isLoading }
         try check(screen.navigation.cvJobSearch === replacement
-                  && old.results.isEmpty && replacement.matchingJobs.map(\.id) == ["greenhouse:fictional:102"],
+                  && old.results.isEmpty && replacement.matchingJobs.map(\.id) == ["headcount:sa:102"],
                   "An old CV search response cannot replace the new CV results")
         try check((try state(folder)).searchCV?.bytes == cv("Accountant", city: "Jeddah")
                   && screen.applications.profile.resumeData == SyntheticPDF.onePage,
@@ -280,14 +311,68 @@ enum GatedCVReader {
         print("PASS picker: old Files callback rejected after workspace switch")
     }
 
+    func pairedPDFReplacement() async throws {
+        let firstPDF = pdf("Software Engineer")
+        let nextPDF = pdf("Accountant", city: "Jeddah")
+        for (name, initialPDF, removed, shouldReplace) in [
+            ("paired", firstPDF, false, true),
+            ("distinct", SyntheticPDF.onePage, false, false),
+            ("removed", firstPDF, true, false)
+        ] {
+            let folder = root.appendingPathComponent("pdf-" + name)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let firstURL = folder.appendingPathComponent("Search-A.pdf")
+            let nextURL = folder.appendingPathComponent("Search-B.pdf")
+            try firstPDF.write(to: firstURL)
+            try nextPDF.write(to: nextURL)
+            let imported = try await CVProfileReader.importForJobSearch(at: firstURL, locale: Locale(identifier: "en"), useAppleIntelligence: false)
+            try check(imported.searchProfile.targetRoleShortcuts.contains("Software Engineer"), "The first fictional PDF supplies a real parsed role")
+            var value = PhoneApplicationState()
+            value.profile.firstName = "Fictional"; value.profile.lastName = "Candidate"
+            value.profile.email = "fictional@example.invalid"; value.profile.city = "Riyadh"; value.profile.country = "SA"
+            try value.profile.selectResume(initialPDF, filename: shouldReplace ? "Application-A.pdf" : "Search-A.pdf")
+            if removed { value.profile.removeResume() }
+            value.searchCV = PhoneSearchCV(filename: firstURL.lastPathComponent, bytes: firstPDF,
+                                          profile: imported.searchProfile, isPartial: imported.isPartial)
+            try JSONEncoder().encode(value).write(to: folder.appendingPathComponent("phone-draft.json"))
+            let service = FixtureDiscovery()
+            let discovery = CareerDiscoveryStore(file: folder.appendingPathComponent("discovery-v1.json"), service: service)
+            let screen = HostStartScreen(applications: store(folder), discovery: discovery)
+            try check(screen.applications.applicationPDFMatchesSearchCV == shouldReplace,
+                      "Only byte-and-digest paired PDFs can replace the application PDF")
+            screen.pick(.success(nextURL))
+            try await waitUntil { !screen.readingCV }
+            try check(screen.cvSearchIssue == nil && screen.applications.searchCVFilename == nextURL.lastPathComponent,
+                      "The actual Start import saves the new fictional search PDF")
+            let saved = try state(folder)
+            try check(saved.searchCV?.bytes == nextPDF, "The new search PDF is stored in its workspace")
+            if shouldReplace {
+                try check(saved.profile.resumeData == nextPDF && saved.profile.resumeName == nextURL.lastPathComponent
+                          && saved.profile.resumeSHA256 == ApplicationReadWire.sha256(nextPDF)
+                          && saved.profile.resumeChanged && !saved.profile.resumeRemoved,
+                          "A paired application PDF follows the new CV with verified bytes and digest")
+            } else if removed {
+                try check(saved.profile.resumeRemoved && saved.profile.resumeData == nil && saved.profile.resumeSHA256 == nil,
+                          "An intentionally removed application PDF stays removed")
+            } else {
+                try check(saved.profile.resumeData == initialPDF && saved.profile.resumeName == firstURL.lastPathComponent
+                          && saved.profile.resumeSHA256 == ApplicationReadWire.sha256(initialPDF),
+                          "A distinct application PDF survives even when its filename matches the old search CV")
+            }
+            scenarios += 1
+            print("PASS pdf-\(name): real Start import preserves application PDF ownership")
+        }
+    }
+
     func run() async throws {
         try await workspaceReplacement(lateFailure: false)
         try await workspaceReplacement(lateFailure: true)
         try await cancelAndReplaceDuringSearch()
         try await lateManualResponse()
         try await pickerAcrossWorkspace()
+        try await pairedPDFReplacement()
         print("CV replacement: \(scenarios) deterministic scenarios, \(assertions) assertions passed")
-        print("HOST ONLY: actual import/navigation hooks, parser, persistence and matcher; fictional TXT CVs and preserved PDF")
+        print("HOST ONLY: actual import/navigation hooks, parser, persistence and matcher; fictional TXT/PDF CVs")
     }
 }
 
