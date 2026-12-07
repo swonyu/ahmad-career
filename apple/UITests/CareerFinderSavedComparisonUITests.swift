@@ -693,7 +693,7 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
         }
         let back = app.navigationBars[detailTitle].buttons[listTitle]
         try wait("Back navigation is present after return", app: app, timeout: 20, inFlightGrace: 10) {
-            whole(back, app: app, chrome: true)
+            fits(back, app: app, chrome: true)
         }
         let barMidX = app.navigationBars[detailTitle].frame.midX
         if language == "ar" {
