@@ -1641,110 +1641,80 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
-    private func verifySavedProfileSearchHandoff(language: String) {
+    private func verifySavedCityStaysInProfileWhenBoardSearchIsUnavailable(language: String) {
         let arabic = language == "(ar)"
         let city = arabic ? "الرياض" : "Riyadh"
-        let roles = arabic ? "محاسب، محلل بيانات" : "Research, Designer"
-        let chosenRole = arabic ? "محلل بيانات" : "Designer"
-        let manualCity = arabic ? "جدة" : "Jeddah"
-        let id = UUID().uuidString
-        var app = launch(id: id, languages: language)
-        let edit = app.buttons["home.applicationProfile"]; reveal(edit, in: app); edit.tap()
-        replace(app.textFields["application.city"], with: city, in: app)
-        finishTyping(in: app)
-        let targets = app.textFields["application.targetRoles"]; reveal(targets, in: app)
-        replace(targets, with: roles, in: app)
-        finishTyping(in: app)
-        app.navigationBars.buttons[arabic ? "حفظ" : "Save"].tap()
-
+        let app = launch(languages: language, savedSaudiCity: city)
         tab(arabic ? "البحث" : "Search", in: app)
-        let explanation = element("discovery.profileSearchExplanation", app: app)
-        XCTAssertTrue(explanation.exists, "A saved profile explains that Search still requires an explicit action")
-        XCTAssertTrue(explanation.label.contains(arabic ? "لا يبدأ ملف التقديم" : "do not start a search"))
-        let keyword = app.textFields["discovery.keywords"]
-        let location = app.textFields["discovery.location"]
-        XCTAssertTrue(["", arabic ? "المسمى الوظيفي أو كلمة مفتاحية" : "Job title or keyword"].contains(keyword.value as? String ?? ""))
-        XCTAssertTrue(["", arabic ? "نص الموقع (اختياري)" : "Location text (optional)"].contains(location.value as? String ?? ""),
-                      "Saving a profile must not silently copy its city into Search")
-        let initial = element("discovery.empty", app: app); reveal(initial, in: app)
-        XCTAssertTrue(initial.label.contains(arabic ? "ابدأ البحث عن وظائف" : "Start a job search"),
-                      "Opening Search must not run a provider search")
-
-        let savedCity = app.buttons["discovery.profileCity"]; revealTowardTop(savedCity, in: app, swipes: 8)
-        XCTAssertTrue(savedCity.label.contains(city), "The explicit action identifies the saved city")
-        savedCity.tap()
-        XCTAssertEqual(location.value as? String, city)
-        revealTowardTop(keyword, in: app)
-        XCTAssertTrue(["", arabic ? "المسمى الوظيفي أو كلمة مفتاحية" : "Job title or keyword"].contains(keyword.value as? String ?? ""),
-                      "Choosing the city leaves the job title for the user")
-        XCTAssertFalse(savedCity.exists, "A filled location must not offer to replace itself")
-        let chooser = app.buttons["discovery.profileRoles"]; revealTowardTop(chooser, in: app); chooser.tap()
-        XCTAssertTrue(app.buttons["discovery.profileRole.0"].exists)
-        let secondRole = app.buttons["discovery.profileRole.1"]; reveal(secondRole, in: app)
-        XCTAssertEqual(secondRole.label, chosenRole, "Multiple saved roles require an explicit choice")
-        secondRole.tap()
-        revealTowardTop(keyword, in: app)
-        XCTAssertEqual(keyword.value as? String, chosenRole)
-        reveal(location, in: app)
-        XCTAssertEqual(location.value as? String, city, "Choosing a role leaves the chosen location intact")
-        let remote = app.switches["discovery.remote"]; reveal(remote, in: app)
-        XCTAssertEqual(remote.value as? String, "0", "Profile work modes do not change the Search filter")
-        reveal(initial, in: app)
-        XCTAssertTrue(initial.label.contains(arabic ? "ابدأ البحث عن وظائف" : "Start a job search"),
-                      "Copying saved search terms must not run a search")
-
-        app.terminate(); app = launch(id: id, languages: language)
-        tab(arabic ? "البحث" : "Search", in: app)
-        XCTAssertEqual(app.textFields["discovery.keywords"].value as? String, chosenRole)
-        XCTAssertEqual(app.textFields["discovery.location"].value as? String, city)
+        XCTAssertTrue(app.staticTexts["discovery.sourceScope"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.textFields["discovery.location"].exists)
         XCTAssertFalse(app.buttons["discovery.profileCity"].exists)
-        replace(app.textFields["discovery.location"], with: manualCity, in: app)
-        finishTyping(in: app)
-        XCTAssertFalse(app.buttons["discovery.profileCity"].exists, "A manual location must never be replaced by a profile suggestion")
-        XCTAssertEqual(app.textFields["discovery.keywords"].value as? String, chosenRole)
-        app.terminate(); app = launch(id: id, languages: language)
-        tab(arabic ? "البحث" : "Search", in: app)
-        XCTAssertEqual(app.textFields["discovery.location"].value as? String, manualCity,
-                       "A prior manually edited Search draft survives relaunch")
-        XCTAssertFalse(app.buttons["discovery.profileCity"].exists)
+        XCTAssertFalse(app.buttons["discovery.searchOutcome"].exists)
+
+        tab(arabic ? "البداية" : "Start", in: app)
+        let profile = app.buttons["home.applicationProfile"]
+        reveal(profile, in: app)
+        profile.tap()
+        let savedCity = app.textFields["application.city"]
+        reveal(savedCity, in: app)
+        XCTAssertEqual(savedCity.value as? String, city, "Visiting Search preserves the saved profile city")
     }
 
-    @MainActor func testEnglishSavedProfileSearchHandoff() { verifySavedProfileSearchHandoff(language: "(en)") }
-    @MainActor func testArabicSavedProfileSearchHandoff() { verifySavedProfileSearchHandoff(language: "(ar)") }
+    @MainActor func testEnglishSavedCityStaysInProfileWhenBoardSearchIsUnavailable() {
+        verifySavedCityStaysInProfileWhenBoardSearchIsUnavailable(language: "(en)")
+    }
+
+    @MainActor func testArabicSavedCityStaysInProfileWhenBoardSearchIsUnavailable() {
+        verifySavedCityStaysInProfileWhenBoardSearchIsUnavailable(language: "(ar)")
+    }
 
     @MainActor
-    private func verifySavedSaudiCityStartsOneSearch(language: String) {
+    private func verifySearchOffersSavedJobsAndCVWhenBoardSearchIsUnavailable(language: String) {
         let arabic = language == "(ar)"
-        let city = arabic ? "الرياض" : "Riyadh"
-        let app = launch(languages: language, riyadhBoardSuggestion: true, savedSaudiCity: city)
-        tab(arabic ? "البحث" : "Search", in: app)
-        let location = app.textFields["discovery.location"]
-        XCTAssertTrue(["", arabic ? "نص الموقع (اختياري)" : "Location text (optional)"].contains(location.value as? String ?? ""),
-                      "Saving the profile never silently fills or starts Search")
-        let savedCity = app.buttons["discovery.profileCity"]
-        revealTowardTop(savedCity, in: app)
-        let title = arabic ? "ابحث في صفحات وظائف جهات العمل السعودية المذكورة" : "Search listed Saudi employer boards"
-        XCTAssertEqual(waitForObservation(timeout: 10) { savedCity.label.contains(title) }, .completed,
-                       "The loaded directory offers the explicit Saudi board shortcut")
-        XCTAssertTrue(savedCity.label.contains(city))
-        XCTAssertFalse(app.buttons["discovery.searchOutcome"].exists, "Opening Search still does not fetch roles")
-        XCTAssertTrue(app.buttons["discovery.chooseBoards"].label.contains(arabic ? "مجموعة مقترحة" : "suggested selection"))
-        savedCity.tap()
-        let outcome = app.buttons["discovery.searchOutcome"]
-        XCTAssertTrue(outcome.waitForExistence(timeout: 20), "One tap runs the offline public employer-board search")
-        revealTowardTop(location, in: app)
-        XCTAssertEqual(location.value as? String, city)
-        XCTAssertFalse(savedCity.exists, "The chosen city does not offer to replace itself")
-        XCTAssertTrue(app.buttons["discovery.chooseBoards"].label.contains(arabic ? "٣" : "3"),
-                      "Only the three validated Saudi boards are selected")
-        let result = app.buttons["discovery.job.fixture-tamara-riyadh"]
-        reveal(result, in: app)
-        XCTAssertTrue(result.exists, "The selected Saudi boards return the synthetic Riyadh role")
-        capture("saved-saudi-city-one-tap-" + (arabic ? "ar" : "en"), app: app)
+        let search = arabic ? "البحث" : "Search"
+        let start = arabic ? "البداية" : "Start"
+        let saved = arabic ? "المحفوظات" : "Saved"
+        let app = launch(languages: language, savedComparison: true)
+        tab(search, in: app)
+        let notice = app.staticTexts["discovery.sourceScope"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 5))
+        XCTAssertTrue(notice.label.contains(arabic ? "غير متاح" : "search is unavailable"))
+        XCTAssertTrue(notice.label.contains("Headcount Labs"))
+        XCTAssertFalse(app.textFields["discovery.keywords"].exists)
+        XCTAssertFalse(app.buttons["discovery.chooseBoards"].exists)
+        XCTAssertFalse(app.buttons["discovery.search"].exists)
+
+        let openSaved = app.buttons[arabic ? "فتح المحفوظات" : "Open Saved"]
+        reveal(openSaved, in: app)
+        XCTAssertTrue(openSaved.isHittable)
+        openSaved.tap()
+        let job = app.staticTexts["Service Designer"].firstMatch
+        XCTAssertTrue(job.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.tabBars.buttons[saved].isSelected)
+
+        tab(search, in: app)
+        let cv = app.buttons["discovery.addCV"]
+        reveal(cv, in: app)
+        XCTAssertTrue(cv.isHittable)
+        XCTAssertEqual(cv.label, arabic ? "ابحث عن وظائف بسيرتي الذاتية" : "Find jobs from my CV")
+        cv.tap()
+        let files = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"]
+        XCTAssertTrue(files.waitForExistence(timeout: 20))
+        let cancel = files.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "إلغاء"])).element
+        XCTAssertTrue(cancel.waitForExistence(timeout: 10) && cancel.isHittable)
+        cancel.tap()
+        XCTAssertEqual(waitForObservation(timeout: 5) {
+            !files.exists && app.tabBars.buttons[start].isSelected && app.buttons["home.addCV"].isHittable
+        }, .completed)
     }
 
-    @MainActor func testEnglishSavedSaudiCityStartsOneSearch() { verifySavedSaudiCityStartsOneSearch(language: "(en)") }
-    @MainActor func testArabicSavedSaudiCityStartsOneSearch() { verifySavedSaudiCityStartsOneSearch(language: "(ar)") }
+    @MainActor func testEnglishSearchOffersSavedJobsAndCVWhenBoardSearchIsUnavailable() {
+        verifySearchOffersSavedJobsAndCVWhenBoardSearchIsUnavailable(language: "(en)")
+    }
+
+    @MainActor func testArabicSearchOffersSavedJobsAndCVWhenBoardSearchIsUnavailable() {
+        verifySearchOffersSavedJobsAndCVWhenBoardSearchIsUnavailable(language: "(ar)")
+    }
 
     @MainActor
     func testCityOnlyProfileOffersExplicitSearchLocation() {
