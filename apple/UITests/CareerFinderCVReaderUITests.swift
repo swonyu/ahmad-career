@@ -597,7 +597,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     func testCVEmptyResultsRecoveryEnglishAndArabic() throws {
         for language in ["en", "ar"] {
             try configure(language)
-            let app = try launchIsolatedGuest(cvCoverage: "result-return-redacted")
+            var app = try launchIsolatedGuest(cvCoverage: "result-return-redacted")
             defer { app.terminate() }
 
             let accountantCV = "CV-Home-Accountant.pdf"
@@ -613,21 +613,35 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                 empty.exists && retry.exists && !item("cvResults.coverageWarning", app: app).exists
             }
 
+            app.terminate()
+            let government = licensedRow("fixture-government", title: "Software Engineer",
+                                         url: "https://careers.zatca.gov.sa/job/Fictional-role/123/",
+                                         city: "Riyadh, Saudi Arabia")
+            let privateJeddah = licensedRow("fixture-jeddah", title: "Software Engineer",
+                                            url: "https://efan.fa.em3.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/124",
+                                            city: "Jeddah, Saudi Arabia")
+            app = try launchIsolatedGuest(licensedRows: [government, privateJeddah])
             try showSavedHomeCV(accountantCV, app: app)
-            try chooseHomeCV("CV-Reader-Realistic.pdf", replacing: true, app: app)
-            let firstJob = app.buttons["discovery.job.headcount:sa:fixture-return-01"]
-            try wait("The new CV finds a Saudi listing", app: app, timeout: 35) { firstJob.exists }
-            try selectCVFilter(app.buttons[localized("Government", "القطاع الحكومي")],
-                               from: app.buttons["cvResults.filters"], app: app)
+            try chooseHomeCV("CV-Home-Structured.pdf", replacing: true, app: app)
+            let governmentJob = app.buttons["discovery.job.headcount:sa:fixture-government"]
+            let jeddahJob = app.buttons["discovery.job.headcount:sa:fixture-jeddah"]
+            try wait("The replacement CV finds both licensed listings", app: app, timeout: 35) {
+                governmentJob.exists && jeddahJob.exists
+            }
+            let filters = app.buttons["cvResults.filters"]
+            try openCVFilters(from: filters, app: app)
+            try tap(app.buttons["cvResults.sector.Government"], app: app)
+            try tap(app.buttons["cvResults.city.Jeddah"], app: app)
+            try closeCVFilters(app)
             let filtered = app.staticTexts[localized("No loaded jobs match these filters.",
                 "لا توجد وظائف مطابقة لهذه المرشحات ضمن النتائج المتاحة.")]
             let clear = app.buttons["cvResults.empty.clearFilters"]
             try wait("An empty filtered view offers its own clear action", app: app) {
-                filtered.exists && clear.exists && !retry.exists
+                filtered.exists && clear.exists && !retry.exists && !governmentJob.exists && !jeddahJob.exists
             }
             try tap(clear, app: app)
             try wait("Clearing filters restores the already loaded jobs", app: app) {
-                firstJob.exists && !filtered.exists && !clear.exists
+                governmentJob.exists && jeddahJob.exists && !filtered.exists && !clear.exists
             }
         }
     }
