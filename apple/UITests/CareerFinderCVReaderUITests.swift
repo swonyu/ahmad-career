@@ -780,7 +780,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             captureCV("area55-link-save-first-fold", app: app)
 
             save.tap()
-            let status = item("discovery.saved", app: app)
+            let status = app.staticTexts["discovery.saved"]
             try wait("The first save reports its localized local result", app: app) {
                 status.exists && status.label == self.localized(
                     "Opportunity saved on this phone only. The employer was not included; check the original posting before applying.",
@@ -801,7 +801,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             let reopenedRow = app.buttons["discovery.job.headcount:sa:fixture-return-01"]
             try wait("The saved CV reopens its fictional Saudi result", app: app, timeout: 35) { reopenedRow.exists }
             try tap(reopenedRow, app: app)
-            let reopenedStatus = item("discovery.saved", app: app)
+            let reopenedStatus = app.staticTexts["discovery.saved"]
             try wait("The saved role survives an app relaunch", app: app) {
                 reopenedStatus.exists && reopenedStatus.label == self.localized("Opportunity saved on this phone.", "حُفظت الفرصة على هذا الهاتف.")
                     && !app.buttons["discovery.saveOpportunity"].exists && item("discovery.trackOpportunity", app: app).exists
@@ -948,7 +948,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             captureCV("home-cv-first-launch-" + language, app: app)
 
             try tab("Search", "البحث", app: app)
-            let sourceScope = item("discovery.sourceScope", app: app)
+            let sourceScope = app.staticTexts["discovery.sourceScope"]
             let addFromSearch = app.buttons["discovery.addCV"]
             try wait("Search offers the CV import while manual board search is unavailable", app: app) {
                 sourceScope.exists && sourceScope.label.contains("Headcount Labs")
@@ -1768,7 +1768,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try configure(language)
             let app = try launchIsolatedGuest(cvCoverage: "result-return-redacted")
             try tab("Search", "البحث", app: app)
-            let notice = item("discovery.sourceScope", app: app)
+            let notice = app.staticTexts["discovery.sourceScope"]
             try wait("Manual search offers only available paths", app: app) {
                 notice.exists && notice.label.contains(localized("search is unavailable", "غير متاح"))
                     && !item("discovery.search", app: app).exists
