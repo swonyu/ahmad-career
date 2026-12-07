@@ -299,7 +299,19 @@ struct SaudiCVCoverageCheck {
         }
         precondition(total.attempted == 10_000, "Expected exactly 10,000 synthetic fixtures")
         precondition(profilesWithoutContactIDs.count == total.attempted, "CV content must be distinct beyond contact IDs")
+        let summaryHeader = "الاسم الكامل: متقدم خيالي\nالبريد الإلكتروني: fictional@example.test\nالمدينة: الرياض\nالدولة: السعودية\nالملخص المهني\n"
+        for (sentence, expectedRole) in [
+            ("أبحث عن دور في هندسة البرمجيات في الرياض", "هندسة البرمجيات"),
+            ("أبحث عن وظيفة مهندس برمجيات في الرياض", "مهندس برمجيات"),
+            ("أبحث عن وظيفة في الرياض", ""),
+            ("أبحث عن وظائف مناسبة في الرياض", "")
+        ] {
+            let details = CVProfileSuggestions(text: summaryHeader + sentence, fingerprint: sentence)
+            let profile = CVProfileReader.jobSearchProfile(from: details)
+            precondition(profile.targetRoles == expectedRole && profile.city == "الرياض", "Arabic summary role: \(sentence)")
+        }
         print("Synthetic Saudi CV parser: \(total.attempted - total.failed)/\(total.attempted) passed, \(total.failed) failed (\(total.role) role, \(total.location) location)")
+        print("Arabic named summary: 4 focused role and decoy checks passed")
         for key in groups.keys.sorted() {
             let count = groups[key, default: Counts()]
             print("\(key): \(count.attempted - count.failed)/\(count.attempted) passed, \(count.failed) failed (\(count.role) role, \(count.location) location)")

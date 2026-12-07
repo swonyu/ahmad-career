@@ -777,7 +777,8 @@ private struct NativeShortlistScreen: View {
                 let allowDefaults = !original.hasContent
                 let missing = details.availableFields(in: original, allowDefaultPreferences: allowDefaults)
                 var draft = details.applying(missing, to: original, allowDefaultPreferences: allowDefaults)
-                if imported.isPDF && !original.resumeRemoved && original.resumeName.isEmpty && original.resumeSHA256 == nil && original.resumeData == nil {
+                let applicationPDFEmpty = original.resumeName.isEmpty && original.resumeSHA256 == nil && original.resumeData == nil
+                if imported.isPDF && !original.resumeRemoved && (applicationPDFEmpty || applications.applicationPDFMatchesSearchCV) {
                     try draft.selectResume(imported.sourceBytes, filename: url.lastPathComponent)
                     if draft.cvSections.isEmpty { draft.cvSections = details.sections }
                     if let digest = draft.resumeSHA256 { draft.completeCVAutofill(for: digest) }

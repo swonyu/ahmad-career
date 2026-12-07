@@ -154,6 +154,12 @@ final class NativeApplicationsStore: ObservableObject {
     var workspaceScope: PhoneRecordScope { state.recordScope }
     var searchCVIdentifier: UUID? { state.searchCV?.id }
     var searchCVFilename: String? { state.searchCV?.filename }
+    var applicationPDFMatchesSearchCV: Bool {
+        guard let searchCV = state.searchCV, searchCV.filename.lowercased().hasSuffix(".pdf"),
+              !state.profile.resumeRemoved, let resume = state.profile.resumeData,
+              let digest = state.profile.resumeSHA256?.lowercased(), resume == searchCV.bytes else { return false }
+        return digest == ApplicationReadWire.sha256(searchCV.bytes)
+    }
     var savedCVSearch: (profile: PhoneApplicationProfile, isPartial: Bool)? {
         state.searchCV.map { ($0.searchProfile, $0.isPartial) }
     }
