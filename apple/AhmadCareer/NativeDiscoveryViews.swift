@@ -2122,9 +2122,13 @@ private struct NativeDiscoveryJobDetail: View {
                     } label: {
                         Label(l10n(externalPostingTitle), systemImage: "arrow.up.right.square")
                             .font(.headline)
+                            .foregroundStyle(NativeDesign.actionText)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    }.accessibilityIdentifier("discovery.externalPosting")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(NativeDesign.actionFill)
+                    .accessibilityIdentifier("discovery.externalPosting")
                 }
                 if let savedBookmark {
                     Label(savedStatus, systemImage: "checkmark.circle")
