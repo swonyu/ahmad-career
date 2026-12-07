@@ -159,11 +159,51 @@ import Darwin
         check(retiring.results.isEmpty && retiring.incomplete, "Releasing the navigation owner cancels its active search")
     }
 
+    func watchedSearchNavigation() {
+        let navigation = NativeCareerNavigation()
+        let search = model(ReturnService("watched-search"))
+        let source = NativeCareerNavigation.CVSource(scope: PhoneRecordScope(), id: UUID())
+        navigation.prepareCVResults(search, source: source, partialRead: false)
+        navigation.openSearchResults(.firstJob("retired-board-job"))
+        let manualStack = navigation.searchNavigationID
+        navigation.openTab(0)
+
+        let paused = navigation.openWatchedSearchForm(
+            employerBoardSearchUnavailable: CareerDiscoveryStore.publicEmployerBoardSearchUnavailable
+        )
+        check(!paused && navigation.selectedTab == 1 && navigation.searchNavigationID != manualStack
+                    && navigation.searchRevealRequest == nil,
+              "A paused notification opens ordinary Search without requesting a board query")
+        check(navigation.showsCVResults && navigation.cvJobSearch === search && navigation.cvSource == source,
+              "A paused notification restores the saved CV results after manual Search")
+
+        let withoutCV = NativeCareerNavigation()
+        let pausedWithoutCV = withoutCV.openWatchedSearchForm(
+            employerBoardSearchUnavailable: CareerDiscoveryStore.publicEmployerBoardSearchUnavailable
+        )
+        check(!pausedWithoutCV && withoutCV.selectedTab == 1 && !withoutCV.showsCVResults
+                    && withoutCV.searchRevealRequest == nil,
+              "Without a saved CV, the paused notification opens Search for the source notice")
+
+        navigation.openFollowUps()
+        check(navigation.selectedTab == 3 && navigation.savedNavigationID != nil && navigation.showsCVResults,
+              "A saved follow-up still opens Saved and preserves CV Search")
+
+        let searchStack = navigation.searchNavigationID
+        let active = navigation.openWatchedSearchForm(employerBoardSearchUnavailable: false)
+        check(active && navigation.selectedTab == 1 && navigation.searchNavigationID != searchStack
+                    && !navigation.showsCVResults,
+              "An enabled watched-search notification opens the manual Search form")
+    }
+
     func run() async throws {
-        try await completedSearch()
-        try await openAndReturnDuringFirstLoad()
-        try await replacementStillCancels()
-        try await clearingAndRetirementCancel()
+        watchedSearchNavigation()
+        if ProcessInfo.processInfo.environment["CAREER_CHECK_PAUSED_WATCH_ONLY"] != "1" {
+            try await completedSearch()
+            try await openAndReturnDuringFirstLoad()
+            try await replacementStillCancels()
+            try await clearingAndRetirementCancel()
+        }
         print("CV result return: \(assertions - failures)/\(assertions) passed; \(failures) failed")
     }
 }
