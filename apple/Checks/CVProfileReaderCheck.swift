@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import ImageIO
 import PDFKit
 import Vision
 
@@ -73,6 +74,25 @@ struct CVProfileReaderCheck {
             }
             return true
         }
+    }
+
+    static func tiffPages(_ pages: [[String]]) -> Data {
+        let output = CFDataCreateMutable(nil, 0)!
+        let destination = CGImageDestinationCreateWithData(output, "public.tiff" as CFString, pages.count, nil)!
+        for lines in pages {
+            let source: NSImage
+            if lines.isEmpty {
+                source = NSImage(size: NSSize(width: 32, height: 32), flipped: false) { rect in
+                    NSColor.white.setFill(); rect.fill(); return true
+                }
+            } else {
+                source = scanImage(lines)
+            }
+            let options = [kCGImagePropertyTIFFDictionary: [kCGImagePropertyTIFFCompression: 5]] as CFDictionary
+            CGImageDestinationAddImage(destination, source.cgImage(forProposedRect: nil, context: nil, hints: nil)!, options)
+        }
+        check(CGImageDestinationFinalize(destination), "Synthetic multi-page TIFF is valid")
+        return output as Data
     }
 
     static func scanPDF(_ lines: [String]) -> Data {
@@ -416,6 +436,10 @@ struct CVProfileReaderCheck {
     }
 
     static func main() async throws {
+        if CommandLine.arguments == [CommandLine.arguments[0], "--image-pages-only"] {
+            checkImagePages()
+            return
+        }
         if CommandLine.arguments == [CommandLine.arguments[0], "--public-links-only"] {
             checkPublicLinksAfterInlineSkills()
             return
@@ -541,6 +565,12 @@ struct CVProfileReaderCheck {
             guard let tiff = image.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
             else { throw CocoaError(.fileWriteUnknown) }
             try png.write(to: folder.appendingPathComponent("CV-Photo.png"), options: .withoutOverwriting)
+            let twoPage = tiffPages([
+                ["Full name: Ada Example", "Email: ada@example.test"],
+                ["Professional headline: Software Engineer", "City: Riyadh"]
+            ])
+            check(twoPage.count <= MobileApplicationPolicy.maximumSearchCVBytes, "The two-page TIFF fits the search CV limit")
+            try twoPage.write(to: folder.appendingPathComponent("CV-Photo-Two-Pages.tiff"), options: .withoutOverwriting)
             try Data(text.utf8).write(to: folder.appendingPathComponent("CV-Text.txt"), options: .withoutOverwriting)
             return
         }
@@ -1741,7 +1771,7 @@ struct CVProfileReaderCheck {
     }
 
     private static func checkPublicLinksAfterInlineSkills() {
-        let printed = textPDF("Full name: Ada Example\nEmail: ada@example.test\nSkills: Swift, PDFKit\nhttps://www.linkedin.com/in/ada-example\nhttps://example.com/portfolio")
+        let printed = textPDF("Full name: Ada Example\nEmail: ada@example.test\nPhone: +966 501234567\nCity: Riyadh\nProfessional headline: Software Engineer\nSkills: Swift, PDFKit\nhttps://www.linkedin.com/in/ada-example\nhttps://example.com/portfolio")
         guard case .suggestions(let value, scanned: false) = CVProfileReader.read(printed, fingerprint: "fictional-inline-skills-links") else {
             preconditionFailure("The text PDF should yield candidate suggestions")
         }
@@ -1764,5 +1794,52 @@ struct CVProfileReaderCheck {
                                             fingerprint: "fictional-skill-resource")
         check(resource.values[.website] == nil, "A lone skill resource is not a candidate website")
         print("PASS candidate links after inline Skills and body boundary")
+    }
+
+    private static func checkImagePages() {
+        let two = tiffPages([
+            ["Full name: Ada Example", "Email: ada@example.test"],
+            ["Professional headline: Software Engineer", "City: Riyadh"]
+        ])
+        check(CGImageSourceGetCount(CGImageSourceCreateWithData(two as CFData, nil)!) == 2,
+              "The fictional TIFF has two actual image frames")
+        var visited = 0
+        let scanned = CVProfileReader.photoText(two) { _ in
+            visited += 1
+            return visited == 1 ? "Full name: Ada Example\nEmail: ada@example.test"
+                : "Professional headline: Software Engineer\nCity: Riyadh"
+        }!
+        let profile = CVProfileReader.jobSearchProfile(from: CVProfileSuggestions(text: scanned.text, fingerprint: "two-frame-tiff"))
+        check(visited == 2 && profile.headline == "Software Engineer" && profile.city == "Riyadh" && !scanned.isPartial,
+              "Both TIFF frames are decoded in order and the second page can supply the role")
+        var failedVisits = 0
+        let recovered = CVProfileReader.photoText(two) { _ in
+            failedVisits += 1
+            return failedVisits == 1 ? nil : "Professional headline: Software Engineer"
+        }
+        check(failedVisits == 2 && recovered?.isPartial == true
+            && recovered?.text.contains("Software Engineer") == true,
+              "A failed first frame does not hide a later title and keeps a partial warning")
+        let one = tiffPages([["Professional headline: Accountant", "City: Jeddah"]])
+        let single = CVProfileReader.photoText(one) { _ in "Professional headline: Accountant\nCity: Jeddah" }
+        check(single?.text.contains("Accountant") == true && single?.isPartial == false,
+              "A single image frame still reads fully")
+        check(CVProfileReader.photoText(Data(), recognize: { _ in "Accountant" }) == nil,
+              "Invalid image bytes fail without a profile")
+        let oversizedText = CVProfileReader.photoText(one) { _ in String(repeating: "A", count: 5_000) }
+        check(oversizedText?.isPartial == true && oversizedText?.text.count == CVProfileReader.maximumOCRCharactersPerPage,
+              "Recognized text stays within the existing per-page character bound")
+        let capped = tiffPages([["Professional headline: Software Engineer"]]
+            + Array(repeating: [], count: 11) + [["Professional headline: Accountant"]])
+        check(capped.count <= MobileApplicationPolicy.maximumSearchCVBytes, "The 13-page TIFF fits the import byte limit")
+        var cappedVisits = 0
+        let limited = CVProfileReader.photoText(capped) { _ in
+            cappedVisits += 1
+            return cappedVisits == 1 ? "Professional headline: Software Engineer" : "Blank page"
+        }
+        check(cappedVisits == 12 && limited?.isPartial == true && limited?.text.contains("Software Engineer") == true
+            && limited?.text.contains("Accountant") == false,
+              "A 13-page image decodes at most 12 frames and marks partial coverage")
+        print("PASS real TIFF frame traversal, single frame, invalid image, and 12-page cap")
     }
 }

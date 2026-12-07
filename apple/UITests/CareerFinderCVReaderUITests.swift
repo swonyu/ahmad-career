@@ -1803,7 +1803,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     func testHomeCVSearchReadsWordPhotoAndText() throws {
         try configure("en")
         var app = try launchIsolatedGuest(cvCoverage: "result-return-redacted")
-        for (index, filename) in ["CV-Word.docx", "CV-Photo.png", "CV-Text.txt"].enumerated() {
+        for (index, filename) in ["CV-Word.docx", "CV-Photo.png", "CV-Photo-Two-Pages.tiff", "CV-Text.txt"].enumerated() {
             try chooseHomeCV(filename, replacing: index > 0, app: app)
             try requireHomeCVMatch(app)
             app.terminate()
