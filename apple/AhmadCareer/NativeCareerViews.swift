@@ -494,7 +494,7 @@ struct NativeCareerRoot: View {
             if navigation.cvSource != cvSource, let saved = applications.savedCVSearch {
                 discovery.attach(to: cvSource.scope)
                 let search = discovery.cvJobSearch(for: saved.profile)
-                if search.hasCVRole { navigation.prepareCVResults(search, source: cvSource, partialRead: saved.isPartial) }
+                navigation.prepareCVResults(search, source: cvSource, partialRead: saved.isPartial)
             }
         }
         .background {
@@ -711,7 +711,8 @@ private struct NativeShortlistScreen: View {
             let source = NativeCareerNavigation.CVSource(scope: applications.workspaceScope, id: applications.searchCVIdentifier)
             let search = navigation.cvSource == source ? navigation.cvJobSearch : nil
             let current = search ?? discovery.cvJobSearch(for: saved.profile, includeSaudiBoards: !CareerAppEnvironment.isUIAcceptance)
-            if current.hasCVRole { open(current, partialRead: saved.isPartial); return }
+            open(current, partialRead: saved.isPartial)
+            return
         }
         chooseCV()
     }
@@ -764,10 +765,10 @@ private struct NativeShortlistScreen: View {
                     return
                 }
                 let search = discovery.cvJobSearch(for: imported.searchProfile, includeSaudiBoards: !CareerAppEnvironment.isUIAcceptance)
-                guard let details = imported.suggestions, search.hasCVRole else {
+                guard let details = imported.suggestions, search.hasCVRole || details.supportsBroadJobSearch else {
                     cvSearchIssue = imported.isPartial
                         ? "Only part of this CV could be read. Choose a clearer file."
-                        : "No job title could be identified in this CV. Choose a CV that includes a job title."
+                        : "We couldn’t read this CV. Try a text-based PDF, a DOCX file, or a clearer photo."
                     return
                 }
                 guard details.matchesSavedIdentity(in: original) else {
@@ -832,6 +833,11 @@ private struct NativeStartCVPreview: View {
                 .font(.footnote)
                 .accessibilityIdentifier("home.cvPartialRead")
         }
+        if !search.hasCVRole {
+            Text(l10n("We couldn’t identify a job title in your CV."))
+                .font(.footnote)
+                .foregroundStyle(NativeDesign.muted)
+        }
         if search.isLoading || search.isAwaitingInitialSearch {
             ProgressView(l10n("Checking Saudi job listings…"))
         } else {
@@ -857,7 +863,7 @@ private struct NativeStartCVPreview: View {
                     .font(.caption)
                     .foregroundStyle(NativeDesign.muted)
             } else if !search.incomplete {
-                Text(l10n("No matching Saudi jobs from the past 30 days in the sources we checked."))
+                Text(l10n(search.emptyMessage))
                     .accessibilityIdentifier("home.cvEmpty")
             }
         }

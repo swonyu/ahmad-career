@@ -51,7 +51,9 @@ enum GatedCVReader {
     let page: DiscoveryPage
     var nextGate: PageGate?
     var nextFeedGate: PageGate?
+    var feedUnavailable = false
     var calls = 0
+    private(set) var feedTitles: [[String]] = []
     init() {
         let now = Date()
         let stamp = ISO8601DateFormatter().string(from: now)
@@ -86,6 +88,8 @@ enum GatedCVReader {
         return page
     }
     func saudiCVFeed(titles: [String]) async throws -> SaudiCVFeedPage? {
+        feedTitles.append(titles)
+        if feedUnavailable { return nil }
         let response: DiscoveryPage
         if let gate = nextFeedGate { nextFeedGate = nil; response = await gate.wait() }
         else { response = page }
@@ -133,13 +137,16 @@ enum GatedCVReader {
         """.utf8)
     }
     func pdf(_ role: String, city: String = "Riyadh") -> Data {
+        pdf(text: String(decoding: cv(role, city: city), as: UTF8.self))
+    }
+    func pdf(text: String) -> Data {
         let bytes = CFDataCreateMutable(nil, 0)!
         var box = CGRect(x: 0, y: 0, width: 612, height: 792)
         let context = CGContext(consumer: CGDataConsumer(data: bytes)!, mediaBox: &box, nil)!
         context.beginPDFPage(nil)
         context.textMatrix = .identity
         let font = CTFontCreateWithName("Helvetica" as CFString, 16, nil)
-        for (index, line) in String(decoding: cv(role, city: city), as: UTF8.self).components(separatedBy: .newlines).enumerated() {
+        for (index, line) in text.components(separatedBy: .newlines).enumerated() {
             context.textPosition = CGPoint(x: 60, y: 720 - 28 * index)
             let attributes = [NSAttributedString.Key(kCTFontAttributeName as String): font]
             CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: line, attributes: attributes)), context)
@@ -364,7 +371,81 @@ enum GatedCVReader {
         }
     }
 
+    func rolelessPDFStartsAndColdReopens() async throws {
+        let folder = root.appendingPathComponent("roleless-pdf")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent("Fictional Graduate.pdf")
+        let bytes = pdf(text: """
+        Full name: Ada Example
+        Email: ada@example.invalid
+        Education
+        Example University
+        Graduated 2026
+        """)
+        try bytes.write(to: url)
+        let input = try await CVProfileReader.importForJobSearch(at: url, locale: Locale(identifier: "en"),
+                                                                useAppleIntelligence: false)
+        try check(input.suggestions?.values[.email] == "ada@example.invalid"
+                  && input.searchProfile.targetRoles.isEmpty && input.searchProfile.headline.isEmpty,
+                  "The real parser reads the graduate CV without inventing a role")
+        let service = FixtureDiscovery()
+        let discoveryFile = folder.appendingPathComponent("discovery-v1.json")
+        let screen = HostStartScreen(applications: store(folder),
+                                     discovery: CareerDiscoveryStore(file: discoveryFile, service: service))
+        screen.pick(.success(url))
+        try await waitUntil { !screen.readingCV }
+        try check(screen.cvSearchIssue == nil && screen.applications.searchCVFilename == url.lastPathComponent
+                  && screen.navigation.selectedTab == 1,
+                  "The Start import saves the roleless CV and opens Search without another action")
+
+        func requireBroadOpenings(_ screen: HostStartScreen) async throws {
+            try await waitUntil { screen.navigation.cvJobSearch?.lastFinishedAt != nil }
+            let search = screen.navigation.cvJobSearch!
+            try check(search.matchingJobs.isEmpty && Set(search.results.map(\.job.id)) == ["headcount:sa:101", "headcount:sa:102"]
+                      && search.results.allSatisfy { $0.basis == .saudiOpening },
+                      "Only recent Saudi postings appear and every row is a broad opening")
+        }
+        try await requireBroadOpenings(screen)
+        let reopened = HostStartScreen(applications: store(folder),
+                                       discovery: CareerDiscoveryStore(file: discoveryFile, service: service))
+        reopened.coldStart()
+        try await requireBroadOpenings(reopened)
+        try check(reopened.navigation.selectedTab == 0 && reopened.navigation.cvSource?.id == screen.navigation.cvSource?.id
+                  && reopened.navigation.cvJobSearch?.previewResults.isEmpty == false
+                  && service.feedTitles == [[], []],
+                  "Cold launch loads the same saved CV with a blank title query and provides a preview on Start")
+
+        for (name, document) in [("Not a CV.pdf", pdf(text: "Invoice 724\nContact: ada@example.invalid\nPayment due within 30 days.")),
+                                 ("Unreadable.pdf", Data("not a PDF".utf8))] {
+            let rejected = folder.appendingPathComponent(name)
+            try document.write(to: rejected)
+            reopened.pick(.success(rejected))
+            try await waitUntil { !reopened.readingCV }
+            try check(reopened.cvSearchIssue != nil && reopened.applications.searchCVFilename == url.lastPathComponent
+                      && service.feedTitles == [[], []],
+                      "Invalid input keeps the prior CV and does not request discovery")
+        }
+
+        service.feedUnavailable = true
+        let offline = HostStartScreen(applications: store(folder),
+                                      discovery: CareerDiscoveryStore(file: discoveryFile, service: service))
+        offline.coldStart()
+        try await waitUntil { offline.navigation.cvJobSearch?.lastFinishedAt != nil }
+        let failedSearch = offline.navigation.cvJobSearch!
+        try check(failedSearch.incomplete && failedSearch.coverageWarning == "No job source could be checked."
+                  && failedSearch.results.isEmpty,
+                  "An unavailable feed shows missing coverage on cold launch")
+        service.feedUnavailable = false
+        await failedSearch.refreshWhenDue(after: 0)
+        try await requireBroadOpenings(offline)
+        try check(!failedSearch.incomplete && service.feedTitles == [[], [], [], []],
+                  "A due automatic retry recovers the roleless search without a tap")
+        scenarios += 1
+        print("PASS roleless PDF: automatic import, Saudi broad openings, cold launch, invalid file rejection and retry")
+    }
+
     func run() async throws {
+        try await rolelessPDFStartsAndColdReopens()
         try await workspaceReplacement(lateFailure: false)
         try await workspaceReplacement(lateFailure: true)
         try await cancelAndReplaceDuringSearch()

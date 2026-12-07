@@ -741,6 +741,15 @@ struct CVProfileSuggestions {
     let sections: [CVProfileSection]
     private let appleLocationLines: Set<String>
 
+    var supportsBroadJobSearch: Bool {
+        guard values[.firstName] != nil || values[.email] != nil else { return false }
+        return sections.contains {
+            let title = Self.heading($0.title)
+            return Self.educationHeadings.contains(title) || Self.intentHistoryHeadings.contains(title)
+                || Self.skillsHeadings.contains(title)
+        }
+    }
+
     init(text: String, fingerprint: String, headerLinks: [Int: [String]] = [:]) {
         self.fingerprint = fingerprint
         let originalLines = text.components(separatedBy: .newlines)

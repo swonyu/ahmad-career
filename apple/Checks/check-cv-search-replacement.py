@@ -53,6 +53,8 @@ changed = block(shortlist, observer)
 if not changed.lstrip().startswith("_ in"):
     raise ValueError("Unexpected workspace observer closure")
 changed = changed.lstrip()[len("_ in"):]
+cold_task = block(root, ".task(id: scenePhase == .active ? cvSource : nil)")
+cv_source = re.search(r"(?m)^ +let cvSource = .*", root).group().strip()
 root_changed = block(root, ".onChange(of: applications.workspaceScope)").replace("$0", "target")
 state = "\n".join("    var " + item for item in re.findall(r"@State private var (?!sheet\b)([^\n]+)", shortlist))
 pending = "cvReadTask" if "var cvReadTask:" in state else "nil"
@@ -69,6 +71,7 @@ enum CareerAppEnvironment { static let isUIAcceptance = true }
     func clearOpenedAlert() {}
 }
 struct FixtureLocale { let locale = Locale(identifier: "en") }
+enum FixtureScenePhase { case active }
 
 @MainActor final class NativeCareerNavigation: ObservableObject { __NAVIGATION__ }
 
@@ -89,6 +92,10 @@ __STATE__
         choosingCV = false // Files dismisses before its completion callback.
         findJobs(result)
     }
+    func coldStart(scenePhase: FixtureScenePhase = .active) {
+        __CV_SOURCE__
+        __COLD_TASK__
+    }
     func workspaceChanged() {
         __CHANGED__
         let target = applications.workspaceScope
@@ -99,6 +106,7 @@ __HOOKS__
 """
 for key, value in {
     "__NAVIGATION__": navigation, "__STATE__": state, "__PENDING__": pending,
+    "__CV_SOURCE__": cv_source, "__COLD_TASK__": cold_task,
     "__CHANGED__": changed, "__ROOT_CHANGED__": root_changed, "__HOOKS__": hooks,
 }.items():
     glue = glue.replace(key, value)

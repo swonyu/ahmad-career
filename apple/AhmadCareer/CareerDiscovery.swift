@@ -1724,7 +1724,11 @@ final class CVJobSearch: ObservableObject {
     var hasCVRole: Bool { !targets.isEmpty }
     // Navigation exposes the search before its start task runs.
     // An interrupted attempt has coverage gaps and must keep its recovery state.
-    var isAwaitingInitialSearch: Bool { hasCVRole && !started && !incomplete }
+    var isAwaitingInitialSearch: Bool { !started && !incomplete }
+    var emptyMessage: String {
+        hasCVRole ? "No matching Saudi jobs from the past 30 days in the sources we checked."
+            : "No jobs found from the sources checked so far."
+    }
     var incomplete: Bool { !coverageGaps.isEmpty }
     var coverageWarning: String? {
         guard incomplete else { return nil }
