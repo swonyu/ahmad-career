@@ -416,6 +416,10 @@ struct CVProfileReaderCheck {
     }
 
     static func main() async throws {
+        if CommandLine.arguments == [CommandLine.arguments[0], "--public-links-only"] {
+            checkPublicLinksAfterInlineSkills()
+            return
+        }
         if CommandLine.arguments == [CommandLine.arguments[0], "--ordinary-cv-occupations-only"] {
             await checkOrdinaryCVOccupations()
             return
@@ -1734,5 +1738,31 @@ struct CVProfileReaderCheck {
         default: preconditionFailure("Arabic scan-only PDF did not reach Vision review")
         }
         print("CV PDF text, on-device scan, language support, replacement, cancel, stale and existing-field checks passed")
+    }
+
+    private static func checkPublicLinksAfterInlineSkills() {
+        let printed = textPDF("Full name: Ada Example\nEmail: ada@example.test\nSkills: Swift, PDFKit\nhttps://www.linkedin.com/in/ada-example\nhttps://example.com/portfolio")
+        guard case .suggestions(let value, scanned: false) = CVProfileReader.read(printed, fingerprint: "fictional-inline-skills-links") else {
+            preconditionFailure("The text PDF should yield candidate suggestions")
+        }
+        check(value.values[.linkedin] == "https://www.linkedin.com/in/ada-example"
+            && value.values[.website] == "https://example.com/portfolio",
+              "Adjacent candidate links after inline Skills survive PDF text extraction")
+        let body = CVProfileSuggestions(text: """
+            Full name: Ada Example
+            Email: ada@example.test
+            Skills: Swift
+            https://www.linkedin.com/in/ada-example
+            https://example.com/portfolio
+            Summary    Worked for Example Group.
+            https://www.linkedin.com/in/referee-example
+            https://example.com/company
+            """, fingerprint: "fictional-skill-link-boundary")
+        check(body.values[.linkedin] == value.values[.linkedin] && body.values[.website] == value.values[.website],
+              "Body links after Summary cannot replace the candidate links")
+        let resource = CVProfileSuggestions(text: "Full name: Ada Example\nEmail: ada@example.test\nSkills: Swift\nhttps://example.com/portfolio",
+                                            fingerprint: "fictional-skill-resource")
+        check(resource.values[.website] == nil, "A lone skill resource is not a candidate website")
+        print("PASS candidate links after inline Skills and body boundary")
     }
 }

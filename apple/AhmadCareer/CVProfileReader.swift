@@ -733,7 +733,18 @@ struct CVProfileSuggestions {
             return !headerBoundaries.contains(title) && !Self.skillsHeadings.contains(title)
                 && !Self.intentHistoryHeadings.contains(title) && !title.hasSuffix(" experience")
         }.prefix(12))
-        let headerText = header.joined(separator: "\n")
+        let afterHeader = Array(lines.dropFirst(header.count))
+        let inlineSkills = afterHeader.first.flatMap { Self.sectionTitle(in: $0, index: header.count) }
+        let adjacentLinks = inlineSkills.flatMap { section -> [String]? in
+            guard header.count < 12, section.firstLine != nil,
+                  Self.skillsHeadings.contains(Self.heading(section.title)) else { return nil }
+            return Array(afterHeader.dropFirst().prefix(min(2, 12 - header.count)).prefix {
+                $0.range(of: #"^https://[^\s]+$"#, options: .regularExpression) != nil
+            })
+        } ?? []
+        let contactLinks = adjacentLinks.contains(where: { MobileApplicationPolicy.linkedInProfileURL($0) != nil })
+            ? adjacentLinks : []
+        let headerText = (header + contactLinks).joined(separator: "\n")
         let contactHeader = Self.contactSegments(header)
         let laterContact = Self.explicitContactSegments(in: parsedSections)
         let labeledContact = contactHeader + laterContact
