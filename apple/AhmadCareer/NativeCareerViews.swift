@@ -154,6 +154,11 @@ final class NativeCareerNavigation: ObservableObject {
         searchNavigationID = UUID()
         openTab(1)
     }
+    func openWatchedSearchForm(employerBoardSearchUnavailable: Bool) -> Bool {
+        guard !employerBoardSearchUnavailable else { return false }
+        openSearchForm()
+        return true
+    }
     func prepareCVResults(_ search: CVJobSearch, source: CVSource?, partialRead: Bool) {
         guard cvJobSearch !== search || cvSource != source else { return }
         cvSearchTask?.cancel()
@@ -310,10 +315,10 @@ struct NativeCareerRoot: View {
             navigation.openFollowUps()
         case .watchedSearch:
             notificationRoutes.identifier = nil
-            navigation.openSearchForm()
-            if !CareerDiscoveryStore.publicEmployerBoardSearchUnavailable {
-                Task { await searchAlerts.openWatchedSearch(in: discovery, notificationID: id) }
-            }
+            guard navigation.openWatchedSearchForm(
+                employerBoardSearchUnavailable: CareerDiscoveryStore.publicEmployerBoardSearchUnavailable
+            ) else { return }
+            Task { await searchAlerts.openWatchedSearch(in: discovery, notificationID: id) }
         case .waitingForWatch:
             break
         case .none:
