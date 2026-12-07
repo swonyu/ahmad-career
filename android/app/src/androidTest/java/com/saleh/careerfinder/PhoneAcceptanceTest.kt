@@ -40,7 +40,7 @@ class PhoneAcceptanceTest {
     }
 
     @Test fun blankWorkspace_hasHonestEmptyState_andConnectionRequirement() {
-        val searchHeading = hasText(strings("Search jobs")) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+        val searchHeading = hasText(strings("Job search options")) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
         compose.onNodeWithTag("discovery-list").performScrollToNode(searchHeading)
         compose.onNode(searchHeading).assertIsDisplayed()
         compose.onNodeWithTag("jobs-saved-tab").performClick()

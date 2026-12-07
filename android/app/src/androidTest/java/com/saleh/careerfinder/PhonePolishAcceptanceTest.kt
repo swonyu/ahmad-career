@@ -53,7 +53,7 @@ class PhonePolishAcceptanceTest {
     private val owner = ViewModelStore()
     private lateinit var strings: CareerStrings
     private lateinit var model: CareerViewModel
-    private lateinit var discovery: DiscoveryPage
+    private var discoveryRequests = 0
 
     private fun closeSoftKeyboard() {
         compose.runOnIdle {
@@ -89,11 +89,15 @@ class PhonePolishAcceptanceTest {
     }
 
     @Before fun showPhone() {
-        val text = InstrumentationRegistry.getInstrumentation().context.assets.open("discovery-search-v1.json").bufferedReader().use { it.readText() }
-        discovery = DiscoveryCodec.page(JSONObject(text))
         val publicService = object : DiscoveryService {
-            override suspend fun sources() = DiscoveryCatalog(emptyList(), emptyList(), 4, "Synthetic fixture")
-            override suspend fun search(filters: DiscoveryFilters, cursor: String?) = discovery
+            override suspend fun sources(): DiscoveryCatalog {
+                discoveryRequests++
+                error("This phone-only flow must not load discovery sources")
+            }
+            override suspend fun search(filters: DiscoveryFilters, cursor: String?): DiscoveryPage {
+                discoveryRequests++
+                error("This phone-only flow must not search employer boards")
+            }
         }
         compose.activityRule.scenario.onActivity { activity ->
             strings = phoneAcceptanceStrings(activity)
@@ -105,31 +109,25 @@ class PhonePolishAcceptanceTest {
     }
     @After fun clearPhone() { compose.runOnIdle { owner.clear() } }
 
-    @Test fun firstSearchShowsLanguageAndEmptyBoardRecoveryKeepsSelection() {
-        compose.onNodeWithTag("discovery-language").assertIsDisplayed().performClick()
+    @Test fun firstDiscoverKeepsLanguageVisibleInSettingsAndOffersSavedRecovery() {
+        compose.onNodeWithTag("open-settings").performClick()
         compose.onNodeWithTag("settings-list").performScrollToNode(hasTestTag("language-en"))
         compose.onNodeWithTag("language-en").assertIsDisplayed()
         compose.onNodeWithTag("navigation-jobs").revealNavigationTab().performClick()
-
-        compose.runOnIdle {
-            discovery = discovery.copy(status = "complete", jobs = emptyList(), totalMatches = 0)
-            model.discovery.editFilters { it.copy(sources = listOf("greenhouse:example-board")) }
-        }
-        val search = hasText(strings("Search jobs")) and hasClickAction()
-        compose.onNodeWithTag("discovery-list").performScrollToNode(search)
-        compose.onNode(search).performClick()
-        compose.waitUntil(5_000) { model.discovery.state.value.status == "complete" && !model.discovery.state.value.loading }
-        val selectedBefore = model.discovery.state.value.filters.sources
-        assertEquals(listOf("greenhouse:example-board"), selectedBefore)
-        compose.onNodeWithTag("discovery-list").performScrollToNode(hasText(strings("No matching jobs in these boards.")))
-        compose.onNodeWithTag("discovery-list").performScrollToNode(hasText(strings("Choose employer boards")) and hasClickAction())
-        compose.onNodeWithText(strings("Choose employer boards")).performClick()
-        compose.onNodeWithTag("discovery-sources").assertIsDisplayed()
-        compose.onNodeWithContentDescription(strings("Close ") + strings("Choose employer boards")).performClick()
-        assertEquals(selectedBefore, model.discovery.state.value.filters.sources)
-        compose.onNodeWithTag("discovery-list").performScrollToNode(hasTestTag("discovery-board-greenhouse:example-board"))
-        compose.onNodeWithTag("discovery-board-greenhouse:example-board").assertIsDisplayed()
+        openSavedFromDiscover()
+        val addLink = hasText(strings("Add a job link")) and hasClickAction()
+        compose.onNodeWithTag("jobs-list").performScrollToNode(addLink)
+        assertFullyVisible(compose.onNode(addLink))
+        assertEquals(0, discoveryRequests)
         assertEquals(0, service.requests)
+    }
+
+    private fun openSavedFromDiscover() {
+        val openSaved = hasText(strings("Open Saved")) and hasClickAction()
+        compose.onNodeWithTag("discovery-list").performScrollToNode(openSaved)
+        val savedAction = compose.onNode(openSaved)
+        assertFullyVisible(savedAction)
+        savedAction.performTouchInput { click() }
     }
 
     @Test fun profileEssentials_andCountrySelection_preserveSingleNamesAndCancelledChoices() {
@@ -209,22 +207,33 @@ class PhonePolishAcceptanceTest {
         assertEquals(0, service.requests)
     }
 
-    @Test fun discoveredRole_savesPrivately_andManualApplicationRemainsSelfReported() {
-        val job = discovery.jobs.first()
-        val searchAction = hasText(strings("Search jobs")) and hasClickAction()
-        compose.onNodeWithTag("discovery-list").performScrollToNode(searchAction)
-        compose.onNode(searchAction).performClick()
-        compose.waitUntil(5_000) { model.discovery.state.value.jobs.size == 2 && !model.discovery.state.value.loading }
-        compose.onNodeWithTag("discovery-list").performScrollToNode(hasContentDescription(strings.format("Save {0} at {1}", listOf(job.title, job.company))))
-        compose.onNodeWithContentDescription(strings.format("Save {0} at {1}", listOf(job.title, job.company))).performClick()
+    @Test fun manuallyAddedLink_savesPrivately_andManualApplicationRemainsSelfReported() {
+        openSavedFromDiscover()
+        val addLink = hasText(strings("Add a job link")) and hasClickAction()
+        compose.onNodeWithTag("jobs-list").performScrollToNode(addLink)
+        compose.onNode(addLink).performClick()
+        val editor = compose.onNodeWithTag("opportunity-editor")
+        val url = "https://example.invalid/planning-role"
+        val title = "Planning role"
+        val company = "Fixture employer"
+        for ((label, value) in listOf("Employer job link" to url, "Role title" to title, "Employer" to company)) {
+            val field = hasText(strings(label)) and hasSetTextAction()
+            editor.performScrollToNode(field)
+            compose.onNode(field).performTextInput(value)
+            closeSoftKeyboard()
+        }
+        val saveLink = hasText(strings("Save opportunity")) and hasClickAction()
+        editor.performScrollToNode(saveLink)
+        compose.onNode(saveLink).assertIsEnabled().performClick()
         compose.waitUntil(5_000) { model.state.value.jobs.size == 1 && !model.state.value.busy }
         val saved = model.state.value.jobs.single()
-        assertEquals(job.url, saved.url)
+        assertEquals(url, saved.url)
+        assertEquals(title, saved.title)
+        assertEquals(company, saved.company)
         assertEquals("", saved.country)
         assertTrue(saved.localOnly)
-        compose.onNodeWithTag("jobs-saved-tab").performClick()
-        compose.onNodeWithTag("jobs-list").performScrollToNode(hasContentDescription(strings("Application record for ${job.title} at ${job.company}")))
-        compose.onNodeWithContentDescription(strings("Application record for ${job.title} at ${job.company}")).performClick()
+        compose.onNodeWithTag("jobs-list").performScrollToNode(hasContentDescription(strings("Application record for ${saved.title} at ${saved.company}")))
+        compose.onNodeWithContentDescription(strings("Application record for ${saved.title} at ${saved.company}")).performClick()
         compose.onNodeWithTag("application-record-editor").performScrollToNode(hasContentDescription(strings.format("Application stage: {0}", listOf(strings("Applied")))))
         compose.onNodeWithContentDescription(strings.format("Application stage: {0}", listOf(strings("Applied")))).performScrollTo().performClick()
         compose.runOnIdle { assertEquals("Applied stage must be selected before saving", ApplicationStage.APPLIED, model.state.value.applicationRecordEditor?.draft?.stage) }
@@ -233,6 +242,7 @@ class PhonePolishAcceptanceTest {
         compose.onNodeWithTag("jobs-list").performScrollToNode(hasText(strings("Applied elsewhere · self-reported")))
         compose.onNodeWithText(strings("Applied elsewhere · self-reported")).assertIsDisplayed()
         assertTrue(model.state.value.receipts.isEmpty())
+        assertEquals(0, discoveryRequests)
         assertEquals(0, service.requests)
         assertTrue(store.read("workspace-unpaired")!!.getJSONArray("manualApplied").strings().contains(saved.id))
     }
