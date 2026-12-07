@@ -155,7 +155,13 @@ final class NativeCareerNavigation: ObservableObject {
         openTab(1)
     }
     func openWatchedSearchForm(employerBoardSearchUnavailable: Bool) -> Bool {
-        guard !employerBoardSearchUnavailable else { return false }
+        if employerBoardSearchUnavailable {
+            prefersManualSearch = false
+            searchRevealRequest = nil
+            searchNavigationID = UUID()
+            openTab(1)
+            return false
+        }
         openSearchForm()
         return true
     }

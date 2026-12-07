@@ -164,21 +164,32 @@ import Darwin
         let search = model(ReturnService("watched-search"))
         let source = NativeCareerNavigation.CVSource(scope: PhoneRecordScope(), id: UUID())
         navigation.prepareCVResults(search, source: source, partialRead: false)
-        let searchStack = navigation.searchNavigationID
+        navigation.openSearchResults(.firstJob("retired-board-job"))
+        let manualStack = navigation.searchNavigationID
+        navigation.openTab(0)
 
         let paused = navigation.openWatchedSearchForm(
             employerBoardSearchUnavailable: CareerDiscoveryStore.publicEmployerBoardSearchUnavailable
         )
-        check(!paused && navigation.selectedTab == 0 && navigation.searchNavigationID == searchStack,
-              "A paused watched-search notification keeps Start and the existing Search stack")
-        navigation.openTab(1)
+        check(!paused && navigation.selectedTab == 1 && navigation.searchNavigationID != manualStack
+                    && navigation.searchRevealRequest == nil,
+              "A paused notification opens ordinary Search without requesting a board query")
         check(navigation.showsCVResults && navigation.cvJobSearch === search && navigation.cvSource == source,
-              "Ordinary Search still shows the saved CV search after a paused notification")
+              "A paused notification restores the saved CV results after manual Search")
+
+        let withoutCV = NativeCareerNavigation()
+        let pausedWithoutCV = withoutCV.openWatchedSearchForm(
+            employerBoardSearchUnavailable: CareerDiscoveryStore.publicEmployerBoardSearchUnavailable
+        )
+        check(!pausedWithoutCV && withoutCV.selectedTab == 1 && !withoutCV.showsCVResults
+                    && withoutCV.searchRevealRequest == nil,
+              "Without a saved CV, the paused notification opens Search for the source notice")
 
         navigation.openFollowUps()
         check(navigation.selectedTab == 3 && navigation.savedNavigationID != nil && navigation.showsCVResults,
               "A saved follow-up still opens Saved and preserves CV Search")
 
+        let searchStack = navigation.searchNavigationID
         let active = navigation.openWatchedSearchForm(employerBoardSearchUnavailable: false)
         check(active && navigation.selectedTab == 1 && navigation.searchNavigationID != searchStack
                     && !navigation.showsCVResults,
