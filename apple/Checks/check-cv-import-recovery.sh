@@ -2,7 +2,7 @@
 set -euo pipefail
 apple_root="$(cd "$(dirname "$0")/.." && pwd)"
 scratch="$(mktemp -d "${TMPDIR:-/tmp}/career-cv-recovery.XXXXXX")"
-trap 'rm -rf "$scratch"' EXIT
+trap 'rm -r "$scratch"' EXIT
 
 # Expose the iOS reader on the host without altering a production method body.
 reader="$apple_root/AhmadCareer/CVProfileReader.swift"
