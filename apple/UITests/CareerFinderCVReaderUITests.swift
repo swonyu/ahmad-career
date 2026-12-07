@@ -1283,7 +1283,17 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     }
 
     private func exerciseCVFilterSheet(contentSize: String) throws {
-        let app = try launchIsolatedGuest(cvCoverage: "1", contentSize: contentSize)
+        let government = licensedRow("fixture-government", title: "Software Engineer, Public Services",
+                                     url: "https://careers.zatca.gov.sa/job/Fictional-role/123/",
+                                     city: "Riyadh, Saudi Arabia")
+        let privateRiyadh = licensedRow("fixture-private", title: "Software Engineer",
+                                       url: "https://efan.fa.em3.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/123",
+                                       city: "Riyadh, Saudi Arabia")
+        let privateJeddah = licensedRow("fixture-jeddah", title: "Software Engineer",
+                                       url: "https://efan.fa.em3.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/124",
+                                       city: "Jeddah, Saudi Arabia")
+        let app = try launchIsolatedGuest(licensedRows: [government, privateRiyadh, privateJeddah],
+                                         contentSize: contentSize)
         defer { app.terminate() }
         try tab("Start", "البداية", app: app)
         try tap(app.buttons["home.addCV"], app: app)
@@ -1299,10 +1309,10 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         let cityJeddah = app.buttons["cvResults.city.Jeddah"]
         let privateJob = app.buttons["discovery.job.headcount:sa:fixture-private"]
         let governmentJob = app.buttons["discovery.job.headcount:sa:fixture-government"]
-        let jeddahJob = app.buttons["discovery.job.fixture-engineer"]
+        let jeddahJob = app.buttons["discovery.job.headcount:sa:fixture-jeddah"]
         let selected = localized("Selected", "محدد")
         try wait("Import opens Saudi CV results without another search action", app: app, timeout: 35) {
-            search.isSelected && filters.exists && jeddahJob.exists
+            search.isSelected && filters.exists && item("cvResults.list", app: app).exists
         }
 
         try openCVFilters(from: filters, app: app)
