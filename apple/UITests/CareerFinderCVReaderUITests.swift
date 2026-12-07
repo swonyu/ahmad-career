@@ -949,13 +949,16 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
 
             try tab("Search", "البحث", app: app)
             let sourceScope = item("discovery.sourceScope", app: app)
-            try wait("The Search tab explains why manual board search is unavailable", app: app) {
+            let addFromSearch = app.buttons["discovery.addCV"]
+            try wait("Search offers the CV import while manual board search is unavailable", app: app) {
                 sourceScope.exists && sourceScope.label.contains("Headcount Labs")
+                    && addFromSearch.exists
+                    && addFromSearch.label == localized("Find jobs from my CV", "ابحث عن وظائف بسيرتي الذاتية")
                     && !app.buttons["discovery.search"].exists && !app.buttons["discovery.chooseBoards"].exists
                     && !app.textFields["discovery.keywords"].exists
             }
-            try tap(app.buttons[localized("Back to Start", "العودة إلى البداية")], app: app)
-            try chooseHomeCV("CV-Reader-Realistic.pdf", app: app)
+            try tap(addFromSearch, app: app)
+            try chooseFileInFiles("CV-Reader-Realistic.pdf", app: app)
             let id = "headcount:sa:fixture-return-01"
             try requireHomeCVMatch(app, jobID: id)
             try checkCVResultsTitle(app)
@@ -1719,7 +1722,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                 notice.exists && notice.label.contains(localized("search is unavailable", "غير متاح"))
                     && !item("discovery.search", app: app).exists
             }
-            try tap(app.buttons[localized("Back to Start", "العودة إلى البداية")], app: app)
+            try tab("Start", "البداية", app: app)
             for filename in ["CV-Home-Role-On-Page-13.pdf", "CV-Home-Blank.pdf"] {
                 try chooseHomeCV(filename, app: app)
                 let issue = app.staticTexts["home.cvSearchIssue"]

@@ -117,6 +117,7 @@ final class NativeCareerNavigation: ObservableObject {
     @Published private(set) var cvJobSearch: CVJobSearch?
     private(set) var cvReadWasPartial = false
     private var cvSearchTask: Task<Void, Never>?
+    private var requestedCVAction = false
 
     deinit { cvSearchTask?.cancel() }
 
@@ -124,6 +125,15 @@ final class NativeCareerNavigation: ObservableObject {
     func openTab(_ tab: Int) {
         showingSettings = false
         selectedTab = tab
+    }
+    func requestCVAction() {
+        requestedCVAction = true
+        openTab(0)
+    }
+    func takeRequestedCVAction() -> Bool {
+        guard requestedCVAction else { return false }
+        requestedCVAction = false
+        return true
     }
     func openSearchForm() {
         clearCVResults()
@@ -507,12 +517,7 @@ private struct NativeShortlistScreen: View {
                         .foregroundStyle(NativeDesign.muted)
                         .fixedSize(horizontal: false, vertical: true)
                     Button {
-                        cvSearchIssue = nil
-                        if let saved = applications.savedCVSearch {
-                            let search = discovery.cvJobSearch(for: saved.profile, includeSaudiBoards: !CareerAppEnvironment.isUIAcceptance)
-                            if search.hasCVRole { open(search, partialRead: saved.isPartial); return }
-                        }
-                        chooseCV()
+                        findJobsFromCV()
                     } label: {
                         Label(l10n("Find jobs from my CV"), systemImage: "doc.badge.plus")
                             .font(.headline)
@@ -598,6 +603,10 @@ private struct NativeShortlistScreen: View {
         .navigationTitle(l10n("Career Finder"))
         .navigationBarTitleDisplayMode(.inline)
         .fileImporter(isPresented: $choosingCV, allowedContentTypes: CVProfileReader.searchFileTypes, onCompletion: findJobs)
+        .onAppear(perform: takeRequestedCVAction)
+        .onChange(of: navigation.selectedTab) { tab in
+            if tab == 0 { takeRequestedCVAction() }
+        }
         .onChange(of: applications.workspaceActionContext.connection) { _ in
             cancelCVRead()
             cvSearchIssue = nil
@@ -637,6 +646,19 @@ private struct NativeShortlistScreen: View {
     private func chooseCV() {
         pickerWorkspace = applications.workspaceActionContext
         choosingCV = true
+    }
+
+    private func findJobsFromCV() {
+        cvSearchIssue = nil
+        if let saved = applications.savedCVSearch {
+            let search = discovery.cvJobSearch(for: saved.profile, includeSaudiBoards: !CareerAppEnvironment.isUIAcceptance)
+            if search.hasCVRole { open(search, partialRead: saved.isPartial); return }
+        }
+        chooseCV()
+    }
+
+    private func takeRequestedCVAction() {
+        if navigation.takeRequestedCVAction() { findJobsFromCV() }
     }
 
     private func findJobs(_ selection: Result<URL, Error>) {

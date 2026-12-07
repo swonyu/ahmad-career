@@ -925,9 +925,10 @@ struct NativeDiscoveryScreen: View {
                         .font(.footnote)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("discovery.sourceScope")
-                    Button { navigation.openTab(0) } label: {
-                        Label(l10n("Back to Start"), systemImage: "house")
+                    Button { navigation.requestCVAction() } label: {
+                        Label(l10n("Find jobs from my CV"), systemImage: "doc.badge.plus")
                     }
+                    .accessibilityIdentifier("discovery.addCV")
                     Button { navigation.openSaved() } label: {
                         Label(l10n("Open Saved"), systemImage: "bookmark")
                     }
