@@ -1669,6 +1669,7 @@ final class CVJobSearch: ObservableObject {
     private var coverage: [QueryCoverage] = []
     private var nextPages: [Request] = []
     private var checkedCurrentSource = false
+    private static let maximumLicensedSearchTitles = 6
     static let postingWindowDays = 30
 
     init(profile: PhoneApplicationProfile, service: any CareerDiscoveryServing, includeSaudiBoards: Bool = false,
@@ -1677,8 +1678,8 @@ final class CVJobSearch: ObservableObject {
         var seen = Set<[String]>()
         targets = ([primary] + profile.targetRoleShortcuts).filter { title in
             let words = Self.aliasWords(Self.words(title))
-            return title.count <= 120 && !words.isEmpty && seen.insert(words).inserted
-        }.prefix(2).map { RoleTarget($0) }
+            return title.utf16.count <= 120 && !words.isEmpty && seen.insert(words).inserted
+        }.prefix(Self.maximumLicensedSearchTitles).map { RoleTarget($0) }
         let healthcareTracks = targets.map { Set($0.occupation) }.filter(Self.hasHealthcareContext)
         healthcareOperationsTarget = healthcareTracks.contains {
             !$0.isDisjoint(with: Self.operationWords) && $0.isDisjoint(with: Self.supplyWords)
@@ -1932,7 +1933,6 @@ final class CVJobSearch: ObservableObject {
         let healthcareTarget = healthcareOperationsTarget || healthcareSupplyTarget
         let targetTerms = Set(targets.flatMap(\.occupation))
         let seeksGenericTraining = !targetTerms.isDisjoint(with: Self.trainingWords)
-        let seeksCommercialRole = !targetTerms.isDisjoint(with: Self.nonOperationalWords)
         var rows: [String: Result] = [:]
         var rowForURL: [SourcePostingKey: String] = [:], rowForJob: [String: String] = [:]
         for result in results {
@@ -1949,16 +1949,21 @@ final class CVJobSearch: ObservableObject {
             let terms = Set(title)
             let healthcare = healthcareTarget && isHealthcareJob(job, title: terms)
             let posting = Self.trainingTitle(title)
+            let requiresCommercialMatch = (healthcare || healthcareSupplyTarget)
+                && !terms.isDisjoint(with: Self.nonOperationalWords)
             let eligible = targets.filter { $0.program == posting.program }
             let fallbackTargets = eligible.filter {
                 !$0.hasConflictingContext(posting.occupation, rawTitle: job.title)
             }
             if posting.program == nil && !seeksGenericTraining && !terms.isDisjoint(with: Self.trainingWords) { continue }
-            if (healthcare || healthcareSupplyTarget) && !seeksCommercialRole &&
-                !terms.isDisjoint(with: Self.nonOperationalWords) { continue }
+            let directTargets = requiresCommercialMatch
+                ? eligible.filter { !Self.nonOperationalWords.isDisjoint(with: $0.occupation) }
+                : eligible
             let basis: MatchBasis
-            if let match = eligible.lazy.compactMap({ $0.match(posting.occupation, rawTitle: job.title) }).first {
+            if let match = directTargets.lazy.compactMap({ $0.match(posting.occupation, rawTitle: job.title) }).first {
                 basis = match
+            } else if requiresCommercialMatch {
+                continue
             } else if healthcare, let function = healthcareFunction(terms, targets: fallbackTargets) {
                 basis = function
             } else if !hasCVRole {
@@ -2072,7 +2077,7 @@ final class CVJobSearch: ObservableObject {
         var seen = Set<String>()
         return Array((targets.map(\.label) + targets.flatMap(\.feedTerms) + related).filter {
             !$0.isEmpty && $0.utf16.count <= 120 && seen.insert(Self.words($0).joined(separator: " ")).inserted
-        }.prefix(6))
+        }.prefix(Self.maximumLicensedSearchTitles))
     }
 
     private func relatedRole(_ title: [String], sourceID: String, healthcareEmployer: Bool, family: RoleFamily?) -> Bool {
