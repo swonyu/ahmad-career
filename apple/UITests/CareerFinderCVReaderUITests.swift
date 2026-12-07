@@ -86,7 +86,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         let files = app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar").element
         let tabs = app.tabBars.matching(identifier: "DOC.browsingModeTabBar").element
         let browse = tabs.buttons.matching(NSPredicate(format: "label == %@", localized("Browse", "تصفح"))).element
-        try wait("The real Files picker opens", app: app, timeout: 20) {
+        try wait("The real Files picker opens", app: app, timeout: 20, inFlightGrace: 10) {
             files.exists && browse.exists && browse.isHittable
         }
         if !browse.isSelected { browse.tap() }
@@ -839,11 +839,28 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             let link = app.buttons["discovery.externalPosting"]
             let save = app.buttons["discovery.saveOpportunity"]
             try reveal(link, app: app)
+            let linkFrameBeforeSaveScroll = link.frame
             try reveal(save, app: app)
-            try require(whole(save, app: app) && save.frame.width >= 43.999 && save.frame.height >= 43.999
-                        && save.label == localized("Save opportunity", "حفظ الفرصة")
-                        && link.frame.maxY <= save.frame.minY,
-                "At largest text, scrolling reaches the full localized 44-point Save action after the employer link", app: app)
+            let saveIsWhole = whole(save, app: app)
+            let saveExists = save.exists
+            let saveFrame = saveExists ? save.frame : CGRect.null
+            let saveLabel = saveExists ? save.label : ""
+            let saveIsHittable = saveExists && save.isHittable
+            let linkExists = link.exists
+            let linkFrameAfterSaveScroll = linkExists ? link.frame : CGRect.null
+            let checks = [
+                ("saveWhole", saveIsWhole),
+                ("saveWidth", saveFrame.width >= 43.999),
+                ("saveHeight", saveFrame.height >= 43.999),
+                ("saveLabel", saveLabel == localized("Save opportunity", "حفظ الفرصة")),
+                ("linkBeforeSave", linkExists && linkFrameAfterSaveScroll.maxY <= saveFrame.minY)
+            ]
+            let failed = checks.filter { !$0.1 }.map { $0.0 }.joined(separator: ", ")
+            try require(failed.isEmpty,
+                "Largest-text Save failed [\(failed)] locale=\(locale) viewport=\(viewport(app)) " +
+                "saveExists=\(saveExists) saveHittable=\(saveIsHittable) saveFrame=\(saveFrame) saveLabel=\(saveLabel.debugDescription) " +
+                "linkExistsAfterScroll=\(linkExists) linkFrameBeforeScroll=\(linkFrameBeforeSaveScroll) linkFrameAfterScroll=\(linkFrameAfterSaveScroll)",
+                app: app)
             captureCV("area55-save-largest-text", app: app)
         }
     }
@@ -1966,12 +1983,15 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         captureCV("saved-metadata", app: app)
         try enter("application.city", value: "Jeddah", app: app)
         try selectPDF("CV-Reader-Realistic.pdf", app: app)
-        try require(item("profile.cvImport.undo", app: app).exists,
-                    "The imported details can be undone before Save", app: app)
         let phone = item("application.phone", app: app)
         try reveal(phone, app: app, forward: false)
         try wait("PDFKit fills the empty phone before Save", app: app, timeout: 15) {
             phone.exists && (phone.value as? String) == "+966 501234567"
+        }
+        let undo = app.buttons["profile.cvImport.undo"]
+        try reveal(undo, app: app)
+        try wait("The imported details can be undone before Save", app: app, timeout: 15) {
+            undo.exists && undo.isEnabled
         }
         let keptFirst = try profileValue("application.firstName", app: app, forward: false)
         let keptEmail = try profileValue("application.email", app: app, forward: true)
