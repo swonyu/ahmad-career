@@ -264,6 +264,15 @@ struct NativeCVJobResults: View {
                         .listRowSeparator(.hidden)
                         .accessibilityIdentifier("cvResults.matchStatus")
                 }
+                if visible.contains(where: { $0.job.provider == "headcount" && $0.job.company.isEmpty }) {
+                    Text(l10n("Employer shown on original posting"))
+                        .font(.footnote)
+                        .foregroundStyle(NativeDesign.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .accessibilityIdentifier("cvResults.employerDisclosure")
+                }
                 if !matches.isEmpty { jobs(matches, title: "Jobs matching your CV") }
                 if !otherJobs.isEmpty {
                     jobs(otherJobs, title: search.hasCVRole ? "Related jobs in Saudi Arabia" : "Open jobs in Saudi Arabia")
@@ -589,13 +598,7 @@ struct NativeCVJobResults: View {
                             .foregroundStyle(NativeDesign.text)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("cvResults.job.title.\(job.id)")
-                        if job.provider == "headcount" && job.company.isEmpty {
-                            Text(l10n("Employer shown on original posting"))
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(NativeDesign.muted)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("cvResults.job.employerHint.\(job.id)")
-                        } else if !job.company.isEmpty {
+                        if !job.company.isEmpty {
                             HStack(alignment: .firstTextBaseline, spacing: 5) {
                                 if !dynamicTypeSize.isAccessibilitySize,
                                    let initial = NativeEmployerInitial.glyph(for: job.company) {

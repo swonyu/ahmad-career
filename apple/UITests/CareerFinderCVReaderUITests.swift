@@ -994,14 +994,18 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try requireHomeCVMatch(app, jobID: id)
             try checkCVResultsTitle(app)
             let row = app.buttons["discovery.job." + id]
-            let employerHint = app.staticTexts["cvResults.job.employerHint." + id]
-            try revealCVResult(employerHint, app: app)
+            let employerDisclosure = app.staticTexts["cvResults.employerDisclosure"]
+            let disclosureText = localized("Employer shown on original posting", "اسم جهة العمل موجود في الإعلان الأصلي")
+            try revealCVResult(employerDisclosure, app: app, forward: false)
             try require(row.label.contains("Software Engineer")
-                        && employerHint.label == localized("Employer shown on original posting", "اسم جهة العمل موجود في الإعلان الأصلي")
+                        && employerDisclosure.label == disclosureText
+                        && employerDisclosure.frame.maxY <= row.frame.minY
+                        && app.staticTexts.matching(NSPredicate(format: "label == %@", disclosureText)).count == 1
+                        && !row.label.contains(disclosureText)
                         && !app.staticTexts["cvResults.job.employer." + id].exists
                         && !app.buttons["discovery.chooseBoards"].exists
                         && !item("cvResults.externalBoards", app: app).exists,
-                        "The licensed result keeps its redacted employer and does not offer a board search", app: app)
+                        "The licensed results share one employer disclosure above the cards without opening board search", app: app)
             captureCV("home-cv-first-screen-" + language, app: app)
             let credit = item("cvResults.sourceCredit", app: app)
             try revealCVResult(credit, app: app)
@@ -1146,8 +1150,10 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                 url: "https://efan.fa.em3.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/123",
                 city: "Riyadh, Saudi Arabia")
             privatePosting["publishedPay"] = ["min": 12_000, "max": 16_000, "currency": "SAR", "interval": "month"]
-            let jeddahPosting = licensedRow("fixture-jeddah", title: "Software Engineer",
+            var jeddahPosting = licensedRow("fixture-jeddah", title: "Software Engineer",
                 url: "https://example.com/career-fixture/jeddah", city: "Jeddah, Saudi Arabia")
+            let namedEmployer = "Fictional Jeddah Studio"
+            jeddahPosting["company"] = namedEmployer
             let app = try launchIsolatedGuest(licensedRows: [privatePosting, jeddahPosting],
                                              contentSize: "UICTContentSizeCategoryAccessibilityXXXL")
             try tab("Start", "البداية", app: app)
@@ -1158,6 +1164,13 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                 app.tabBars.buttons[localized("Search", "البحث")].isSelected && filters.exists
             }
             try checkCVResultsTitle(app)
+            let employerDisclosure = app.staticTexts["cvResults.employerDisclosure"]
+            try wait("The licensed results show a shared employer disclosure", app: app, timeout: 35) {
+                employerDisclosure.exists
+            }
+            try revealCVResult(employerDisclosure, app: app, forward: false)
+            try require(employerDisclosure.label == localized("Employer shown on original posting", "اسم جهة العمل موجود في الإعلان الأصلي"),
+                        "The shared employer disclosure is readable at the largest text size", app: app)
             try selectCVFilter(app.buttons[localized("Private sector", "القطاع الخاص")], from: filters, app: app)
             let cityOption = app.buttons[localized("Riyadh", "الرياض")]
             try selectCVFilter(cityOption, from: filters, app: app)
@@ -1178,7 +1191,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try require(cvResultsViewport(app).height >= pay.frame.height + 44,
                         "The largest-text results leave room for the posted pay and a touch target", app: app)
             captureCV("home-cv-active-filters-accessibility", app: app)
-            for field in ["title", "employerHint", "city", "match", "sector", "postingAge"] {
+            for field in ["title", "city", "match", "sector", "postingAge"] {
                 let value = app.staticTexts["cvResults.job." + field + ".headcount:sa:fixture-private"]
                 try revealCVResult(value, app: app)
                 try require(!value.label.isEmpty && whole(value, app: app) && cvResultsViewport(app).contains(value.frame),
@@ -1215,6 +1228,9 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try wait("Clear remains a single action at the largest text size", app: app) {
                 !city.exists && !sector.exists && !clear.exists
             }
+            let employer = app.staticTexts["cvResults.job.employer.headcount:sa:fixture-jeddah"]
+            try revealCVResult(employer, app: app)
+            try require(employer.label == namedEmployer, "A result with a supplied employer keeps its name", app: app)
             app.terminate()
         }
     }
