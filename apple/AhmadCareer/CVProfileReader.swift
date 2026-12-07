@@ -1694,13 +1694,14 @@ struct CVProfileSuggestions {
     }
 
     private static func arabicIntentRoles(_ sentence: String, residenceCity: String?) -> String? {
-        guard sentence.range(of: #"^(?:أبحث|ابحث) عن دور في\s+"#, options: .regularExpression) != nil else { return nil }
-        var role = sentence.replacingOccurrences(of: #"^(?:أبحث|ابحث) عن دور في\s+"#, with: "", options: .regularExpression)
+        let prefix = #"^(?:أبحث|ابحث) عن (?:دور في|وظيفة)\s+"#
+        guard sentence.range(of: prefix, options: .regularExpression) != nil else { return nil }
+        var role = sentence.replacingOccurrences(of: prefix, with: "", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         if let city = residenceCity?.trimmingCharacters(in: .whitespacesAndNewlines), !city.isEmpty,
            role.hasSuffix(" في " + city) {
             role = String(role.dropLast((" في " + city).count))
-        } else if role.range(of: #"\s+في\s+"#, options: .regularExpression) != nil { return nil }
+        } else if role.hasPrefix("في ") || role.range(of: #"\s+في\s+"#, options: .regularExpression) != nil { return nil }
         let words = role.split(whereSeparator: { $0.isWhitespace })
         guard (2...8).contains(words.count), role.count <= 100, !role.contains("@"), !role.contains("://"),
               role.range(of: #"^[\p{Arabic}\p{M} ]+$"#, options: .regularExpression) != nil,
