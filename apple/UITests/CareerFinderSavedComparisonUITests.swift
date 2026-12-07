@@ -996,13 +996,25 @@ final class CareerFinderSavedOrganizationUITests: SavedComparisonUITestCase {
                 organizationValue(app).contains(self.localized("Application stage", "مرحلة الطلب"))
                     && unmarked.exists && self.whole(unmarked, app: app)
             }
+            let savedStage = item("saved.stageGroup.0", app: app)
+            try require(normalized(savedStage.label).contains(localized("Saved for later", "محفوظة للرجوع إليها")),
+                "The first stage has a localized heading", app: app)
             try require(!whole(closed, app: app) || unmarked.frame.minY < closed.frame.minY,
                 "Unmarked jobs precede the job the user marked Closed", app: app)
             snapshot("tracking-stage-first", app: app)
             try reveal(closed, app: app)
+            let closedStage = item("saved.stageGroup.4", app: app)
+            try reveal(closedStage, app: app, forward: false)
+            try require(normalized(closedStage.label) == "\(localized("Closed", "مغلقة")) · \(countDigit(1))",
+                "The Closed heading exposes the one matching record", app: app)
             try require(normalized(closed.label).contains(localized("You marked: Closed", "وضعت علامة: مغلقة")),
                 "Sorting preserves the private Closed mark and does not create an application receipt", app: app)
             snapshot("tracking-stage-closed", app: app)
+            try organize(localized("Job title", "المسمى الوظيفي"), app: app)
+            try wait("Title order restores one list without stage headings", app: app) {
+                closed.exists && unmarked.exists && closed.frame.minY < unmarked.frame.minY
+                    && !savedStage.exists && !closedStage.exists
+            }
         }
     }
 }
