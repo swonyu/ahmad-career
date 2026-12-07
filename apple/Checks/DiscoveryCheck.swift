@@ -2235,6 +2235,27 @@ private final class DiscoverySuite {
             && mixedSearch.incomplete,
             "Unexpected legacy and stale feed rows stay hidden and mark source coverage incomplete")
 
+        let multiRoleService = DiscoveryStub(fixture)
+        let explicitTitles = ["Healthcare Operations", "Software Engineer", "Financial Analyst",
+                              "Marketing Manager", "Data Engineer", "Civil Engineer"]
+        let profileTitles = Array(explicitTitles.prefix(3)) + ["financial analyst"]
+            + Array(explicitTitles.dropFirst(3)) + ["Mechanical Engineer"]
+        profile.targetRoles = profileTitles.joined(separator: ", ")
+        let finance = row(1011, title: "Financial Analyst", published: recent)
+        let marketing = row(1012, title: "Healthcare Marketing Manager", published: recent)
+        multiRoleService.licensedCVJobs = [
+            finance, marketing,
+            row(1013, title: "Healthcare Sales Operations Manager", published: recent),
+            row(1014, title: "Mechanical Engineer", published: recent)
+        ]
+        let multiRoleSearch = CVJobSearch(profile: profile, service: multiRoleService)
+        await multiRoleSearch.start()
+        try check(multiRoleService.latestLicensedTitles == explicitTitles,
+                  "Licensed search requests up to six distinct explicit roles before aliases")
+        try check(multiRoleSearch.matchingJobs.map(\.id).sorted() == [finance.id, marketing.id]
+            && multiRoleSearch.otherJobs.isEmpty,
+            "Later explicit roles match without admitting unrelated healthcare sales or the seventh target")
+
         let rejected: [(source: String, url: String)] = [
             ("sap:other", origin + "/job/Fictional-Software-Engineer/1200/"),
             ("sap:al-futtaim", "https://www.afuturewithus.com.example.invalid/job/Fictional/1200/"),

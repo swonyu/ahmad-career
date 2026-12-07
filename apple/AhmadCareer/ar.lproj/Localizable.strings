@@ -970,6 +970,7 @@
 "Live sources do not cover your selected country. Six limited Saudi-oriented sources are available; saved records are preserved. Change your local country preference to review that scope." = "لا تغطي المصادر المباشرة البلد الذي اخترته. تتوفر ستة مصادر محدودة تركز على السعودية؛ والسجلات المحفوظة محفوظة دون تغيير. غيّر تفضيل البلد المحلي لمراجعة هذا النطاق.";
 "Load more results" = "تحميل المزيد من النتائج";
 "Load more roles" = "تحميل المزيد من الوظائف";
+"Loaded results" = "النتائج المعروضة";
 "Loading employer directory" = "جارٍ تحميل دليل جهات العمل";
 "Loading more roles…" = "جارٍ تحميل المزيد من الوظائف…";
 "Local data" = "البيانات المحلية";
@@ -1169,8 +1170,8 @@
 "Open jobs in Saudi Arabia" = "الوظائف المتاحة في السعودية";
 "Open official application" = "فتح صفحة التقديم الرسمية";
 "Open official government posting" = "فتح الإعلان الحكومي الرسمي";
-"Open original posting" = "فتح الإعلان الأصلي";
 "Open original employer board" = "فتح صفحة وظائف جهة العمل الأصلية";
+"Open original posting" = "فتح الإعلان الأصلي";
 "Open profile" = "افتح الملف الشخصي";
 "Open role" = "متاحة";
 "Open saved job" = "فتح الوظيفة المحفوظة";

@@ -487,6 +487,9 @@ struct NativeCVJobResults: View {
     private var filterSheet: some View {
         NavigationStack {
             NativeForm {
+                Button(l10n("Clear search filters"), action: clearFilters)
+                    .disabled(!filtersActive)
+                    .accessibilityIdentifier("cvResults.filters.clear")
                 let sectorChoices = NativeCVResultSector.choices(for: search, selected: sector)
                 if sectorChoices.count > 1 {
                     Section(l10n("Employer sector")) {
@@ -506,7 +509,6 @@ struct NativeCVJobResults: View {
                             .accessibilityIdentifier("cvResults.city." + city)
                     }
                 }
-                if filtersActive { Button(l10n("Clear search filters"), action: clearFilters) }
             }
             .navigationTitle(l10n("Search filters"))
             .navigationBarTitleDisplayMode(.inline)
@@ -925,9 +927,10 @@ struct NativeDiscoveryScreen: View {
                         .font(.footnote)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("discovery.sourceScope")
-                    Button { navigation.openTab(0) } label: {
-                        Label(l10n("Back to Start"), systemImage: "house")
+                    Button { navigation.requestCVAction() } label: {
+                        Label(l10n("Find jobs from my CV"), systemImage: "doc.badge.plus")
                     }
+                    .accessibilityIdentifier("discovery.addCV")
                     Button { navigation.openSaved() } label: {
                         Label(l10n("Open Saved"), systemImage: "bookmark")
                     }

@@ -1,10 +1,10 @@
 import CryptoKit
 import Foundation
+import ImageIO
 import PDFKit
 import Vision
 #if os(iOS)
 import Compression
-import ImageIO
 import UniformTypeIdentifiers
 #endif
 #if canImport(FoundationModels)
@@ -211,28 +211,6 @@ enum CVProfileReader {
                             isPartial: bounded.clipped || imagePartial, sourceBytes: bytes, isPDF: false)
     }
 
-    private static func photoText(_ bytes: Data) -> (text: String, isPartial: Bool)? {
-        guard let source = CGImageSourceCreateWithData(bytes as CFData, nil),
-              let image = CGImageSourceCreateThumbnailAtIndex(source, CGImageSourceGetPrimaryImageIndex(source), [
-                kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: 3_000
-              ] as CFDictionary) else { return nil }
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        let supported = (try? request.supportedRecognitionLanguages()) ?? []
-        let languages = ["en", "ar"].compactMap { language in
-            supported.first { $0.lowercased().hasPrefix(language) }
-        }
-        if !languages.isEmpty { request.recognitionLanguages = languages }
-        request.automaticallyDetectsLanguage = languages.count > 1
-        do {
-            try VNImageRequestHandler(cgImage: image).perform([request])
-            let text = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
-            return (text, text.isEmpty || CGImageSourceGetCount(source) > 1)
-        } catch { return nil }
-    }
-
     // A Word CV needs only its main text part. Never expand the archive to disk.
     private static func wordText(_ bytes: Data) -> String? {
         func u16(_ index: Int) -> Int { Int(bytes[index]) | Int(bytes[index + 1]) << 8 }
@@ -284,6 +262,53 @@ enum CVProfileReader {
         return nil
     }
     #endif
+
+    static func photoText(_ bytes: Data) -> (text: String, isPartial: Bool)? {
+        guard !bytes.isEmpty else { return nil }
+        let probe = VNRecognizeTextRequest()
+        probe.recognitionLevel = .accurate
+        let supported = (try? probe.supportedRecognitionLanguages()) ?? []
+        let languages = ["en", "ar"].compactMap { language in
+            supported.first { $0.lowercased().hasPrefix(language) }
+        }
+        return photoText(bytes) { image in
+            let request = VNRecognizeTextRequest()
+            request.recognitionLevel = .accurate
+            if !languages.isEmpty { request.recognitionLanguages = languages }
+            request.automaticallyDetectsLanguage = languages.count > 1
+            do {
+                try VNImageRequestHandler(cgImage: image).perform([request])
+                return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+            } catch { return nil }
+        }
+    }
+
+    static func photoText(_ bytes: Data, recognize: (CGImage) -> String?) -> (text: String, isPartial: Bool)? {
+        guard let source = CGImageSourceCreateWithData(bytes as CFData,
+                  [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        let count = CGImageSourceGetCount(source)
+        guard count > 0 else { return nil }
+        var pages: [String] = []
+        var partial = count > maximumPages
+        for index in 0..<min(count, maximumPages) {
+            if Task<Never, Never>.isCancelled { partial = true; break }
+            let page: (text: String, clipped: Bool)? = autoreleasepool {
+                guard let image = CGImageSourceCreateThumbnailAtIndex(source, index, [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 3_000
+                ] as CFDictionary) else { return nil }
+                guard let recognized = recognize(image) else { return nil }
+                let bounded = limited(recognized, characters: maximumOCRCharactersPerPage,
+                                      lines: maximumOCRLinesPerPage)
+                return (bounded.value, bounded.clipped)
+            }
+            guard let page else { partial = true; continue }
+            pages.append(page.text)
+            partial = partial || page.clipped || page.text.isEmpty
+        }
+        return pages.isEmpty ? nil : (pages.joined(separator: "\n"), partial)
+    }
 
     static func inspect(_ bytes: Data, fingerprint: String) -> ReadResult {
         guard bytes.count <= maximumPDFBytes else {
@@ -733,7 +758,18 @@ struct CVProfileSuggestions {
             return !headerBoundaries.contains(title) && !Self.skillsHeadings.contains(title)
                 && !Self.intentHistoryHeadings.contains(title) && !title.hasSuffix(" experience")
         }.prefix(12))
-        let headerText = header.joined(separator: "\n")
+        let afterHeader = Array(lines.dropFirst(header.count))
+        let inlineSkills = afterHeader.first.flatMap { Self.sectionTitle(in: $0, index: header.count) }
+        let adjacentLinks = inlineSkills.flatMap { section -> [String]? in
+            guard header.count < 12, section.firstLine != nil,
+                  Self.skillsHeadings.contains(Self.heading(section.title)) else { return nil }
+            return Array(afterHeader.dropFirst().prefix(min(2, 12 - header.count)).prefix {
+                $0.range(of: #"^https://[^\s]+$"#, options: .regularExpression) != nil
+            })
+        } ?? []
+        let contactLinks = adjacentLinks.contains(where: { MobileApplicationPolicy.linkedInProfileURL($0) != nil })
+            ? adjacentLinks : []
+        let headerText = (header + contactLinks).joined(separator: "\n")
         let contactHeader = Self.contactSegments(header)
         let laterContact = Self.explicitContactSegments(in: parsedSections)
         let labeledContact = contactHeader + laterContact
@@ -1128,7 +1164,7 @@ struct CVProfileSuggestions {
     private static func jobTitleFromExperience(_ line: String, inWorkHistory: Bool = false) -> String? {
         var trimmed = line.trimmingCharacters(in: .whitespaces)
         if inWorkHistory {
-            trimmed = trimmed.replacingOccurrences(of: #"^(?:•\s*|[-–]\s+)"#, with: "", options: .regularExpression)
+            trimmed = trimmed.replacingOccurrences(of: #"^(?:[•▪◦●]\s*|[-–*]\s+)"#, with: "", options: .regularExpression)
             if let colon = trimmed.firstIndex(where: { $0 == ":" || $0 == "：" }),
                contactHeadings.contains(heading(String(trimmed[..<colon]))) {
                 guard let title = labeled([trimmed], labels: headlineLabels) else { return nil }

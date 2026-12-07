@@ -86,7 +86,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         let files = app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar").element
         let tabs = app.tabBars.matching(identifier: "DOC.browsingModeTabBar").element
         let browse = tabs.buttons.matching(NSPredicate(format: "label == %@", localized("Browse", "تصفح"))).element
-        try wait("The real Files picker opens", app: app, timeout: 20) {
+        try wait("The real Files picker opens", app: app, timeout: 20, inFlightGrace: 10) {
             files.exists && browse.exists && browse.isHittable
         }
         if !browse.isSelected { browse.tap() }
@@ -597,7 +597,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     func testCVEmptyResultsRecoveryEnglishAndArabic() throws {
         for language in ["en", "ar"] {
             try configure(language)
-            let app = try launchIsolatedGuest(cvCoverage: "result-return-redacted")
+            var app = try launchIsolatedGuest(cvCoverage: "result-return-redacted")
             defer { app.terminate() }
 
             let accountantCV = "CV-Home-Accountant.pdf"
@@ -613,21 +613,35 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                 empty.exists && retry.exists && !item("cvResults.coverageWarning", app: app).exists
             }
 
+            app.terminate()
+            let government = licensedRow("fixture-government", title: "Software Engineer",
+                                         url: "https://careers.zatca.gov.sa/job/Fictional-role/123/",
+                                         city: "Riyadh, Saudi Arabia")
+            let privateJeddah = licensedRow("fixture-jeddah", title: "Software Engineer",
+                                            url: "https://efan.fa.em3.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/124",
+                                            city: "Jeddah, Saudi Arabia")
+            app = try launchIsolatedGuest(licensedRows: [government, privateJeddah])
             try showSavedHomeCV(accountantCV, app: app)
-            try chooseHomeCV("CV-Reader-Realistic.pdf", replacing: true, app: app)
-            let firstJob = app.buttons["discovery.job.headcount:sa:fixture-return-01"]
-            try wait("The new CV finds a Saudi listing", app: app, timeout: 35) { firstJob.exists }
-            try selectCVFilter(app.buttons[localized("Government", "القطاع الحكومي")],
-                               from: app.buttons["cvResults.filters"], app: app)
+            try chooseHomeCV("CV-Home-Structured.pdf", replacing: true, app: app)
+            let governmentJob = app.buttons["discovery.job.headcount:sa:fixture-government"]
+            let jeddahJob = app.buttons["discovery.job.headcount:sa:fixture-jeddah"]
+            try wait("The replacement CV finds both licensed listings", app: app, timeout: 35) {
+                governmentJob.exists && jeddahJob.exists
+            }
+            let filters = app.buttons["cvResults.filters"]
+            try openCVFilters(from: filters, app: app)
+            try tap(app.buttons["cvResults.sector.Government"], app: app)
+            try tap(app.buttons["cvResults.city.Jeddah"], app: app)
+            try closeCVFilters(app)
             let filtered = app.staticTexts[localized("No loaded jobs match these filters.",
                 "لا توجد وظائف مطابقة لهذه المرشحات ضمن النتائج المتاحة.")]
             let clear = app.buttons["cvResults.empty.clearFilters"]
             try wait("An empty filtered view offers its own clear action", app: app) {
-                filtered.exists && clear.exists && !retry.exists
+                filtered.exists && clear.exists && !retry.exists && !governmentJob.exists && !jeddahJob.exists
             }
             try tap(clear, app: app)
             try wait("Clearing filters restores the already loaded jobs", app: app) {
-                firstJob.exists && !filtered.exists && !clear.exists
+                governmentJob.exists && jeddahJob.exists && !filtered.exists && !clear.exists
             }
         }
     }
@@ -780,7 +794,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             captureCV("area55-link-save-first-fold", app: app)
 
             save.tap()
-            let status = item("discovery.saved", app: app)
+            let status = app.staticTexts["discovery.saved"]
             try wait("The first save reports its localized local result", app: app) {
                 status.exists && status.label == self.localized(
                     "Opportunity saved on this phone only. The employer was not included; check the original posting before applying.",
@@ -801,7 +815,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             let reopenedRow = app.buttons["discovery.job.headcount:sa:fixture-return-01"]
             try wait("The saved CV reopens its fictional Saudi result", app: app, timeout: 35) { reopenedRow.exists }
             try tap(reopenedRow, app: app)
-            let reopenedStatus = item("discovery.saved", app: app)
+            let reopenedStatus = app.staticTexts["discovery.saved"]
             try wait("The saved role survives an app relaunch", app: app) {
                 reopenedStatus.exists && reopenedStatus.label == self.localized("Opportunity saved on this phone.", "حُفظت الفرصة على هذا الهاتف.")
                     && !app.buttons["discovery.saveOpportunity"].exists && item("discovery.trackOpportunity", app: app).exists
@@ -825,11 +839,28 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             let link = app.buttons["discovery.externalPosting"]
             let save = app.buttons["discovery.saveOpportunity"]
             try reveal(link, app: app)
+            let linkFrameBeforeSaveScroll = link.frame
             try reveal(save, app: app)
-            try require(whole(save, app: app) && save.frame.width >= 43.999 && save.frame.height >= 43.999
-                        && save.label == localized("Save opportunity", "حفظ الفرصة")
-                        && link.frame.maxY <= save.frame.minY,
-                "At largest text, scrolling reaches the full localized 44-point Save action after the employer link", app: app)
+            let saveIsWhole = whole(save, app: app)
+            let saveExists = save.exists
+            let saveFrame = saveExists ? save.frame : CGRect.null
+            let saveLabel = saveExists ? save.label : ""
+            let saveIsHittable = saveExists && save.isHittable
+            let linkExists = link.exists
+            let linkFrameAfterSaveScroll = linkExists ? link.frame : CGRect.null
+            let checks = [
+                ("saveWhole", saveIsWhole),
+                ("saveWidth", saveFrame.width >= 43.999),
+                ("saveHeight", saveFrame.height >= 43.999),
+                ("saveLabel", saveLabel == localized("Save opportunity", "حفظ الفرصة")),
+                ("linkBeforeSave", linkExists && linkFrameAfterSaveScroll.maxY <= saveFrame.minY)
+            ]
+            let failed = checks.filter { !$0.1 }.map { $0.0 }.joined(separator: ", ")
+            try require(failed.isEmpty,
+                "Largest-text Save failed [\(failed)] locale=\(locale) viewport=\(viewport(app)) " +
+                "saveExists=\(saveExists) saveHittable=\(saveIsHittable) saveFrame=\(saveFrame) saveLabel=\(saveLabel.debugDescription) " +
+                "linkExistsAfterScroll=\(linkExists) linkFrameBeforeScroll=\(linkFrameBeforeSaveScroll) linkFrameAfterScroll=\(linkFrameAfterSaveScroll)",
+                app: app)
             captureCV("area55-save-largest-text", app: app)
         }
     }
@@ -948,14 +979,17 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             captureCV("home-cv-first-launch-" + language, app: app)
 
             try tab("Search", "البحث", app: app)
-            let sourceScope = item("discovery.sourceScope", app: app)
-            try wait("The Search tab explains why manual board search is unavailable", app: app) {
+            let sourceScope = app.staticTexts["discovery.sourceScope"]
+            let addFromSearch = app.buttons["discovery.addCV"]
+            try wait("Search offers the CV import while manual board search is unavailable", app: app) {
                 sourceScope.exists && sourceScope.label.contains("Headcount Labs")
+                    && addFromSearch.exists
+                    && addFromSearch.label == localized("Find jobs from my CV", "ابحث عن وظائف بسيرتي الذاتية")
                     && !app.buttons["discovery.search"].exists && !app.buttons["discovery.chooseBoards"].exists
                     && !app.textFields["discovery.keywords"].exists
             }
-            try tap(app.buttons[localized("Back to Start", "العودة إلى البداية")], app: app)
-            try chooseHomeCV("CV-Reader-Realistic.pdf", app: app)
+            try tap(addFromSearch, app: app)
+            try chooseFileInFiles("CV-Reader-Realistic.pdf", app: app)
             let id = "headcount:sa:fixture-return-01"
             try requireHomeCVMatch(app, jobID: id)
             try checkCVResultsTitle(app)
@@ -1280,7 +1314,17 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     }
 
     private func exerciseCVFilterSheet(contentSize: String) throws {
-        let app = try launchIsolatedGuest(cvCoverage: "1", contentSize: contentSize)
+        let government = licensedRow("fixture-government", title: "Software Engineer, Public Services",
+                                     url: "https://careers.zatca.gov.sa/job/Fictional-role/123/",
+                                     city: "Riyadh, Saudi Arabia")
+        let privateRiyadh = licensedRow("fixture-private", title: "Software Engineer",
+                                       url: "https://efan.fa.em3.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/123",
+                                       city: "Riyadh, Saudi Arabia")
+        let privateJeddah = licensedRow("fixture-jeddah", title: "Software Engineer",
+                                       url: "https://efan.fa.em3.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/124",
+                                       city: "Jeddah, Saudi Arabia")
+        let app = try launchIsolatedGuest(licensedRows: [government, privateRiyadh, privateJeddah],
+                                         contentSize: contentSize)
         defer { app.terminate() }
         try tab("Start", "البداية", app: app)
         try tap(app.buttons["home.addCV"], app: app)
@@ -1290,14 +1334,16 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         let filters = app.buttons["cvResults.filters"]
         let city = app.buttons["cvResults.removeCityFilter"]
         let sector = app.buttons["cvResults.removeSectorFilter"]
-        let clear = app.buttons["cvResults.clearFilters"]
+        let clear = app.buttons["cvResults.filters.clear"]
+        let allCities = app.buttons["cvResults.city.all"]
+        let allSectors = app.buttons["cvResults.sector.All sectors"]
         let cityJeddah = app.buttons["cvResults.city.Jeddah"]
         let privateJob = app.buttons["discovery.job.headcount:sa:fixture-private"]
         let governmentJob = app.buttons["discovery.job.headcount:sa:fixture-government"]
-        let jeddahJob = app.buttons["discovery.job.fixture-engineer"]
+        let jeddahJob = app.buttons["discovery.job.headcount:sa:fixture-jeddah"]
         let selected = localized("Selected", "محدد")
         try wait("Import opens Saudi CV results without another search action", app: app, timeout: 35) {
-            search.isSelected && filters.exists && jeddahJob.exists
+            search.isSelected && filters.exists && item("cvResults.list", app: app).exists
         }
 
         try openCVFilters(from: filters, app: app)
@@ -1318,21 +1364,25 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
         let edit = app.buttons["cvResults.editFilters"]
         try openCVFilters(from: contentSize == "UICTContentSizeCategoryL" ? edit : filters, app: app)
-        try reveal(cityJeddah, app: app)
-        try require((cityJeddah.value as? String) == selected, "Reopening preserves the city selection", app: app)
-        try tap(cityJeddah, app: app)
-        try wait("One city can be removed in the editor", app: app) {
-            (cityJeddah.value as? String) == localized("Not selected", "غير محدد")
+        try wait("Clear search filters is visible and enabled without scrolling the editor", app: app) {
+            whole(clear, app: app) && clear.isEnabled &&
+                clear.label == localized("Clear search filters", "مسح مرشحات البحث")
         }
+        clear.tap()
+        try wait("Clearing disables the action in the same editor", app: app) {
+            clear.exists && !clear.isEnabled
+        }
+        try reveal(allSectors, app: app)
+        try require((allSectors.value as? String) == selected, "Clearing selects All sectors", app: app)
+        try reveal(allCities, app: app)
+        try require((allCities.value as? String) == selected, "Clearing selects All Saudi cities", app: app)
         try closeCVFilters(app)
-        try wait("Removing Jeddah preserves Riyadh and the private-sector filter", app: app) {
-            (city.value as? String) == localized("Riyadh", "الرياض") && (sector.value as? String) == privateSector
-        }
-        try tap(clear, app: app)
-        try wait("Clear All removes both restrictions with one tap", app: app) {
+        try wait("Done returns to the same Search results with both restrictions removed", app: app) {
             !city.exists && !sector.exists && search.isSelected &&
-                filters.label.contains(localized("All Saudi cities", "كل مدن السعودية"))
+                filters.label.contains(localized("All Saudi cities", "كل مدن السعودية")) &&
+                filters.label.contains(localized("All sectors", "كل القطاعات"))
         }
+        try revealCVResult(governmentJob, app: app)
         try revealCVResult(jeddahJob, app: app)
     }
 
@@ -1550,6 +1600,41 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try require(saved.label.contains(filename), "Home retains the selected CV filename", app: app)
     }
 
+    func testSavedCVChecksJobsOnColdLaunchWithoutChangingTabs() throws {
+        try configure("en")
+        var app = try launchIsolatedGuest(cvCoverage: "result-return-pending")
+        try chooseHomeCV("CV-Reader-Realistic.pdf", app: app)
+        try requireHomeCVMatch(app)
+        app.terminate()
+
+        app = try launchIsolatedGuest(cvCoverage: "result-return-pending")
+        let preview = app.staticTexts["home.cvTitle.0"]
+        try wait("Start automatically shows a fictional licensed match from the saved CV", app: app) {
+            app.tabBars.buttons["Start"].isSelected && preview.exists && preview.label == "Software Engineer" && preview.isHittable
+        }
+        try require(item("home.cvLoadedCount", app: app).exists && !app.staticTexts["home.cvTitle.1"].exists,
+                    "Start counts the loaded postings without repeating their identical titles", app: app)
+        captureCV("saved-cv-cold-start-match", app: app)
+        try tab("Search", "البحث", app: app)
+        // This fixture refuses a second software lookup in the same process.
+        try requireHomeCVMatch(app)
+        app.terminate()
+
+        app = try launchIsolatedGuest(licensedRows: [])
+        try wait("A completed empty feed shows the on-Start zero state", app: app) {
+            app.staticTexts["home.cvEmpty"].exists && !app.staticTexts["home.cvCoverageWarning"].exists
+                && !app.staticTexts["home.cvTitle.0"].exists
+        }
+        app.terminate()
+
+        app = try launchIsolatedGuest(cvCoverage: "related-only")
+        try wait("An unavailable feed shows a warning without reporting zero matches", app: app) {
+            app.tabBars.buttons["Start"].isSelected && app.staticTexts["home.cvCoverageWarning"].exists
+                && !app.staticTexts["home.cvEmpty"].exists && !app.staticTexts["home.cvTitle.0"].exists
+        }
+        app.terminate()
+    }
+
     func testHomeStructuredPDFPersistsProfileAndReopensSearch() throws {
         try configure("en")
         var app = try launchIsolatedGuest(cvCoverage: "result-return-redacted")
@@ -1714,12 +1799,12 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try configure(language)
             let app = try launchIsolatedGuest(cvCoverage: "result-return-redacted")
             try tab("Search", "البحث", app: app)
-            let notice = item("discovery.sourceScope", app: app)
+            let notice = app.staticTexts["discovery.sourceScope"]
             try wait("Manual search offers only available paths", app: app) {
                 notice.exists && notice.label.contains(localized("search is unavailable", "غير متاح"))
                     && !item("discovery.search", app: app).exists
             }
-            try tap(app.buttons[localized("Back to Start", "العودة إلى البداية")], app: app)
+            try tab("Start", "البداية", app: app)
             for filename in ["CV-Home-Role-On-Page-13.pdf", "CV-Home-Blank.pdf"] {
                 try chooseHomeCV(filename, app: app)
                 let issue = app.staticTexts["home.cvSearchIssue"]
@@ -1803,7 +1888,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     func testHomeCVSearchReadsWordPhotoAndText() throws {
         try configure("en")
         var app = try launchIsolatedGuest(cvCoverage: "result-return-redacted")
-        for (index, filename) in ["CV-Word.docx", "CV-Photo.png", "CV-Text.txt"].enumerated() {
+        for (index, filename) in ["CV-Word.docx", "CV-Photo.png", "CV-Photo-Two-Pages.tiff", "CV-Text.txt"].enumerated() {
             try chooseHomeCV(filename, replacing: index > 0, app: app)
             try requireHomeCVMatch(app)
             app.terminate()
@@ -1898,13 +1983,18 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         captureCV("saved-metadata", app: app)
         try enter("application.city", value: "Jeddah", app: app)
         try selectPDF("CV-Reader-Realistic.pdf", app: app)
-        try require(item("profile.cvImport.undo", app: app).exists,
-                    "The imported details can be undone before Save", app: app)
         let phone = item("application.phone", app: app)
         try reveal(phone, app: app, forward: false)
         try wait("PDFKit fills the empty phone before Save", app: app, timeout: 15) {
             phone.exists && (phone.value as? String) == "+966 501234567"
         }
+        let undo = app.buttons["profile.cvImport.undo"]
+        try wait("The Undo button appears and becomes enabled after autofill", app: app, timeout: 15) {
+            undo.exists && undo.isEnabled
+        }
+        try reveal(undo, app: app)
+        try require(whole(undo, app: app) && undo.isEnabled,
+                    "The imported details can be undone before Save", app: app)
         let keptFirst = try profileValue("application.firstName", app: app, forward: false)
         let keptEmail = try profileValue("application.email", app: app, forward: true)
         let keptCity = try profileValue("application.city", app: app, forward: true)

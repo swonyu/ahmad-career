@@ -133,7 +133,6 @@ testCVLimitedCoverageEnglish
 testCVLimitedCoverageArabic
 testCVFirstViewportSectorAndAgeEnglish
 testCVFirstViewportSectorAndAgeArabic
-testCVResultsEditCityAndSectorInOneSheet
 testCVResultsCityChoiceAndReset
 """)
 

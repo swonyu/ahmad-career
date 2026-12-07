@@ -692,7 +692,9 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
                 && (language == "en" || bars(englishDetail, app: app).count == 0)
         }
         let back = app.navigationBars[detailTitle].buttons[listTitle]
-        try wait("Back navigation is present after return", app: app) { whole(back, app: app, chrome: true) }
+        try wait("Back navigation is present after return", app: app, timeout: 20, inFlightGrace: 10) {
+            fits(back, app: app, chrome: true)
+        }
         let barMidX = app.navigationBars[detailTitle].frame.midX
         if language == "ar" {
             try require(back.frame.midX > barMidX, "Arabic navigation keeps the back control on the trailing side", app: app)

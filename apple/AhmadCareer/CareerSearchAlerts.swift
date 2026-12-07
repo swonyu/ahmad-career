@@ -6,7 +6,7 @@ import Foundation
 import UIKit
 import UserNotifications
 
-private enum SearchAlertSchedule {
+enum SearchAlertSchedule {
     static let identifier = "com.ahmadalayed.career.search-refresh"
     static let notificationPrefix = CareerNotificationRoute.searchPrefix
     static let interval: TimeInterval = 6 * 60 * 60
