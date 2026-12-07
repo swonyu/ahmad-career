@@ -899,7 +899,7 @@ final class CareerFinderUITests: XCTestCase {
         // A cold Safari remote service took over 14 seconds to expose controls
         // in the retained runner recording. Keep checking the real unique,
         // localized Done action through service startup.
-        let toolbarReady = waitForObservation(timeout: 20) {
+        let toolbarReady = waitForObservation(timeout: 25) {
             doneQuery.allElementsBoundByIndex.filter { $0.exists && $0.isHittable }.count == 1
         }
         // Keep original screen and AX evidence even when a remote Safari
