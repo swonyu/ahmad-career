@@ -1164,7 +1164,7 @@ struct CVProfileSuggestions {
     private static func jobTitleFromExperience(_ line: String, inWorkHistory: Bool = false) -> String? {
         var trimmed = line.trimmingCharacters(in: .whitespaces)
         if inWorkHistory {
-            trimmed = trimmed.replacingOccurrences(of: #"^(?:•\s*|[-–]\s+)"#, with: "", options: .regularExpression)
+            trimmed = trimmed.replacingOccurrences(of: #"^(?:[•▪◦●]\s*|[-–*]\s+)"#, with: "", options: .regularExpression)
             if let colon = trimmed.firstIndex(where: { $0 == ":" || $0 == "：" }),
                contactHeadings.contains(heading(String(trimmed[..<colon]))) {
                 guard let title = labeled([trimmed], labels: headlineLabels) else { return nil }

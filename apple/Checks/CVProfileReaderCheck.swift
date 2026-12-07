@@ -297,15 +297,25 @@ struct CVProfileReaderCheck {
         }
         for failure in failures { print("FAIL ordinary CV: \(failure)") }
         guard failures.isEmpty else { exit(1) }
-        let singleTitle = CVProfileSuggestions(text: """
-            Avery Example
-            City: Riyadh
-            Work Experience
-            - Accountant | Example Gulf Services
-            """, fingerprint: "fictional-bulleted-accountant")
-        check(CVProfileReader.jobSearchProfile(from: singleTitle).headline == "Accountant"
-            && singleTitle.sections.contains { $0.text.hasPrefix("- Accountant |") },
-              "A single-word work role with a dash bullet is searchable while the printed row remains intact")
+        let bulletedWork: [(heading: String, row: String, role: String)] = [
+            ("Work Experience", "- Accountant | Example Gulf Services", "Accountant"),
+            ("Work Experience", "▪ Software Engineer | Example Gulf Services | 2021–Present", "Software Engineer"),
+            ("الخبرة العملية", "◦ مهندسة برمجيات | شركة مثال | ٢٠٢١–حتى الآن", "مهندسة برمجيات"),
+            ("Work Experience", "● Software Engineer | Example Gulf Services", "Software Engineer"),
+            ("Work Experience", "* Software Engineer | Example Gulf Services", "Software Engineer")
+        ]
+        for entry in bulletedWork {
+            let details = CVProfileSuggestions(text: "\(entry.heading)\n\(entry.row)",
+                                               fingerprint: "fictional-bulleted-work")
+            check(CVProfileReader.jobSearchProfile(from: details).headline == entry.role
+                && details.sections.contains { $0.text == entry.row },
+                  "The bullet on \(entry.row.debugDescription) must preserve both the search role and the printed row")
+        }
+        let nonWork = CVProfileSuggestions(
+            text: "Projects\n▪ Software Engineer | Example Gulf Services\nالمراجع\n◦ مهندسة برمجيات | شركة مثال",
+            fingerprint: "fictional-bulleted-project-and-reference")
+        check(CVProfileReader.jobSearchProfile(from: nonWork).headline.isEmpty,
+              "A bullet must not promote a project or reference role to an applicant title")
         let degree = CVProfileSuggestions(text: "Name: Avery Accountant\nEducation\nBachelor of Science in Computer Science",
                                            fingerprint: "fictional-education-role")
         check(CVProfileReader.jobSearchProfile(from: degree).headline == "Computer Science",
