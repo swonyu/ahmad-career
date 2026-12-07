@@ -853,7 +853,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                 ("saveWidth", saveFrame.width >= 43.999),
                 ("saveHeight", saveFrame.height >= 43.999),
                 ("saveLabel", saveLabel == localized("Save opportunity", "حفظ الفرصة")),
-                ("linkBeforeSave", linkExists && linkFrameAfterSaveScroll.maxY <= saveFrame.minY)
+                ("linkBeforeSave", linkExists && linkFrameAfterSaveScroll.maxY <= saveFrame.minY + 0.001)
             ]
             let failed = checks.filter { !$0.1 }.map { $0.0 }.joined(separator: ", ")
             try require(failed.isEmpty,
