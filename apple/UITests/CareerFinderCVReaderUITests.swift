@@ -1992,7 +1992,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             phone.exists && (phone.value as? String) == "+966 501234567"
         }
         let undo = app.buttons["profile.cvImport.undo"]
-        try reveal(undo, app: app, forward: false)
+        try reveal(undo, app: app)
         try wait("The Undo button appears and becomes enabled after autofill", app: app, timeout: 15) {
             undo.exists && undo.isEnabled
         }
