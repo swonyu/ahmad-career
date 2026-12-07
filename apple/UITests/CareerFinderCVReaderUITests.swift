@@ -1569,6 +1569,39 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try require(saved.label.contains(filename), "Home retains the selected CV filename", app: app)
     }
 
+    func testSavedCVChecksJobsOnColdLaunchWithoutChangingTabs() throws {
+        try configure("en")
+        var app = try launchIsolatedGuest(cvCoverage: "result-return-pending")
+        try chooseHomeCV("CV-Reader-Realistic.pdf", app: app)
+        try requireHomeCVMatch(app)
+        app.terminate()
+
+        app = try launchIsolatedGuest(cvCoverage: "result-return-pending")
+        let preview = app.staticTexts["home.cvFirstJob"]
+        try wait("Start automatically shows a fictional licensed match from the saved CV", app: app) {
+            app.tabBars.buttons["Start"].isSelected && preview.exists && preview.label == "Software Engineer" && preview.isHittable
+        }
+        captureCV("saved-cv-cold-start-match", app: app)
+        try tap(app.buttons["home.addCV"], app: app)
+        // This fixture refuses a second software lookup in the same process.
+        try requireHomeCVMatch(app)
+        app.terminate()
+
+        app = try launchIsolatedGuest(licensedRows: [])
+        try wait("A completed empty feed shows the on-Start zero state", app: app) {
+            app.staticTexts["home.cvEmpty"].exists && !app.staticTexts["home.cvCoverageWarning"].exists
+                && !app.staticTexts["home.cvFirstJob"].exists
+        }
+        app.terminate()
+
+        app = try launchIsolatedGuest(cvCoverage: "related-only")
+        try wait("An unavailable feed shows a warning without reporting zero matches", app: app) {
+            app.tabBars.buttons["Start"].isSelected && app.staticTexts["home.cvCoverageWarning"].exists
+                && !app.staticTexts["home.cvEmpty"].exists && !app.staticTexts["home.cvFirstJob"].exists
+        }
+        app.terminate()
+    }
+
     func testHomeStructuredPDFPersistsProfileAndReopensSearch() throws {
         try configure("en")
         var app = try launchIsolatedGuest(cvCoverage: "result-return-redacted")

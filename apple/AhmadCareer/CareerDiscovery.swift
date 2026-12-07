@@ -1663,6 +1663,7 @@ final class CVJobSearch: ObservableObject {
     private let service: any CareerDiscoveryServing
     private let includeSaudiBoards: Bool
     private let directBoards: @MainActor () async -> SaudiCVEmployerBoards.Snapshot
+    private(set) var lastFinishedAt: Date?
     private var started = false
     private var seen = Set<SourcePostingKey>()
     private var completedPages: [Request] = []
@@ -1730,6 +1731,8 @@ final class CVJobSearch: ObservableObject {
                 started = false
                 coverageGaps.insert(.unclassified)
                 results.removeAll { $0.job.provider == "headcount" }
+            } else {
+                lastFinishedAt = Date()
             }
             isLoading = false
             paginationRevision += 1
