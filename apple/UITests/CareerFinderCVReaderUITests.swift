@@ -1293,7 +1293,9 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         let filters = app.buttons["cvResults.filters"]
         let city = app.buttons["cvResults.removeCityFilter"]
         let sector = app.buttons["cvResults.removeSectorFilter"]
-        let clear = app.buttons["cvResults.clearFilters"]
+        let clear = app.buttons["cvResults.filters.clear"]
+        let allCities = app.buttons["cvResults.city.all"]
+        let allSectors = app.buttons["cvResults.sector.All sectors"]
         let cityJeddah = app.buttons["cvResults.city.Jeddah"]
         let privateJob = app.buttons["discovery.job.headcount:sa:fixture-private"]
         let governmentJob = app.buttons["discovery.job.headcount:sa:fixture-government"]
@@ -1321,21 +1323,25 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
         let edit = app.buttons["cvResults.editFilters"]
         try openCVFilters(from: contentSize == "UICTContentSizeCategoryL" ? edit : filters, app: app)
-        try reveal(cityJeddah, app: app)
-        try require((cityJeddah.value as? String) == selected, "Reopening preserves the city selection", app: app)
-        try tap(cityJeddah, app: app)
-        try wait("One city can be removed in the editor", app: app) {
-            (cityJeddah.value as? String) == localized("Not selected", "غير محدد")
+        try wait("Clear search filters is visible and enabled without scrolling the editor", app: app) {
+            whole(clear, app: app) && clear.isEnabled &&
+                clear.label == localized("Clear search filters", "مسح مرشحات البحث")
         }
+        clear.tap()
+        try wait("Clearing disables the action in the same editor", app: app) {
+            clear.exists && !clear.isEnabled
+        }
+        try reveal(allSectors, app: app)
+        try require((allSectors.value as? String) == selected, "Clearing selects All sectors", app: app)
+        try reveal(allCities, app: app)
+        try require((allCities.value as? String) == selected, "Clearing selects All Saudi cities", app: app)
         try closeCVFilters(app)
-        try wait("Removing Jeddah preserves Riyadh and the private-sector filter", app: app) {
-            (city.value as? String) == localized("Riyadh", "الرياض") && (sector.value as? String) == privateSector
-        }
-        try tap(clear, app: app)
-        try wait("Clear All removes both restrictions with one tap", app: app) {
+        try wait("Done returns to the same Search results with both restrictions removed", app: app) {
             !city.exists && !sector.exists && search.isSelected &&
-                filters.label.contains(localized("All Saudi cities", "كل مدن السعودية"))
+                filters.label.contains(localized("All Saudi cities", "كل مدن السعودية")) &&
+                filters.label.contains(localized("All sectors", "كل القطاعات"))
         }
+        try revealCVResult(governmentJob, app: app)
         try revealCVResult(jeddahJob, app: app)
     }
 
