@@ -46,6 +46,7 @@ enum NativeDesign {
     static let text = adaptive(light: .label, dark: 0xF4F3FB)
     // Opaque secondary ink keeps small instructions legible on light cards.
     static let muted = adaptive(light: 0x535367, dark: 0xB9C2D8)
+    static let warning = adaptive(light: 0x9A4D00, dark: 0xFFB86E)
     static let border = adaptive(light: .separator, dark: 0x343F56)
     static let danger = adaptive(light: .systemRed, dark: 0xFFB5C2)
 }

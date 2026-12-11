@@ -2854,7 +2854,7 @@ struct NativeApplicationReview: View {
                         .font(.subheadline).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     if model.mode == "test" {
-                        Label(l10n("Test workspace — no real employer application"), systemImage: "testtube.2").foregroundStyle(.orange)
+                        Label(l10n("Test workspace — no real employer application"), systemImage: "testtube.2").foregroundStyle(NativeDesign.warning)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     let missingDetails = missingProfileDetails
@@ -2903,7 +2903,7 @@ struct NativeApplicationReview: View {
                                 Text(reason).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                             } icon: {
                                 Image(systemName: "exclamationmark.circle")
-                            }.font(.subheadline).foregroundStyle(.orange).accessibilityElement(children: .combine)
+                            }.font(.subheadline).foregroundStyle(NativeDesign.warning).accessibilityElement(children: .combine)
                             if let raw = job["url"]?.string, let url = MobileApplicationPolicy.jobURL(raw) {
                                 Link(destination: url) {
                                     Label(l10n("Apply on the employer’s website"), systemImage: "arrow.up.right")
@@ -2998,7 +2998,7 @@ struct NativeApplicationReview: View {
                     }
                     if model.profileNeedsSync {
                         Text(l10n("Save your current application details before approving this review."))
-                            .font(.caption).foregroundStyle(.orange)
+                            .font(.caption).foregroundStyle(NativeDesign.warning)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Text(l10n("An uncertain result will stay paused for verification. Opening an employer link does not count as a submission."))
@@ -3347,7 +3347,7 @@ private struct NativeApplicationReceipt: View {
                             }
                         }
                     }
-                    if test { Text(l10n("Synthetic test evidence. This is not a real employer receipt.")).foregroundStyle(.orange) }
+                    if test { Text(l10n("Synthetic test evidence. This is not a real employer receipt.")).foregroundStyle(NativeDesign.warning) }
                 }.font(.caption).padding(.top, 10)
             } label: {
                 Text(l10n(verified ? "Receipt details" : state == "ready" ? "Draft details" : "Attempt details"))
