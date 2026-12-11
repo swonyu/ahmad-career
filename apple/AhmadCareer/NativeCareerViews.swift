@@ -1794,7 +1794,7 @@ private struct NativeModernRecordEditor: View {
         issue = nil
     }
     var body: some View {
-        NavigationStack {
+        NavigationStack { ScrollViewReader { scroll in
             NativeForm {
                 Section {
                     Text(job["title"]?.string ?? l10n("Opportunity")).font(.headline)
@@ -1869,12 +1869,19 @@ private struct NativeModernRecordEditor: View {
                 }
                 Section {
                     TextEditor(text: $draft.note).frame(minHeight: 140).focused($noteFocused)
-                        .accessibilityLabel(l10n("Private application note")).accessibilityIdentifier("record.note")
+                        .accessibilityLabel(l10n("Private application note")).accessibilityIdentifier("record.note").id("record.note")
                     Text(l10n.format("{0} / 2,000 characters", [String(describing: draft.note.unicodeScalars.count)])).font(.caption).foregroundStyle(.secondary)
                 } header: { Text(l10n("Private note (optional)")) } footer: {
                     Text(l10n("For your own preparation and reminders. This note is not included in employer application details."))
                 }
             }.environment(\.calendar, PhoneRecordDay.calendar())
+                .onChange(of: noteFocused) { focused in
+                    if focused { scroll.scrollTo("record.note", anchor: .center) }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                    // The Form's viewport has now shrunk to make room for the keyboard.
+                    if noteFocused { scroll.scrollTo("record.note", anchor: .center) }
+                }
                 .navigationTitle(l10n("Your application record")).navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -1900,7 +1907,7 @@ private struct NativeModernRecordEditor: View {
                     Button(l10n("Mark not applied"), role: .destructive) { save(confirmNotApplied: true) }
                     Button(l10n("Keep application record"), role: .cancel) {}
                 } message: { Text(l10n("This changes your private record and allows a new application review. It does not withdraw or change anything with an employer. Your earlier versions stay on this phone.")) }
-        }.tint(.careerAccent).interactiveDismissDisabled(changed || model.busy)
+        } }.tint(.careerAccent).interactiveDismissDisabled(changed || model.busy)
             .onChange(of: scenePhase) { phase in if phase != .active { checkpoint() } }
             .onDisappear { if !closingIntentionally { checkpoint() } }
             .onChange(of: changed) { hasChanges in
