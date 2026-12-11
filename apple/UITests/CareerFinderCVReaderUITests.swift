@@ -1694,12 +1694,15 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         app = try launchIsolatedGuest(cvCoverage: "result-return-redacted")
         try openProfile(app, fromHome: true)
         let firstName = try profileValue("application.firstName", app: app, forward: false)
+        let lastName = try profileValue("application.lastName", app: app, forward: true)
         let email = try profileValue("application.email", app: app, forward: true)
         let city = try profileValue("application.city", app: app, forward: true)
+        let targetRoles = try profileValue("application.targetRoles", app: app, forward: true)
         let resume = item("application.resume.currentFilename", app: app)
-        try reveal(resume, app: app)
-        try require(firstName == "Ada" && email == "ada@example.test" && city == "Jeddah" && resume.label == filename,
-                    "Cold reopen keeps the PDF and fills missing fields while preserving the manually saved city", app: app)
+        try reveal(resume, app: app, forward: false)
+        try require(firstName == "Ada" && lastName == "Example" && email == "ada@example.test"
+                    && targetRoles == "Software Engineer" && city == "Jeddah" && resume.label == filename,
+                    "Cold reopen keeps the automatically filled name, email and target role, the PDF, and the manually saved city", app: app)
         try require(!item("profile.cvReview.reselect", app: app).exists, "The original PDF remains available on this phone", app: app)
         captureCV("home-retained-pdf-after-relaunch", app: app)
         try nav("Cancel", app: app)
