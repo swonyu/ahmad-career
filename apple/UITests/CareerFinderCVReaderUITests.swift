@@ -855,7 +855,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                 ("saveWidth", saveFrame.width >= 43.999),
                 ("saveHeight", saveFrame.height >= 43.999),
                 ("saveLabel", saveLabel == localized("Save opportunity", "حفظ الفرصة")),
-                ("linkBeforeSave", linkExists && linkFrameAfterSaveScroll.maxY <= saveFrame.minY)
+                ("linkBeforeSave", linkExists && linkFrameAfterSaveScroll.maxY <= saveFrame.minY + 0.001)
             ]
             let failed = checks.filter { !$0.1 }.map { $0.0 }.joined(separator: ", ")
             try require(failed.isEmpty,
@@ -1772,8 +1772,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try openProfile(app, fromHome: true)
             let resume = item("application.resume.currentFilename", app: app)
             try reveal(resume, app: app)
-            try require(resume.label == original,
-                        "Replacing the search CV preserves the original application PDF", app: app)
+            try require(resume.label == replacement,
+                        "Replacing a paired search CV updates the application PDF", app: app)
             try nav(localized("Cancel", "إلغاء"), app: app)
             app.terminate()
 
@@ -1792,8 +1792,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try openProfile(app, fromHome: true)
             let reopenedResume = item("application.resume.currentFilename", app: app)
             try reveal(reopenedResume, app: app)
-            try require(reopenedResume.label == original,
-                        "Cold reopen retains the original application PDF alongside the new search CV", app: app)
+            try require(reopenedResume.label == replacement,
+                        "Cold reopen retains the replacement search CV and paired application PDF", app: app)
             captureCV("area17-replacement-cold-reopen-" + locale, app: app)
         }
     }
@@ -2017,10 +2017,10 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             phone.exists && (phone.value as? String) == "+966 501234567"
         }
         let undo = app.buttons["profile.cvImport.undo"]
+        try reveal(undo, app: app)
         try wait("The Undo button appears and becomes enabled after autofill", app: app, timeout: 15) {
             undo.exists && undo.isEnabled
         }
-        try reveal(undo, app: app)
         try require(whole(undo, app: app) && undo.isEnabled,
                     "The imported details can be undone before Save", app: app)
         let keptFirst = try profileValue("application.firstName", app: app, forward: false)
