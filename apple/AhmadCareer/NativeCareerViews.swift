@@ -483,7 +483,8 @@ struct NativeCareerRoot: View {
             if let id = notificationRoutes.identifier { openStoredNotification(id) }
         }
         .onChange(of: applications.searchCVIdentifier) { _ in
-            if navigation.cvSource != cvSource { navigation.clearCVResults() }
+            let currentSource = NativeCareerNavigation.CVSource(scope: applications.workspaceScope, id: applications.searchCVIdentifier)
+            if navigation.cvSource != currentSource { navigation.clearCVResults() }
         }
         .onChange(of: applications.workspaceScope) {
             if navigation.cvSource?.scope != $0 { navigation.clearCVResults() }

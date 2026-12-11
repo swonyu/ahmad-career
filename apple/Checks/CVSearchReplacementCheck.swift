@@ -163,7 +163,7 @@ enum GatedCVReader {
             throw MobileApplicationError(message: "This check must never create a network client")
         })
     }
-    func fixture(_ name: String) async throws -> (HostStartScreen, FixtureDiscovery, URL, URL, URL, PhoneRecordScope) {
+    func fixture(_ name: String, startsWithCV: Bool = true) async throws -> (HostStartScreen, FixtureDiscovery, URL, URL, URL, PhoneRecordScope) {
         let folder = root.appendingPathComponent(name)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let aURL = folder.appendingPathComponent(name + "-A.txt"), bURL = folder.appendingPathComponent(name + "-B.txt")
@@ -177,8 +177,10 @@ enum GatedCVReader {
         value.profile.email = "fictional@example.invalid"; value.profile.city = "Riyadh"; value.profile.country = "SA"
         value.profile.targetRoles = "Software Engineer"
         try value.profile.selectResume(SyntheticPDF.onePage, filename: "Application-only.pdf")
-        value.searchCV = PhoneSearchCV(filename: "Saved-A.txt", bytes: imported.sourceBytes,
-                                      profile: imported.searchProfile, isPartial: imported.isPartial)
+        if startsWithCV {
+            value.searchCV = PhoneSearchCV(filename: "Saved-A.txt", bytes: imported.sourceBytes,
+                                          profile: imported.searchProfile, isPartial: imported.isPartial)
+        }
         var other = PhoneApplicationState()
         other.serviceAddress = "https://workspace-b.example.invalid"; other.workspaceID = "fictional-b"
         other.profile = value.profile
@@ -445,7 +447,41 @@ enum GatedCVReader {
         print("PASS roleless PDF: automatic import, Saudi broad openings, cold launch, invalid file rejection and retry")
     }
 
+    func identifierChangeKeepsOpenedSearch() async throws {
+        for replacing in [false, true] {
+            let name = replacing ? "identifier-replacement" : "identifier-first-import"
+            let (screen, service, _, aURL, bURL, scopeB) = try await fixture(name, startsWithCV: replacing)
+            // The single-argument SwiftUI observer captures the previous body's values.
+            let identifierChanged = screen.cvIdentifierObserver()
+            screen.pick(.success(replacing ? bURL : aURL))
+            await screen.pendingRead?.value
+            guard let opened = screen.navigation.cvJobSearch else {
+                throw MobileApplicationError(message: "Missing imported CV search")
+            }
+            try await waitUntil { opened.paginationRevision > 0 && !opened.isLoading }
+            let requests = service.feedTitles.count
+            identifierChanged()
+            screen.coldStart()
+            guard let current = screen.navigation.cvJobSearch else {
+                throw MobileApplicationError(message: "Missing current CV search")
+            }
+            try await waitUntil { current.paginationRevision > 0 && !current.isLoading }
+            try check(current === opened && service.feedTitles.count == requests && requests == 1,
+                      "The delayed CV identifier observer preserves the opened search without another feed request")
+            try check(screen.navigation.cvSource?.id == screen.applications.searchCVIdentifier,
+                      "The current CV source remains paired with the imported CV")
+            try check(screen.applications.openPhoneWorkspace(scopeB, context: screen.applications.workspaceActionContext),
+                      "The observer check can move to a separate workspace")
+            identifierChanged()
+            try check(screen.navigation.cvJobSearch == nil && screen.navigation.cvSource == nil,
+                      "The same observer still clears a search that no longer belongs to the active workspace")
+            scenarios += 1
+            print("PASS \(name): delayed identifier notification, one feed request, workspace invalidation")
+        }
+    }
+
     func run() async throws {
+        try await identifierChangeKeepsOpenedSearch()
         try await rolelessPDFStartsAndColdReopens()
         try await workspaceReplacement(lateFailure: false)
         try await workspaceReplacement(lateFailure: true)

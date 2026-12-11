@@ -56,6 +56,10 @@ changed = changed.lstrip()[len("_ in"):]
 cold_task = block(root, ".task(id: scenePhase == .active ? cvSource : nil)")
 cv_source = re.search(r"(?m)^ +let cvSource = .*", root).group().strip()
 root_changed = block(root, ".onChange(of: applications.workspaceScope)").replace("$0", "target")
+identifier_changed = block(root, ".onChange(of: applications.searchCVIdentifier)").lstrip()
+if not identifier_changed.startswith("_ in"):
+    raise ValueError("Unexpected CV identifier observer closure")
+identifier_changed = identifier_changed[len("_ in"):]
 state = "\n".join("    var " + item for item in re.findall(r"@State private var (?!sheet\b)([^\n]+)", shortlist))
 pending = "cvReadTask" if "var cvReadTask:" in state else "nil"
 if ".disabled(readingCV)" not in shortlist or "onCompletion: findJobs" not in shortlist:
@@ -96,6 +100,10 @@ __STATE__
         __CV_SOURCE__
         __COLD_TASK__
     }
+    func cvIdentifierObserver() -> () -> Void {
+        __CV_SOURCE__
+        return { [self] in __IDENTIFIER_CHANGED__ }
+    }
     func workspaceChanged() {
         __CHANGED__
         let target = applications.workspaceScope
@@ -107,6 +115,7 @@ __HOOKS__
 for key, value in {
     "__NAVIGATION__": navigation, "__STATE__": state, "__PENDING__": pending,
     "__CV_SOURCE__": cv_source, "__COLD_TASK__": cold_task,
+    "__IDENTIFIER_CHANGED__": identifier_changed,
     "__CHANGED__": changed, "__ROOT_CHANGED__": root_changed, "__HOOKS__": hooks,
 }.items():
     glue = glue.replace(key, value)
