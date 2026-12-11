@@ -26,7 +26,8 @@ enum NativeJobSourceCredit {
     static let key = "Job data: Headcount Labs (https://headcountlabs.com), ODbL 1.0. Job descriptions belong to their employers. Location data © OpenStreetMap contributors and Overture Maps."
 
     static func headcount(localize: (String) -> String) -> AttributedString {
-        var credit = AttributedString(localize(key))
+        // Keep the provider URL in one isolate so its display and link range agree.
+        var credit = AttributedString(localize(key).replacingOccurrences(of: "\u{2069}://\u{2068}", with: "://"))
         let destinations = [
             ("Headcount Labs", "https://headcountlabs.com/"),
             ("https://headcountlabs.com", "https://headcountlabs.com/"),

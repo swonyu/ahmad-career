@@ -90,6 +90,29 @@ private func renderEvidence(_ text: String, to url: URL) throws {
         let arabic = NativeCopy(locale: Locale(identifier: "ar"))
         guard arabic("Saudi jobs") != "Saudi jobs" else { fatalError("Actual Arabic resources were not loaded") }
 
+        for locale in ["en", "ar"] {
+            let copy = NativeCopy(locale: Locale(identifier: locale))
+            let credit = NativeJobSourceCredit.headcount { copy($0) }
+            let text = String(credit.characters)
+            let destinations = [
+                ("Headcount Labs", "https://headcountlabs.com/"),
+                ("https://headcountlabs.com", "https://headcountlabs.com/"),
+                ("ODbL 1.0", "https://opendatacommons.org/licenses/odbl/1-0/"),
+                ("OpenStreetMap", "https://www.openstreetmap.org/copyright"),
+                ("Overture Maps", "https://overturemaps.org/")
+            ]
+            let links = destinations.allSatisfy { label, target in
+                guard let range = credit.range(of: label) else { return false }
+                return credit[range].link?.absoluteString == target
+            }
+            let line = CTLineCreateWithAttributedString(attributed(text, direction: locale == "ar" ? .rightToLeft : .leftToRight))
+            let scheme = span(line, text: text, part: "https"), host = span(line, text: text, part: "headcountlabs.com")
+            let ordered = scheme != nil && host != nil && scheme!.right <= host!.left
+            let valid = links && ordered && plain(text) == plain(copy(NativeJobSourceCredit.key))
+            checks.append(Check(name: "\(locale)/licensed-source-credit", passed: valid, text: text,
+                failures: valid ? [] : ["Source URL order, exact credit text or one of five link destinations changed"]))
+        }
+
         for (configuration, locale, direction) in configurations {
             let rtl = locale == "ar", copy = NativeCopy(locale: Locale(identifier: locale))
             for (index, name) in names.enumerated() {

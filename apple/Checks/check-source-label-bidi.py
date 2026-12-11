@@ -75,9 +75,14 @@ def main():
     end = localization.index("\n}\n", start) + len("\n}\n")
     exact_copy = localization[start:end]
     assert "func publishedPay" in exact_copy
+    view = (snapshot / EVIDENCE[0]).read_text()
+    credit_start = view.index("enum NativeJobSourceCredit {")
+    credit_end = view.index("\n}\n", credit_start) + len("\n}\n")
+    exact_credit = view[credit_start:credit_end]
     extracted = output / "NativeCopyHost.swift"
-    extracted.write_text("import Foundation\n\n" + exact_copy)
+    extracted.write_text("import Foundation\n\n" + exact_copy + "\n" + exact_credit)
     receipt["native_copy_extracted_sha256"] = sha(exact_copy.encode())
+    receipt["source_credit_extracted_sha256"] = sha(exact_credit.encode())
     for relative in RESOURCES:
         suffix = Path(relative).relative_to("apple/AhmadCareer")
         target = output / suffix
