@@ -1741,9 +1741,10 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                         && !app.buttons["discovery.search"].exists
                         && !app.buttons["application.review.submit"].exists,
                         "The roleless CV visibly explains its missing title without a direct match or application", app: app)
-            let openingSection = app.staticTexts[openingText]
+            let openingSection = app.staticTexts["cvResults.section.Open jobs in Saudi Arabia"]
             try revealCVResult(openingSection, app: app)
-            try require(whole(openingSection, app: app), "The broad openings heading is visible", app: app)
+            try require(whole(openingSection, app: app) && openingSection.label == openingText,
+                        "The broad openings heading is visible", app: app)
             let firstBasis = app.staticTexts["cvResults.job.match." + firstID]
             try revealCVResult(firstBasis, app: app)
             try require(whole(firstBasis, app: app) && firstBasis.label == openingText,
@@ -1788,9 +1789,9 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try wait("The saved roleless CV reopens its Saudi results", app: app, timeout: 45) {
                 app.tabBars.buttons[localized("Search", "البحث")].isSelected && reopenedFirst.exists
             }
-            let reopenedSection = app.staticTexts[openingText]
+            let reopenedSection = app.staticTexts["cvResults.section.Open jobs in Saudi Arabia"]
             try revealCVResult(reopenedSection, app: app, forward: false)
-            try require(whole(reopenedSection, app: app)
+            try require(whole(reopenedSection, app: app) && reopenedSection.label == openingText
                         && !app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].exists,
                         "Reopening the saved CV needs no new Files selection or manual search", app: app)
             let reopenedBasis = app.staticTexts["cvResults.job.match." + firstID]

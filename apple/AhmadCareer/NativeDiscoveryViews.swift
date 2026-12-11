@@ -587,6 +587,7 @@ struct NativeCVJobResults: View {
             .foregroundStyle(NativeDesign.muted)
             .textCase(nil)
             .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("cvResults.section." + title)
         return Section {
             if dynamicTypeSize.isAccessibilitySize {
                 // A pinned, multiline heading can cover the entire readable portion of a result.
