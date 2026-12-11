@@ -468,6 +468,10 @@ enum GatedCVReader {
             try await waitUntil { current.paginationRevision > 0 && !current.isLoading }
             try check(current === opened && service.feedTitles.count == requests && requests == 1,
                       "The delayed CV identifier observer preserves the opened search without another feed request")
+            try check(service.feedTitles.flatMap { $0 }.allSatisfy {
+                !$0.localizedCaseInsensitiveContains("Fictional") && !$0.localizedCaseInsensitiveContains("Candidate")
+                    && !$0.contains("@")
+            }, "The derived title terms exclude the fictional candidate name and email")
             try check(screen.navigation.cvSource?.id == screen.applications.searchCVIdentifier,
                       "The current CV source remains paired with the imported CV")
             try check(screen.applications.openPhoneWorkspace(scopeB, context: screen.applications.workspaceActionContext),
