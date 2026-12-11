@@ -55,6 +55,12 @@ CV_CASES = ("testTextPDFAutoFillReplaceCancelAndSavedMetadata",
             "testCVDetailSaveAtLargestTextEnglishAndArabic")
 
 
+def selected_cases(args):
+    if args.batch is not None:
+        return CV_CASES[args.batch::2]
+    return tuple(dict.fromkeys(args.case)) if args.case else CV_CASES
+
+
 def observed_cases(report):
     pending = list(report.get("testNodes", []))
     cases = []
@@ -93,7 +99,9 @@ def main():
     mode.add_argument("--apple-intelligence", action="store_true", help="Also run the on-device Mac model")
     mode.add_argument("--simulator-only", action="store_true",
                       help="Run Files journeys without the separate Mac profile-reader validation")
-    parser.add_argument("--case", choices=CV_CASES + ("testCVResultsCityChoiceAndReset", "testCVLimitedCoverageEnglish", "testCVLimitedCoverageArabic") + CARD_TERMS_CASES + RESULT_EVIDENCE_CASES + PUBLICATION_BOUNDARY_CASES + (REMOTE_WORKSITE_CASE,
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--batch", type=int, choices=(0, 1), help="Run one of two required CV Files CI batches")
+    selection.add_argument("--case", choices=CV_CASES + ("testCVResultsCityChoiceAndReset", "testCVLimitedCoverageEnglish", "testCVLimitedCoverageArabic") + CARD_TERMS_CASES + RESULT_EVIDENCE_CASES + PUBLICATION_BOUNDARY_CASES + (REMOTE_WORKSITE_CASE,
                                                      "testCVResultOpensExactPostingAndReturnsToItsRow",
                                                      "testCVFirstViewportSectorAndAgeEnglish",
                                                      "testCVFirstViewportSectorAndAgeArabic",
@@ -104,7 +112,7 @@ def main():
                                                      CORRUPT_ARABIC_CASE),
                         action="append", help="Run a specific journey; repeat for additional cases")
     args = parser.parse_args()
-    cases = tuple(dict.fromkeys(args.case)) if args.case else CV_CASES
+    cases = selected_cases(args)
     root = Path(__file__).resolve().parents[2]
     args.output.mkdir(mode=0o700)
     output = args.output.resolve()

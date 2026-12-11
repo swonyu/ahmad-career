@@ -340,7 +340,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.acceptance_scope == 'iphone-ui' && '["0","1","2","3","4"]' || github.event_name == 'workflow_dispatch' && inputs.acceptance_scope != 'full' && '["single"]' || '["0","1","2","3","4","cv-files","write-recovery"]') }}
+        shard: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.acceptance_scope == 'iphone-ui' && '["0","1","2","3","4"]' || github.event_name == 'workflow_dispatch' && inputs.acceptance_scope != 'full' && '["single"]' || '["0","1","2","3","4","cv-files-0","cv-files-1","write-recovery"]') }}
     runs-on: xcode-27
     # Each full shard gets its own fresh simulator and preserves result export time.
     timeout-minutes: 125
@@ -469,12 +469,13 @@ jobs:
         timeout-minutes: 46
         run: python3 apple/Checks/run-ci-document-journey.py "${CAREER_UI_ACCEPTANCE_SCOPE##*-}"
       - name: Exercise required staged synthetic CV Files and Headcount search
-        if: ${{ env.CAREER_UI_ACCEPTANCE_SCOPE == 'full' && matrix.shard == 'cv-files' }}
+        if: ${{ env.CAREER_UI_ACCEPTANCE_SCOPE == 'full' && startsWith(matrix.shard, 'cv-files-') }}
         shell: bash
         timeout-minutes: 110
         run: |
           python3 apple/Checks/run-cv-reader-acceptance.py \
-            --device "$CAREER_UI_DEVICE" --output "$RUNNER_TEMP/career-cv-files" --simulator-only
+            --device "$CAREER_UI_DEVICE" --output "$RUNNER_TEMP/career-cv-files" --simulator-only \
+            --batch "${CAREER_UI_SHARD##*-}"
       - name: Exercise SearchAlertWriteRecoveryTests including paused-board preservation
         if: matrix.shard == 'write-recovery'
         shell: bash
@@ -496,7 +497,7 @@ jobs:
             --selection "$RUNNER_TEMP/career-unit-selected.txt" --log "$RUNNER_TEMP/career-unit.log"
       - name: Exercise native phone flows with isolated synthetic data
         id: native-ui-run
-        if: ${{ !startsWith(env.CAREER_UI_ACCEPTANCE_SCOPE, 'iphone-documents-') && matrix.shard != 'cv-files' && matrix.shard != 'write-recovery' }}
+        if: ${{ !startsWith(env.CAREER_UI_ACCEPTANCE_SCOPE, 'iphone-documents-') && !startsWith(matrix.shard, 'cv-files-') && matrix.shard != 'write-recovery' }}
         shell: bash
         timeout-minutes: 110
         run: |

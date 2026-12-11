@@ -89,6 +89,19 @@ class ShardTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 shards["select"](self.args)
 
+    def test_required_cv_batches_cover_each_default_case_once(self):
+        runner = runpy.run_path(str(Path(__file__).with_name("run-cv-reader-acceptance.py")))
+        selected = runner["selected_cases"]
+        required = runner["CV_CASES"]
+        batches = [selected(SimpleNamespace(batch=index, case=None)) for index in (0, 1)]
+        self.assertTrue(all(batches))
+        self.assertEqual(len(required), len(set(required)))
+        self.assertFalse(set(batches[0]) & set(batches[1]))
+        self.assertCountEqual(batches[0] + batches[1], required)
+        self.assertEqual(selected(SimpleNamespace(batch=None, case=None)), required)
+        self.assertEqual(selected(SimpleNamespace(batch=None, case=[required[0], required[0], required[-1]])),
+                         (required[0], required[-1]))
+
 
 if __name__ == "__main__":
     unittest.main()
