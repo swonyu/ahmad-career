@@ -129,6 +129,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     private func tapFilesEntry(_ matches: XCUIElementQuery, in contents: XCUIElement,
                                below bar: XCUIElement, above tabs: XCUIElement,
                                app: XCUIApplication, iconOnly: Bool = false) throws {
+        try wait("Files finishes loading its exact collection", app: app, timeout: 20) { contents.exists }
         for attempt in 0..<40 {
             let window = app.frame
             let top = max(window.minY, bar.frame.maxY) + 8
