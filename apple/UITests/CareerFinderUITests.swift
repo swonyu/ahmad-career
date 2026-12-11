@@ -547,6 +547,26 @@ final class CareerFinderUITests: XCTestCase {
     private func waitForTypingKey(in app: XCUIApplication,
                                   observationName: String = "keyboard readiness",
                                   visualOnly: Bool = false) -> XCTWaiter.Result {
+        let introductions = app.otherElements.matching(identifier: "UIContinuousPathIntroductionView")
+        if introductions.count != 0 {
+            guard introductions.count == 1 else {
+                XCTFail("The system typing introduction must be unique"); return .timedOut
+            }
+            let introduction = introductions.element
+            let actions = introduction.buttons.allElementsBoundByAccessibilityElement
+            guard actions.count == 1, let action = actions.first,
+                  app.frame.contains(action.frame), introduction.frame.contains(action.frame),
+                  action.isEnabled && hasVisibleHittableFrame(action, in: app) else {
+                capture("keyboard-introduction-unreachable", app: app)
+                XCTFail("The identified typing introduction needs one visible reachable action"); return .timedOut
+            }
+            capture("keyboard-first-use-introduction", app: app)
+            print("UI keyboard introduction: dismissing unique action \(String(reflecting: action.label))")
+            action.tap()
+            let dismissed = waitForObservation(timeout: 5) { !introduction.exists }
+            XCTAssertEqual(dismissed, .completed, "The system typing introduction must close before checking real keys")
+            guard dismissed == .completed else { return .timedOut }
+        }
         // XCUI reads wait for their own accessibility replies. An outer XCTest
         // waiter can time out inside isHittable and interrupt those nested reads.
         // Allow slow hosted accessibility replies without cancelling a read.
@@ -4483,8 +4503,10 @@ final class CareerFinderUITests: XCTestCase {
             search.tap()
             let field = app.searchFields.firstMatch
             XCTAssertTrue(field.waitForExistence(timeout: 5) && field.isHittable)
-            replace(field, with: "nomatch-query", in: app)
-            capture("saved-search-largest-typed-\(arabic ? "ar" : "en")", app: app)
+            field.tap()
+            XCTAssertEqual(waitForTypingKey(in: app), .completed, "Saved search needs a visible keyboard")
+            capture("saved-search-largest-focused-\(arabic ? "ar" : "en")", app: app)
+            field.typeText("nomatch-query")
             let empty = app.staticTexts[arabic ? "لا توجد متابعات مطابقة." : "No follow-ups match."]
             XCTAssertTrue(empty.waitForExistence(timeout: 5), "Toolbar search must filter the saved follow-ups")
             XCTAssertFalse(role.exists)
