@@ -1,6 +1,6 @@
 # Career Finder
 
-Career Finder helps people find jobs, keep a shortlist, prepare a profile and PDF CV, and track what happens after applying. It is designed for **iPhone and Android phones**, starts with a blank personal profile, and has no country or profession whitelist.
+Career Finder helps people find jobs, keep a shortlist, prepare a profile and PDF CV, and track what happens after applying. It is designed for **iPhone and Android phones** and starts with a blank personal profile. Manually saved job links and application tracking have no country or profession whitelist; current in-app discovery has a narrower source scope.
 
 ## Start here
 
@@ -52,17 +52,17 @@ The original request was made at `2026-11-16T22:26:12Z` and accepted as **24 hou
 
 ## Simple phone navigation
 
-The current browser candidate uses five sections. The deployed v7 baseline had four; the new Settings section is not a claim about that live version:
+The current browser source uses five sections. The deployed v7 baseline had four; the browser's Settings section is not a claim about that historical live version. Native iPhone has four tabs (Start, Search, Apply, Saved) and opens Settings separately. Android has Jobs, Apply, Receipts, Profile and Settings in its bottom navigation.
 
 | Section | What you can do |
 | --- | --- |
-| **Search** | Search selected public employer boards by role, location and remote work. See the source and original check time. Open a job or save it. |
+| **Search** | Review job search options. In-app employer-board discovery is disabled while source display rights are reviewed; public job links can still be added in Saved. |
 | **Saved** | Keep a shortlist, add a public job link, record an application stage, write a private note and set a follow-up date. Filter All, Applied or Follow-ups. |
 | **Apply** | Check your essentials, review the exact details for an available integration, stop unsent work and inspect submission receipts. |
 | **Profile** | Prepare your name, email and PDF CV; add optional professional details and LinkedIn/portfolio links; choose a phone draft or an explicit online save. |
 | **Settings** | Choose System/Light/Dark appearance and English/Arabic/device language; view only a currently confirmed account; manage available provider links and saved browser data. |
 
-Native iPhone and Android navigation retains the established app structure while adding the same application-tracking concepts, simpler connection setup and clearer next actions. The iPhone Start and Apply screens show the missing name, email or PDF essentials. Android restores earlier search results without silently making another request.
+Native iPhone and Android navigation retains the established app structure while adding the same application-tracking concepts, simpler connection setup and clearer next actions. The iPhone Start and Apply screens show the missing name, email or PDF essentials. Android preserves earlier search snapshots privately without displaying old board rows or silently making another discovery request.
 
 Removing a bookmark keeps its application record. Closing an application keeps its applied mark. Correcting an applied mark requires a separate confirmation and cannot change a matching active approved plan until that plan is stopped. Private notes and follow-up dates are local records, not employer-verified evidence.
 
@@ -70,7 +70,7 @@ Removing a bookmark keeps its application record. Closing an application keeps i
 
 Searching and local preparation do not require an account. New users supply their own details. Signing in does not automatically upload an existing draft.
 
-The Connect page shows the sign-in methods available for that deployment. Direct Google and LinkedIn sign-in require provider configuration. LinkedIn sign-in also requires a provider-reported verified email. Use the same identity on another phone to recover the same workspace. To add a sign-in method, open the existing workspace first and connect it from Account or Settings. Matching email addresses never merge accounts. Native apps use a short-lived, single-use connection code. The browser app uses its verified account directly.
+The Connect page shows the sign-in methods available for that deployment. Direct Google and LinkedIn sign-in require provider configuration. Google requires a provider-verified email; LinkedIn can sign in with a signed member identifier when a verified email is unavailable. Automatic applications require the verified account email to match the application profile. Use the same provider identity on another phone to recover the same workspace. To add a sign-in method, open the existing workspace first and connect it from Account or Settings. Matching email addresses never merge accounts. Native apps use a short-lived, single-use connection code. The browser app uses its signed-in account directly.
 
 **Save on this phone** preserves a local draft. **Save profile online** uploads the chosen profile and PDF to the private workspace. Online saves check profile revisions so another phone's changes are not silently overwritten. A comparison screen shows both versions before a deliberate choice.
 
@@ -85,7 +85,7 @@ Account controls provide cloud export, retained PDF downloads, phone disconnecti
 | Google sign-in | The account recovery check verified that signing out and signing in with Google reopened its own workspace. The Connect page reports which Google options are currently available. Provider tokens are discarded after verification. [Account recovery receipt](https://github.com/swonyu/ahmad-career/pull/4) |
 | LinkedIn profile | Save and open an optional personal profile URL. The app removes tracking information and displays the exact link in an application review. |
 | LinkedIn job search | Explicitly open LinkedIn with your entered keywords and location. LinkedIn handles its own login and application. |
-| LinkedIn account connection/sign-in | v7 has basic-link code. The candidate adds direct OIDC login with `openid profile email`, accepting a fresh provider-reported verified email or failing safely with `email_required`. Explicit basic linking requests only `openid profile` and collects no new email. Provider registration/product activation and real consent remain open. Neither flow imports a CV, submits LinkedIn applications or verifies legal identity. |
+| LinkedIn account connection/sign-in | Historical v7 had basic-link code. Current direct OIDC login requests `openid profile email` and accepts the signed member identifier even without a verified email. An optional bounded UserInfo request can supply a verified email only for the same signed member. Explicit basic linking requests only `openid profile` and collects no new email. Provider registration/product activation and real consent remain open. Neither flow imports a CV, submits LinkedIn applications or verifies legal identity. |
 | Auto Apply | The implementation prepares immutable reviews and can submit through an authorized supported employer integration after explicit approval. The public preview currently has no employer credentials, so live Auto Apply remains unavailable. |
 | Verified submission | A supported live provider must return its documented acceptance response and an application ID. A manual mark, opened link or synthetic test receipt cannot create live confirmation. |
 
@@ -97,11 +97,11 @@ Requesting **Stop** immediately holds further sending on that phone or browser. 
 
 ## Job coverage and hosting limits
 
-The starting catalog contains seven selected Greenhouse and Lever employer boards across regions and professions. A search uses up to four catalog or custom supported boards. Each board is capped at 500 validated jobs, with at most 50 results per response. Partial outages, stale data and a successful empty search have different messages.
+Current in-app employer-board search is disabled while source display rights are reviewed. When configured, the iPhone's CV-driven search uses the Headcount Labs feed for recent Saudi listings. The iPhone reads the chosen CV locally and sends only derived job titles to the hosted service, which forwards those terms to Headcount Labs. This search does not send the CV file, name, email, profile or account credentials. Results omit employer names and job descriptions. Android and the browser app do not offer that iPhone CV flow. Manually saved public job links and application records can cover any country or profession; opening an employer link contacts that employer directly.
 
-This is not an exhaustive worldwide jobs index. Country, remote-work status and work authorization are not inferred when evidence is missing. The candidate browser interface supports English and Arabic with right-to-left layout, while job postings, names, CVs and text entered by the user remain in their original language. Native bilingual integration and its acceptance are separately in progress. Earlier country-specific research records remain compatibility/history data rather than the primary discovery limit.
+**Historical employer-board design:** The earlier catalog contained seven selected Greenhouse and Lever boards across regions and professions. Its search accepted up to four catalog or custom supported boards, capped each board at 500 validated jobs, and returned at most 50 results per response. Partial outages, stale data and an empty search had distinct messages. That board flow is disabled in the current source; old private search snapshots remain recovery data. Neither the earlier catalog nor the current Saudi feed is an exhaustive worldwide jobs index. Country, remote-work status and work authorization are not inferred when evidence is missing.
 
-Public search sends no profile or CV. Search terms are not stored in the cloud workspace or shared board cache or forwarded as search queries to employers. Hosting logs may include request URLs. Opening an employer link contacts that employer directly.
+The browser and native apps offer English, Arabic and device-language display choices, with right-to-left layout for Arabic. Job postings, names, CVs and text entered by the user remain in their original language. Earlier country-specific research records remain compatibility and history data. Hosting logs may include request URLs and therefore the derived title terms sent during iPhone CV search.
 
 The managed HTTPS service was published without buying a domain, starting a paid upgrade or creating a separate paid hosting account. Its preview limits include 250 workspaces, five PDFs/25 MiB per workspace, 200 opportunities, 100 reviews, 500 submission records and ten phone connections. Each PDF is limited to 5 MiB. Provider quotas and account terms still apply; hosting is not described as unlimited or permanently free.
 
@@ -148,8 +148,8 @@ For iPhone, open `apple/AhmadCareer.xcodeproj`, select the existing `AhmadCareer
 bash apple/Checks/check-mobile.sh
 ```
 
-The [Phone quality workflow](.github/workflows/phone-quality.yml) has five gates: companion service/synthetic HTTPS, hosted storage and Worker checks, Android compile/lint, iPhone logic/unsigned Release, and isolated iPhone UI acceptance. Test fixtures use synthetic applicants and providers. No real employer application was sent during development.
+The [Phone quality workflow](.github/workflows/phone-quality.yml) includes companion service/synthetic HTTPS, hosted storage and Worker checks, Android checks, iPhone host and policy checks, an unsigned iPhone Release build, and sharded iPhone UI acceptance. Test fixtures use synthetic applicants and providers. No real employer application was sent during development.
 
-The hosted gate for published feature commit `5efda90fd5ac58b4d8b8641466056bbd0dc6bbd3` passed in [run 43983824827](https://github.com/swonyu/ahmad-career/actions/runs/43983824827/job/133706762047). This is evidence for the hosted source and full dependency audit, not an all-five-gate pass for the later iPhone repair. The [iPhone repair review](docs/strict-review-evidence/iphone-bc68-ui-repair-review.json) and [independent review](docs/strict-review-evidence/iphone-bc68-ui-repair-independent-review.json) record the corrected bytes and the runtime check pending at that historical checkpoint.
+The hosted gate for published feature commit `5efda90fd5ac58b4d8b8641466056bbd0dc6bbd3` passed in [run 43983824827](https://github.com/swonyu/ahmad-career/actions/runs/43983824827/job/133706762047). This is evidence for the hosted source and full dependency audit, not a full workflow pass for the later iPhone repair. The [iPhone repair review](docs/strict-review-evidence/iphone-bc68-ui-repair-review.json) and [independent review](docs/strict-review-evidence/iphone-bc68-ui-repair-independent-review.json) record the corrected bytes and the runtime check pending at that historical checkpoint.
 
 The retained [0.4 release verification](docs/phone-preview-release-verification.json), [earlier polish review](docs/Phone-Polish-Review-2026-11-16.md) and [earlier reliability review](docs/Phone-Quality-Review-2026-11-16.md) remain dated evidence. They must not be relabeled as results for this candidate. Physical-phone acceptance, app-store distribution, real Google/LinkedIn consent and live employer activation require their own observed results.
