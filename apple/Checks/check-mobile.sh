@@ -113,6 +113,8 @@ bash "$task_root/Checks/check-cv-loading.sh"
 python3 "$task_root/Checks/check-discovery-cooldown.py"
 # Exercise the editor's actual PDF completion and background checkpoint hooks.
 python3 "$task_root/Checks/check-profile-pdf-checkpoint.py"
+# Execute the actual UI value-read window and caller with a controlled clock.
+python3 "$task_root/Checks/check-ui-value-observation.py" --source "$task_root/UITests/CareerFinderUITests.swift"
 "$compiler" "${common[@]}" "$task_root/AhmadCareer/CareerFeed.swift" \
   "$task_root/AhmadCareer/NativeCareerStore.swift" "$task_root/Checks/NativeStoreCheck.swift" -o "$check_dir/legacy-store-check"
 "$check_dir/legacy-store-check" "$task_root/AhmadCareer/CareerResearch.json"

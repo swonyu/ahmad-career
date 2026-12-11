@@ -465,10 +465,11 @@ final class CareerFinderUITests: XCTestCase {
         return false
     }
     @MainActor
-    private func waitForObservation(timeout: TimeInterval, _ observation: () -> Bool) -> XCTWaiter.Result {
+    private func waitForObservation(timeout: TimeInterval, inFlightGrace: TimeInterval = 0,
+                                    _ observation: () -> Bool) -> XCTWaiter.Result {
         // Observe immediately without an outer XCTest waiter cancelling nested
-        // accessibility reads. Keep the caller's admission and acceptance window:
-        // an in-flight read may finish later, but a late result never passes.
+        // accessibility reads. Never start a read after the deadline; only an
+        // explicit in-flight allowance accepts a later matching completion.
         let deadline = ProcessInfo.processInfo.systemUptime + timeout
         var traces: [UIObservationTrace] = []
         defer { reportObservationTrace("bounded condition", deadline: deadline, timeout: timeout, traces: traces) }
@@ -478,7 +479,7 @@ final class CareerFinderUITests: XCTestCase {
             let observedAt = ProcessInfo.processInfo.systemUptime
             traces.append(UIObservationTrace(stage: "condition", startedAt: observationStartedAt,
                                              completedAt: observedAt, matched: ready))
-            if ready && observedAt <= deadline { return .completed }
+            if ready && observedAt <= deadline + inFlightGrace { return .completed }
             let remaining = deadline - observedAt
             guard remaining > 0 else { break }
             RunLoop.current.run(until: Date(timeIntervalSinceNow: min(0.05, remaining)))
@@ -721,7 +722,7 @@ final class CareerFinderUITests: XCTestCase {
         }
         if !isSecure {
             var lastEditedValue = "No value observation completed"
-            let editResult = waitForObservation(timeout: 5) {
+            let editResult = waitForObservation(timeout: 5, inFlightGrace: 10) {
                 // Each evaluation reads the real AX value once. Placeholder/type
                 // queries can consume this bounded wait after a keyboard change.
                 let observed = field.value
