@@ -1677,43 +1677,46 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     }
 
     func testHomeStructuredPDFPersistsProfileAndReopensSearch() throws {
-        try configure("en")
-        var app = try launchIsolatedGuest(cvCoverage: "result-return-redacted")
-        try openProfile(app, fromHome: true)
-        try enter("application.city", value: "Jeddah", app: app)
-        try nav("Save", app: app)
-        try wait("The existing profile field is saved", app: app) { self.modalIsClosed("Application profile", app: app) }
-        modalNavigationTitle = nil
+        for selectedLanguage in ["en", "ar"] {
+            try configure(selectedLanguage)
+            let profileTitle = localized("Application profile", "ملف التقديم")
+            var app = try launchIsolatedGuest(cvCoverage: "result-return-redacted")
+            defer { app.terminate() }
+            try openProfile(app, fromHome: true)
+            try enter("application.city", value: "Jeddah", app: app)
+            try nav(localized("Save", "حفظ"), app: app)
+            try wait("The existing profile field is saved", app: app) { self.modalIsClosed(profileTitle, app: app) }
+            modalNavigationTitle = nil
 
-        let filename = "CV-Home-Structured.pdf"
-        try chooseHomeCV(filename, app: app, forward: false)
-        try requireHomeCVMatch(app)
-        try showSavedHomeCV(filename, app: app)
-        app.terminate()
+            let filename = "CV-Home-Structured.pdf"
+            try chooseHomeCV(filename, app: app, forward: false)
+            try requireHomeCVMatch(app)
+            try showSavedHomeCV(filename, app: app)
+            app.terminate()
 
-        app = try launchIsolatedGuest(cvCoverage: "result-return-redacted")
-        try openProfile(app, fromHome: true)
-        let firstName = try profileValue("application.firstName", app: app, forward: false)
-        let lastName = try profileValue("application.lastName", app: app, forward: true)
-        let email = try profileValue("application.email", app: app, forward: true)
-        let city = try profileValue("application.city", app: app, forward: true)
-        let targetRoles = try profileValue("application.targetRoles", app: app, forward: true)
-        let resume = item("application.resume.currentFilename", app: app)
-        try reveal(resume, app: app, forward: false)
-        try require(firstName == "Ada" && lastName == "Example" && email == "ada@example.test"
-                    && targetRoles == "Software Engineer" && city == "Jeddah" && resume.label == filename,
-                    "Cold reopen keeps the automatically filled name, email and target role, the PDF, and the manually saved city", app: app)
-        try require(!item("profile.cvReview.reselect", app: app).exists, "The original PDF remains available on this phone", app: app)
-        captureCV("home-retained-pdf-after-relaunch", app: app)
-        try nav("Cancel", app: app)
-        try wait("The application profile closes", app: app) { self.modalIsClosed("Application profile", app: app) }
-        modalNavigationTitle = nil
-        try showSavedHomeCV(filename, app: app, forward: false)
-        try tap(app.buttons["home.addCV"], app: app, forward: false)
-        try requireHomeCVMatch(app)
-        try require(!app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].exists,
-                    "The saved search opens results without picking the PDF again", app: app)
-        app.terminate()
+            app = try launchIsolatedGuest(cvCoverage: "result-return-redacted")
+            try openProfile(app, fromHome: true)
+            let firstName = try profileValue("application.firstName", app: app, forward: false)
+            let lastName = try profileValue("application.lastName", app: app, forward: true)
+            let email = try profileValue("application.email", app: app, forward: true)
+            let city = try profileValue("application.city", app: app, forward: true)
+            let targetRoles = try profileValue("application.targetRoles", app: app, forward: true)
+            let resume = item("application.resume.currentFilename", app: app)
+            try reveal(resume, app: app, forward: false)
+            try require(firstName == "Ada" && lastName == "Example" && email == "ada@example.test"
+                        && targetRoles == "Software Engineer" && city == "Jeddah" && resume.label == filename,
+                        "Cold reopen keeps the automatically filled name, email and target role, the PDF, and the manually saved city", app: app)
+            try require(!item("profile.cvReview.reselect", app: app).exists, "The original PDF remains available on this phone", app: app)
+            captureCV("home-retained-pdf-after-relaunch", app: app)
+            try nav(localized("Cancel", "إلغاء"), app: app)
+            try wait("The application profile closes", app: app) { self.modalIsClosed(profileTitle, app: app) }
+            modalNavigationTitle = nil
+            try showSavedHomeCV(filename, app: app, forward: false)
+            try tap(app.buttons["home.addCV"], app: app, forward: false)
+            try requireHomeCVMatch(app)
+            try require(!app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].exists,
+                        "The saved search opens results without picking the PDF again", app: app)
+        }
     }
 
     func testHomeRolelessEducationCVShowsBroadSaudiOpeningsAfterColdLaunch() throws {
