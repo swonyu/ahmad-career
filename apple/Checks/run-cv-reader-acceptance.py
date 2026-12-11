@@ -22,6 +22,7 @@ RESULT_EVIDENCE_CASES = ("testCVResultCardFactsRemainSourceBacked",
                          "testCVSectorLabelsArabicLarge")
 HOME_IMPORT_CASES = ("testCVEmptyResultsRecoveryEnglishAndArabic",
                      "testHomeStructuredPDFPersistsProfileAndReopensSearch",
+                     "testHomeRolelessEducationCVShowsBroadSaudiOpeningsAfterColdLaunch",
                      "testHomeBulletedWorkHistoryFindsJobs",
                      "testHomeSavedCVCancelsFilesReplacementAcrossRelaunch",
                      "testHomeCVReplacementKeepsOnlyNewRoleAcrossRelaunch",

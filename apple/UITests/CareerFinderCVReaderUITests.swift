@@ -1700,6 +1700,71 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         app.terminate()
     }
 
+    func testHomeRolelessEducationCVShowsBroadSaudiOpeningsAfterColdLaunch() throws {
+        try configure("en")
+        let filename = "CV-Home-Roleless-Education.pdf"
+        let firstID = "headcount:sa:fixture-roleless-analyst"
+        let secondID = "headcount:sa:fixture-roleless-accountant"
+        let openings = [
+            licensedRow("fixture-roleless-analyst", title: "Data Analyst",
+                        url: "https://example.com/career-fixture/roleless-analyst", city: "Riyadh, Saudi Arabia"),
+            licensedRow("fixture-roleless-accountant", title: "Accountant",
+                        url: "https://example.com/career-fixture/roleless-accountant", city: "Jeddah, Saudi Arabia")
+        ]
+        var app = try launchIsolatedGuest(licensedRows: openings)
+        defer { app.terminate() }
+        try chooseHomeCV(filename, app: app)
+        let first = app.buttons["discovery.job." + firstID]
+        try wait("The roleless CV opens Search with a Saudi opening", app: app, timeout: 45) {
+            app.tabBars.buttons["Search"].isSelected && first.exists && !item("cvResults.loading", app: app).exists
+        }
+        let noTitle = app.staticTexts["We couldn’t identify a job title in your CV."]
+        let openingSection = app.staticTexts["Open jobs in Saudi Arabia"]
+        let firstBasis = app.staticTexts["cvResults.job.match." + firstID]
+        try require(whole(noTitle, app: app) && openingSection.exists
+                    && firstBasis.label == "Open jobs in Saudi Arabia"
+                    && !app.staticTexts["Jobs matching your CV"].exists
+                    && !app.buttons["discovery.search"].exists
+                    && !app.buttons["application.review.submit"].exists,
+                    "The visible roleless result is an open Saudi job, not a direct CV match or application", app: app)
+        let secondBasis = app.staticTexts["cvResults.job.match." + secondID]
+        try revealCVResult(secondBasis, app: app)
+        try require(secondBasis.label == "Open jobs in Saudi Arabia"
+                    && app.buttons["discovery.job." + secondID].label.contains("Accountant"),
+                    "The other licensed Saudi posting remains a broad opening", app: app)
+        let scope = app.staticTexts["cvResults.sourceScope"]
+        try revealCVResult(scope, app: app)
+        let credit = app.staticTexts["cvResults.sourceCredit"]
+        try require(scope.label == "Open roles are Saudi listings from the past 30 days supplied by Headcount Labs when available. Coverage may be limited."
+                    && credit.label.contains("Headcount Labs") && credit.label.contains("ODbL 1.0")
+                    && !app.buttons["discovery.chooseBoards"].exists
+                    && !item("cvResults.externalBoards", app: app).exists,
+                    "Broad results retain the licensed source, age, and limited-coverage explanation", app: app)
+        captureCV("home-roleless-openings", app: app)
+        try showSavedHomeCV(filename, app: app)
+        app.terminate()
+
+        app = try launchIsolatedGuest(licensedRows: openings)
+        let saved = app.buttons["home.savedSearchCV"]
+        let preview = app.staticTexts["home.cvTitle.0"]
+        try wait("Cold launch reloads the roleless CV and its opening preview on Start", app: app, timeout: 45) {
+            app.tabBars.buttons["Start"].isSelected && saved.exists && preview.exists
+                && item("home.cvLoadedCount", app: app).exists
+        }
+        try require(saved.label.contains(filename) && ["Data Analyst", "Accountant"].contains(preview.label)
+                    && app.staticTexts["We couldn’t identify a job title in your CV."].exists,
+                    "The saved CV and truthful roleless preview survive a cold launch", app: app)
+        try tap(app.buttons["home.addCV"], app: app)
+        let reopenedFirst = app.buttons["discovery.job." + firstID]
+        let reopenedSection = app.staticTexts["Open jobs in Saudi Arabia"]
+        try wait("The saved roleless CV reopens its Saudi results", app: app, timeout: 45) {
+            app.tabBars.buttons["Search"].isSelected && reopenedFirst.exists && reopenedSection.exists
+        }
+        try require(app.staticTexts["cvResults.job.match." + firstID].label == "Open jobs in Saudi Arabia"
+                    && !app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].exists,
+                    "Reopening the saved CV needs no new Files selection or manual search", app: app)
+    }
+
     func testHomeSavedCVCancelsFilesReplacementAcrossRelaunch() throws {
         for locale in ["en", "ar"] {
             try configure(locale)
