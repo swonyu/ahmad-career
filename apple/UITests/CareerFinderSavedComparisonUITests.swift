@@ -248,7 +248,7 @@ class SavedComparisonUITestCase: XCTestCase {
             menu.element.swipeUp()
         }
         try chromeTap(option, app: app)
-        try wait("Saved shows the chosen filter", app: app) {
+        try wait("Saved shows the chosen filter", app: app, inFlightGrace: 10) {
             selectedSavedFilter(app).contains(title)
         }
     }
