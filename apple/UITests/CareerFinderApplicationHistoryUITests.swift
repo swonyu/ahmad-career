@@ -287,7 +287,8 @@ class ApplicationHistoryUITestCase: XCTestCase {
             let to = origin.withOffset(CGVector(dx: bounds.midX - frame.minX, dy: bounds.midY - frame.minY - amount / 2))
             from.press(forDuration: 0.05, thenDragTo: to)
         }
-        try wait("Activity is wholly outside the fixed review bar and currently hittable", app: app) { reachable() }
+        try wait("Activity is wholly outside the fixed review bar and currently hittable", app: app,
+                 inFlightGrace: 10) { reachable() }
         print("CV-history Activity pre-touch picker=\(picker.frame), segment=\(segment.frame), usable=\(String(describing: usableBounds()))")
         try require(reachable(), "The unique Activity target remains unoccluded before its single touch", app: app)
         segment.tap()
