@@ -66,6 +66,24 @@ def observed_cases(report):
     return sorted(cases, key=lambda case: case["identifier"] or "")
 
 
+def export_failed_attachments(bundle, output, results):
+    for index, case in enumerate(results):
+        if case["result"] != "Failed":
+            continue
+        test_id = case.get("identifier")
+        if not isinstance(test_id, str) or not test_id:
+            print(f"::warning::Could not export CV Files attachments for failed case {index}: missing test ID")
+            continue
+        destination = output / "failure-attachments" / f"case-{index:03d}"
+        try:
+            destination.parent.mkdir(exist_ok=True)
+            subprocess.run(["xcrun", "xcresulttool", "export", "attachments",
+                            "--test-id", test_id, "--path", str(bundle), "--output-path", str(destination)],
+                           check=True, timeout=30, stdout=subprocess.DEVNULL)
+        except (OSError, subprocess.SubprocessError) as error:
+            print(f"::warning::Could not export CV Files attachments for {test_id}: {error}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", required=True, type=lambda value: str(uuid.UUID(value)).upper())
@@ -202,13 +220,7 @@ def main():
             json.dump(receipt, file, indent=2)
             file.write("\n")
         print(json.dumps(receipt))
-        if receipt["failed"] > 0:
-            try:
-                subprocess.run(["xcrun", "xcresulttool", "export", "attachments", "--only-failures",
-                                "--path", str(bundle), "--output-path", str(output / "failure-attachments")],
-                               check=True, timeout=30)
-            except (OSError, subprocess.SubprocessError) as error:
-                print(f"::warning::Could not export CV Files failure attachments: {error}")
+        export_failed_attachments(bundle, output, results)
         expected = [{"identifier": f"{TEST_SUITE}/{case}()", "result": "Passed"} for case in sorted(cases)]
         accepted = (stable and results == expected and receipt["passed"] == len(expected)
                     and receipt["failed"] == receipt["skipped"] == 0 and apple_exit in (None, 0))
