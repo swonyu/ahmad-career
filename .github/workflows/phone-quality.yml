@@ -564,7 +564,7 @@ jobs:
         if: steps.native-ui-run.outcome == 'success'
         run: python3 apple/Checks/shard-ui-tests.py verify --selection "$RUNNER_TEMP/career-ui-selected.txt" --log "$RUNNER_TEMP/career-iphone-ui.log"
       - name: Retain bounded DEBUG browser lifecycle diagnostics
-        if: ${{ always() && env.CAREER_UI_DEVICE != '' }}
+        if: ${{ always() && env.CAREER_UI_DEVICE != '' && matrix.shard != 'write-recovery' }}
         shell: bash
         timeout-minutes: 1
         run: |
@@ -573,7 +573,7 @@ jobs:
             --device "$CAREER_UI_DEVICE" \
             --output "$RUNNER_TEMP/career-browser-lifecycle"
       - name: Retain bounded DEBUG focus lifecycle diagnostics
-        if: ${{ always() && env.CAREER_UI_DEVICE != '' }}
+        if: ${{ always() && env.CAREER_UI_DEVICE != '' && matrix.shard != 'write-recovery' }}
         shell: bash
         timeout-minutes: 1
         run: |
