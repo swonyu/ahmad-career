@@ -1844,6 +1844,12 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(element("record.followUpDate", app: app).waitForExistence(timeout: 5))
         XCTAssertEqual(followUp.value as? String, "1", "The follow-up must be enabled before saving its date")
         let note = app.textViews["record.note"]; reveal(note, in: app); replace(note, with: "Prepare a thoughtful follow-up.", in: app)
+        let noteViewport = profileViewport(in: app), editingFrame = note.frame
+        captureObservation("18-private-note-while-typing", app: app,
+                           details: "Focused note=\(editingFrame); unobscured viewport=\(noteViewport)")
+        // Allow one point for rounding around the editor's 140-point minimum.
+        XCTAssertGreaterThanOrEqual(editingFrame.intersection(noteViewport).height, 139,
+                                   "The private note must remain readable above the keyboard while typing")
         app.buttons["Done typing"].tap(); app.buttons["record.save"].tap()
         XCTAssertTrue(app.buttons["record.edit"].waitForExistence(timeout: 5))
         app.terminate(); app = launch(id: id)
