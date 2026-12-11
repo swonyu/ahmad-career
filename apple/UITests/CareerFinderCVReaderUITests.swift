@@ -1764,6 +1764,9 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try require(whole(credit, app: app)
                         && credit.label.contains("Headcount Labs") && credit.label.contains("ODbL 1.0"),
                         "The licensed source and ODbL credit are visible", app: app)
+            let providerURL = app.links.matching(NSPredicate(format: "label == %@", "https://headcountlabs.com"))
+            try require(providerURL.count == 1 && whole(providerURL.element, app: app),
+                        "The complete provider URL is a reachable link in either language", app: app)
             let scope = app.staticTexts["cvResults.sourceScope"]
             try revealCVResult(scope, app: app)
             try require(whole(scope, app: app) && scope.label == scopeText
