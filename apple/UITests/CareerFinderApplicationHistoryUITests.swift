@@ -55,12 +55,12 @@ class ApplicationHistoryUITestCase: XCTestCase {
             let bar = bars.element.frame
             guard [bar.minX, bar.minY, bar.width, bar.height].allSatisfy(\.isFinite),
                   bar.width > 0, bar.height > 0 else { return .null }
-            top = max(top, bar.maxY + 4)
+            top = max(top, bar.maxY)
             // A presented sheet covers the underlying tab bar. Its own exact
             // navigation bar supplies the top boundary, never the background.
         } else {
             guard app.navigationBars.count <= 1, app.tabBars.count <= 1 else { return .null }
-            if app.navigationBars.count == 1 { top = max(top, app.navigationBars.element.frame.maxY + 4) }
+            if app.navigationBars.count == 1 { top = max(top, app.navigationBars.element.frame.maxY) }
             if app.tabBars.count == 1 { bottom = min(bottom, app.tabBars.element.frame.minY - 8) }
         }
         return CGRect(x: frame.minX, y: top, width: frame.width, height: bottom - top)
