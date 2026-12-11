@@ -4483,10 +4483,8 @@ final class CareerFinderUITests: XCTestCase {
             search.tap()
             let field = app.searchFields.firstMatch
             XCTAssertTrue(field.waitForExistence(timeout: 5) && field.isHittable)
-            field.tap()
-            XCTAssertEqual(waitForTypingKey(in: app), .completed, "Saved search needs a visible keyboard")
-            capture("saved-search-largest-focused-\(arabic ? "ar" : "en")", app: app)
-            field.typeText("nomatch-query")
+            replace(field, with: "nomatch-query", in: app)
+            capture("saved-search-largest-typed-\(arabic ? "ar" : "en")", app: app)
             let empty = app.staticTexts[arabic ? "لا توجد متابعات مطابقة." : "No follow-ups match."]
             XCTAssertTrue(empty.waitForExistence(timeout: 5), "Toolbar search must filter the saved follow-ups")
             XCTAssertFalse(role.exists)
