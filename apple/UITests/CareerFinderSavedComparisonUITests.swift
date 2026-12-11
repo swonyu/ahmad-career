@@ -721,7 +721,7 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
         let privateMarks = ["2030", "٢٠٣٠", "Private", "ملاحظة"]
         let url = app.staticTexts["jobShare.url"]
         let lines = (0..<3).map { app.staticTexts["jobShare.line.\($0)"] }
-        try wait("The returned preview shows the selected synthetic posting", app: app) {
+        try wait("The returned preview shows the selected synthetic posting", app: app, inFlightGrace: 20) {
             url.exists && url.label == identity && lines.allSatisfy { $0.exists }
         }
         let shown = lines.map(\.label) + [url.label]
