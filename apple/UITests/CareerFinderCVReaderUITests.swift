@@ -1243,8 +1243,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try wait("Clear remains a single action at the largest text size", app: app) {
                 !city.exists && !sector.exists && !clear.exists
             }
-            try revealCVResult(app.buttons["discovery.job." + privateJobID], app: app)
-            try require(app.buttons["discovery.job." + privateJobID].isHittable,
+            try revealCVResult(title, app: app, forward: false)
+            try require(whole(title, app: app) && row.isHittable,
                 "The first job remains reachable after clearing the large-text filters", app: app)
             app.terminate()
         }
@@ -1420,15 +1420,20 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     func testCVResultsCityChoiceAndReset() throws {
         for language in ["en", "ar"] {
             try configure(language)
-            let app = try launchIsolatedGuest(cvCoverage: "1")
+            let government = licensedRow("fixture-government", title: "Software Engineer, Public Services",
+                url: "https://careers.zatca.gov.sa/job/Fictional-role/123/", city: "Riyadh, Saudi Arabia")
+            let privateJeddah = licensedRow("fixture-jeddah", title: "Software Engineer",
+                url: "https://efan.fa.em3.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/124",
+                city: "Jeddah, Saudi Arabia")
+            let app = try launchIsolatedGuest(licensedRows: [government, privateJeddah])
             try tab("Start", "البداية", app: app)
             try tap(app.buttons["home.addCV"], app: app)
             try chooseFileInFiles("CV-Reader-Realistic.pdf", app: app)
             let filters = app.buttons["cvResults.filters"]
             let city = app.buttons["cvResults.removeCityFilter"]
             let sector = app.buttons["cvResults.removeSectorFilter"]
-            let riyadh = app.buttons["discovery.job.fixture-engineer-wide"]
-            let jeddah = app.buttons["discovery.job.fixture-engineer"]
+            let riyadh = app.buttons["discovery.job.headcount:sa:fixture-government"]
+            let jeddah = app.buttons["discovery.job.headcount:sa:fixture-jeddah"]
             let allCities = app.buttons[localized("All Saudi cities", "كل مدن السعودية")]
             let jeddahOption = app.buttons[localized("Jeddah", "جدة")]
             let riyadhOption = app.buttons[localized("Riyadh", "الرياض")]
@@ -1716,7 +1721,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             let openingText = localized("Open jobs in Saudi Arabia", "الوظائف المتاحة في السعودية")
             let scopeText = localized(
                 "Open roles are Saudi listings from the past 30 days supplied by Headcount Labs when available. Coverage may be limited.",
-                "نعرض الوظائف المتاحة في السعودية التي نُشرت خلال آخر ٣٠ يومًا، من قوائم Headcount Labs عند توفرها. قد تكون التغطية محدودة.")
+                "نعرض الوظائف المتاحة في السعودية التي نُشرت خلال آخر ٣٠ يومًا، من قوائم \u{2068}Headcount Labs\u{2069} عند توفرها. قد تكون التغطية محدودة.")
             let filename = "CV-Home-Roleless-Education.pdf"
             let firstID = "headcount:sa:fixture-roleless-analyst"
             let secondID = "headcount:sa:fixture-roleless-accountant"
