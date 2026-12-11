@@ -1190,7 +1190,10 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                     $0.frame.maxY <= resultViewport.minY
             }, "Edit and Clear All are separate, fully reachable 44-point actions above large-text results", app: app)
             try openCVFilters(from: edit, app: app)
-            try require((app.buttons["cvResults.city.Riyadh"].value as? String) == localized("Selected", "محدد"),
+            let selectedRiyadh = app.buttons["cvResults.city.Riyadh"]
+            try reveal(selectedRiyadh, app: app)
+            try require(whole(selectedRiyadh, app: app) &&
+                        (selectedRiyadh.value as? String) == localized("Selected", "محدد"),
                 "The visible Edit action opens the filter sheet without changing the selected city", app: app)
             try closeCVFilters(app)
             let pinnedFrames = try checkPinnedCVFilters(app)
@@ -1445,10 +1448,15 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                         "The active city filter offers a visible edit action", app: app)
             try selectCVFilter(riyadhOption, from: edit, app: app)
             try openCVFilters(from: filters, app: app)
-            try wait("Both canonical city choices are selected in the editor", app: app) {
-                (jeddahOption.value as? String) == localized("Selected", "محدد") &&
-                    (riyadhOption.value as? String) == localized("Selected", "محدد") && allCities.exists
-            }
+            try reveal(allCities, app: app)
+            let allCitiesVisible = whole(allCities, app: app)
+            try reveal(jeddahOption, app: app)
+            let jeddahSelected = whole(jeddahOption, app: app) &&
+                (jeddahOption.value as? String) == localized("Selected", "محدد")
+            try reveal(riyadhOption, app: app)
+            try require(allCitiesVisible && jeddahSelected && whole(riyadhOption, app: app) &&
+                        (riyadhOption.value as? String) == localized("Selected", "محدد"),
+                        "Both canonical city choices are selected in the editor", app: app)
             captureCV("area20-multiple-city-editor-" + language, app: app)
             try closeCVFilters(app)
             try wait("Both cities remain in the same accepted search with one compact city control", app: app) {
