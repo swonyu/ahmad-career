@@ -28,9 +28,10 @@ data class CVProfileState(
         else copy(sourceSHA256 = null, queryTitles = emptyList(), hasText = false, filled = retained, manualFields = manualFields + changed)
     }
 
-    internal fun edited(before: ProfileDraft, after: ProfileDraft): CVProfileState {
+    internal fun edited(before: ProfileDraft, after: ProfileDraft, explicitFields: Set<String> = emptySet()): CVProfileState {
+        require(explicitFields.all { it in CVProfilePolicy.fields })
         val previous = CVProfilePolicy.values(before)
-        val changed = CVProfilePolicy.values(after).filter { (key, value) -> previous[key] != value }.keys
+        val changed = CVProfilePolicy.values(after).filter { (key, value) -> previous[key] != value }.keys + explicitFields
         return copy(manualFields = manualFields + changed, filled = filled - changed).reconciled(after)
     }
 

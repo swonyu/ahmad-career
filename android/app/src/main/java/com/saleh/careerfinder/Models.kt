@@ -242,7 +242,8 @@ data class StorageProblem(val record: String, val writing: Boolean)
 data class PhoneImport(val profile: ProfileDraft, val jobs: List<Opportunity>, val manualApplied: Set<String>,
     val applicationRecords: Map<String, ApplicationRecordBundle> = emptyMap(),
     val opportunityDraft: OpportunityDraft = OpportunityDraft(),
-    val recoveredOpportunityDrafts: List<OpportunityDraft> = emptyList())
+    val recoveredOpportunityDrafts: List<OpportunityDraft> = emptyList(),
+    val cvProfile: CVProfileState = CVProfileState())
 
 data class CareerUiState(
     val loaded: Boolean = false, val connection: Connection? = null, val requiresPairing: Boolean = false,

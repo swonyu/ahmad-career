@@ -228,6 +228,107 @@ class CVImportPhoneTest {
         assertTrue(service.calls.isEmpty())
     }
 
+    @Test fun explicitAnySurvivesNewCVAndPrivateReopenWhileUnknownPreferencesCanFill() = runBlocking {
+        val vm = open()
+        main {
+            vm.setForeground(true)
+            vm.editProfile("city") { it.copy(city = "Jeddah") }
+            vm.editProfile("experienceLevel") { it.copy(experienceLevel = "any") }
+        }
+        val pdf = documentLines(listOf("Full name: Aya Vale", "City: Riyadh", "Country: Saudi Arabia",
+            "Professional headline: Software Engineer", "Experience level: Senior", "Work preferences: Hybrid"))
+        val sha = BoundaryPolicy.sha256(pdf.readBytes())
+        choose(vm, pdf)
+        val imported = completed(vm, sha)
+        assertEquals("Jeddah", imported.profile.city)
+        assertEquals("any", imported.profile.experienceLevel)
+        assertEquals(setOf("hybrid"), imported.profile.workModes)
+        assertTrue(imported.cvProfile.manualFields.containsAll(setOf("city", "experienceLevel")))
+        close(vm)
+        val reopened = open()
+        assertEquals(imported.profile, reopened.state.value.profile)
+        assertEquals(imported.cvProfile, reopened.state.value.cvProfile)
+    }
+
+    @Test fun confirmedFileSnapshotKeepsBlankEmailAfterSavedPDFReadAndReopen() = runBlocking {
+        val pdf = document("Software Engineer")
+        val bytes = pdf.readBytes()
+        val sha = BoundaryPolicy.sha256(bytes)
+        val profile = ProfileDraft(firstName = "Saved", email = "", resume = Resume("Snapshot CV.pdf",
+            bytes.size.toLong(), sha, Base64.encodeToString(bytes, Base64.NO_WRAP)))
+        val backup = File.createTempFile("cv-snapshot-", ".json", app.cacheDir).also {
+            it.writeText(WorkspaceTransfer.export(CareerUiState(profile = profile), null, true).toString())
+            files += it
+        }
+        val vm = open()
+        main { vm.inspectWorkspaceImport(Uri.fromFile(backup), vm.state.value.privateScope) }
+        val preview = vm.state.first { !it.busy && it.workspaceImport != null }.workspaceImport!!
+        main { vm.importWorkspace(preview.token, true, true, false, false) }
+        vm.state.first { !it.busy && it.workspaceImport == null }
+        assertNull(vm.state.value.error)
+        assertEquals(CVProfilePolicy.fields, vm.state.value.cvProfile.manualFields)
+        close(vm)
+        val reopened = open()
+        main { reopened.setForeground(true); reopened.readSavedCV() }
+        val reread = completed(reopened, sha)
+        assertEquals("", reread.profile.email)
+        assertEquals("Saved", reread.profile.firstName)
+        assertEquals(profile.resume, reread.profile.resume)
+        val persisted = WorkspaceStorage.decode(disk.read(reread.privateScope), null)
+        assertEquals(reread.profile, persisted.profile)
+        assertEquals(CVProfilePolicy.fields, persisted.cvProfile.manualFields)
+        assertTrue(service.calls.isEmpty())
+    }
+
+    @Test fun copyingPhoneProfilePreservesManualClearAndUntouchedCVFactsOnReplacement() = runBlocking {
+        val guest = open()
+        main { guest.setForeground(true) }
+        val firstPDF = document("Software Engineer")
+        choose(guest, firstPDF)
+        completed(guest, BoundaryPolicy.sha256(firstPDF.readBytes()))
+        main { guest.editProfile("email") { it.copy(email = "") }; guest.saveProfile() }
+        guest.state.first { !it.busy && !it.profileDirty }
+        close(guest)
+        val original = checkNotNull(disk.rows["workspace-unpaired"])
+        disk.write("connection", connection.toJson())
+        val connected = open()
+        main { connected.inspectPhoneDraft() }
+        connected.state.first { !it.busy && it.phoneImport != null }
+        main { connected.importPhoneDraft(true, false) }
+        connected.state.first { !it.busy && it.phoneImport == null }
+        assertNull(connected.state.value.error)
+        assertTrue("email" in connected.state.value.cvProfile.manualFields)
+        assertEquals("Ava", connected.state.value.cvProfile.filled["firstName"])
+        val nextPDF = document("Data Analyst", "Bea Example")
+        main { connected.setForeground(true) }
+        choose(connected, nextPDF)
+        val replaced = completed(connected, BoundaryPolicy.sha256(nextPDF.readBytes()))
+        assertEquals("", replaced.profile.email)
+        assertEquals("Bea", replaced.profile.firstName)
+        assertEquals("Data Analyst", replaced.profile.headline)
+        assertEquals(original, disk.rows["workspace-unpaired"])
+    }
+
+    @Test fun aPhoneDraftWithOnlyAManualClearCanBeReviewedAndCopiedPrivately() = runBlocking {
+        val blank = ProfileDraft()
+        val ownership = CVProfileState().edited(blank.copy(email = "typed@example.test"), blank)
+        val saved = WorkspaceStorage.encode(CareerUiState(profile = blank, cvProfile = ownership)).toString()
+        disk.rows["workspace-unpaired"] = saved
+        disk.write("connection", connection.toJson())
+        val vm = open()
+        main { vm.inspectPhoneDraft() }
+        val preview = vm.state.first { !it.busy }.phoneImport
+        assertNotNull("An explicit clear is a saved phone draft", preview)
+        assertEquals(ownership, preview!!.cvProfile)
+        main { vm.importPhoneDraft(true, false) }
+        vm.state.first { !it.busy && it.phoneImport == null }
+        assertNull(vm.state.value.error)
+        assertEquals("", vm.state.value.profile.email)
+        assertTrue("email" in vm.state.value.cvProfile.manualFields)
+        assertEquals(saved, disk.rows["workspace-unpaired"])
+        assertTrue(service.calls.all { it == "GET workspace" })
+    }
+
     @Test fun importFillsPrivateDraftStartsFeedAndRestoresSavedPosting() = runBlocking {
         disk.write("connection", connection.toJson())
         val vm = open()

@@ -83,6 +83,30 @@ class CVProfileStateTest {
         assertFalse(replaced.filled.containsKey("firstName"))
     }
 
+    @Test fun choosingTheCurrentExperienceLevelKeepsItAcrossCVReplacement() {
+        val blank = ProfileDraft()
+        val chosen = CVProfileState().edited(blank, blank.copy(experienceLevel = "any"), setOf("experienceLevel"))
+        val (merged, _) = readInto("Experience level: Senior", blank, chosen)
+        assertEquals("any", merged.experienceLevel)
+
+        val (first, ownership) = readInto("Experience level: Senior")
+        val reconfirmed = ownership.edited(first, first, setOf("experienceLevel"))
+        val (replacement, _) = readInto("Experience level: Entry", first, reconfirmed, secondHash)
+        assertEquals("senior", replacement.experienceLevel)
+    }
+
+    @Test fun firstCVStillFillsUnknownPreferencesAfterAManualCity() {
+        val blank = ProfileDraft()
+        val entered = blank.copy(city = "Jeddah")
+        val chosen = CVProfileState().edited(blank, entered, setOf("city"))
+        val (merged, ownership) = readInto("City: Riyadh\nCountry: Saudi Arabia\nExperience level: Senior\nWork preferences: Hybrid", entered, chosen)
+        assertEquals("Jeddah", merged.city)
+        assertEquals("senior", merged.experienceLevel)
+        assertEquals(setOf("hybrid"), merged.workModes)
+        assertEquals(setOf("city"), ownership.manualFields)
+        assertEquals(ownership, CVProfileState.decode(ownership.json()))
+    }
+
     @Test fun conflictingSavedCountryCannotAcquirePdfCity() {
         val entered = ProfileDraft(country = "AE")
         val (merged, ownership) = readInto(firstText, entered)

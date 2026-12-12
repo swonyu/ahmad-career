@@ -129,6 +129,21 @@ class NavigationPhoneAcceptanceTest {
         compose.waitUntil(5_000) { !model.state.value.busy }
     }
 
+    @Test fun selectingTheCurrentExperienceChipRecordsTheManualChoice() {
+        compose.onNodeWithTag("navigation-profile").revealNavigationTab().performClick()
+        val list = compose.onNodeWithTag("profile-list")
+        list.performScrollToNode(hasText(strings("Add experience and preferences")))
+        compose.onNodeWithText(strings("Add experience and preferences")).performClick()
+        val any = hasContentDescription(strings.format("Experience level: {0}", listOf(strings("Any"))))
+        list.performScrollToNode(any)
+        compose.onNode(any).performScrollTo().assertIsSelected().performTouchInput { click() }
+        compose.runOnIdle {
+            assertEquals("any", model.state.value.profile.experienceLevel)
+            assertTrue("A same-value tap is an explicit choice", "experienceLevel" in model.state.value.cvProfile.manualFields)
+        }
+        capture("manual-any-experience-choice")
+    }
+
     @Test fun typingTheFirstContactAndClearingItKeepsProfileFieldFocus() {
         compose.onNodeWithTag("navigation-profile").revealNavigationTab().performClick()
         val list = compose.onNodeWithTag("profile-list")

@@ -445,9 +445,9 @@ class CareerViewModel internal constructor(application: Application, private val
         discovery.attachPrivateSession(vault, searchName(null))
     }
 
-    fun editProfile(change: (ProfileDraft) -> ProfileDraft) = editReview {
+    fun editProfile(field: String? = null, change: (ProfileDraft) -> ProfileDraft) = editReview {
         val profile = change(it.profile)
-        val cv = it.cvProfile.edited(it.profile, profile)
+        val cv = it.cvProfile.edited(it.profile, profile, field?.let(::setOf).orEmpty())
         it.copy(profile = profile, profileDirty = true, cvProfile = cv,
             cvSearch = if (cv.eligible(profile)) it.cvSearch else CVSearchState())
     }
@@ -475,7 +475,12 @@ class CareerViewModel internal constructor(application: Application, private val
             if (offer == null || !unchanged(current) || !current.loaded || current.storageBlocked ||
                 current.busy || current.profileConflict != null) break
             val profile = offer.applying(selected, current.profile)
-            val next = current.copy(profile = profile, cvProfile = current.cvProfile.edited(current.profile, profile), profileDirty = true,
+            val chosen = selected.map { when (it) {
+                LinkedInProfileSuggestion.Field.GivenName -> "firstName"
+                LinkedInProfileSuggestion.Field.FamilyName -> "lastName"
+                LinkedInProfileSuggestion.Field.VerifiedEmail -> "email"
+            } }.toSet()
+            val next = current.copy(profile = profile, cvProfile = current.cvProfile.edited(current.profile, profile, chosen), profileDirty = true,
                 plan = null, reviewingRecoveredPlan = false, reviewGeneration = current.reviewGeneration + 1,
                 obsoleteReviews = current.obsoleteReviews + listOfNotNull(current.plan?.takeIf(ReviewPlan::unapproved)?.id))
             if (mutable.compareAndSet(current, next)) {
@@ -734,10 +739,10 @@ class CareerViewModel internal constructor(application: Application, private val
         require(state.value.connection != null) { "Pair a workspace before copying a phone draft." }
         val phone = savedWorkspace(null)
         val hasOpportunity = phone.opportunityDraft.hasContent || phone.recoveredOpportunityDrafts.any { it.hasContent }
-        if (phone.profile == ProfileDraft() && phone.jobs.isEmpty() && phone.applicationRecords.isEmpty() && !hasOpportunity) {
+        if (phone.profile == ProfileDraft() && phone.cvProfile.manualFields.isEmpty() && phone.jobs.isEmpty() && phone.applicationRecords.isEmpty() && !hasOpportunity) {
             mutable.update { it.copy(notice = "There is no saved phone draft to copy.") }
         } else mutable.update { it.copy(phoneImport = PhoneImport(phone.profile, phone.jobs, phone.manualApplied, phone.applicationRecords,
-            phone.opportunityDraft, phone.recoveredOpportunityDrafts)) }
+            phone.opportunityDraft, phone.recoveredOpportunityDrafts, phone.cvProfile)) }
     }
 
     fun closePhoneImport() { mutable.update { it.copy(phoneImport = null) } }
@@ -785,7 +790,7 @@ class CareerViewModel internal constructor(application: Application, private val
             val (opportunity, recovered) = mergeOpportunityDrafts(current.opportunityDraft, current.recoveredOpportunityDrafts,
                 phone.opportunityDraft, phone.recoveredOpportunityDrafts)
             val legacyApplied = current.manualApplied + jobs.filter { pair -> pair.first.id in phone.manualApplied }.map { pair -> pair.second.id }
-            val next = current.copy(profile = profile, cvProfile = if (includeProfile) CVProfileState() else current.cvProfile,
+            val next = current.copy(profile = profile, cvProfile = if (includeProfile) phone.cvProfile.reconciled(profile) else current.cvProfile,
                 cvSearch = if (includeProfile) CVSearchState() else current.cvSearch, profileDirty = includeProfile || current.profileDirty,
                 jobs = allJobs, applicationRecords = records,
                 opportunityDraft = opportunity, recoveredOpportunityDrafts = recovered,
@@ -2017,7 +2022,7 @@ class CareerViewModel internal constructor(application: Application, private val
             val profile = if (includeProfile) incoming.profile.copy(revision = before.profile.revision,
                 resume = if (includePDF) incoming.profile.resume else before.profile.resume,
                 removeResume = if (includePDF) false else before.profile.removeResume) else before.profile
-            val next = before.copy(profile = profile, cvProfile = if (includeProfile) CVProfileState() else before.cvProfile,
+            val next = before.copy(profile = profile, cvProfile = if (includeProfile) CVProfileState(manualFields = CVProfilePolicy.fields) else before.cvProfile,
                 cvSearch = if (includeProfile) CVSearchState() else before.cvSearch, profileDirty = includeProfile || before.profileDirty,
                 jobs = jobs, applicationRecords = records, recordDrafts = drafts, recordDraftAlternatives = storedAlternatives,
                 opportunityDraft = opportunity, recoveredOpportunityDrafts = recovered, answers = answers,
