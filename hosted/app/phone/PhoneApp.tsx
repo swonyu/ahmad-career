@@ -498,6 +498,7 @@ export default function PhoneApp({ account }: { account: Account }) {
   };
 
   const searchJobs = (mode: "new" | "more" | "retry" = "new", revealResults = false, suggestedBoards?: string[]) => run(mode === "more" ? "Loading more jobs" : "Searching employer boards", async generation => {
+    if (rightsScope) throw Error("In-app employer-board search is currently unavailable. In the web app, choose Add job link to save a posting you found elsewhere.");
     // A new result page changes the user's current search. Earlier prepared
     // reviews remain available in Saved reviews, but cannot be relabelled as it.
     setAutoSearch(null);
@@ -594,6 +595,7 @@ export default function PhoneApp({ account }: { account: Account }) {
   });
 
   const captureCurrentSearch = () => run("Checking all current search results", async generation => {
+    if (rightsScope) throw Error("In-app employer-board search is currently unavailable. In the web app, choose Add job link to save a posting you found elsewhere.");
     const data = local(), first = searchPage, requested = searchedFilters;
     if (!first || !requested || restored) throw Error("Search again to check current openings before preparing applications.");
     const scope = data.scope, controller = new AbortController();
