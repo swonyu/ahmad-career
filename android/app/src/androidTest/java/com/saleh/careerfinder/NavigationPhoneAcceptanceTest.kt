@@ -3,7 +3,9 @@ package com.saleh.careerfinder
 import android.app.Instrumentation
 import android.content.Intent
 import android.os.SystemClock
+import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -208,7 +210,11 @@ class NavigationPhoneAcceptanceTest {
         assertTrue(model.state.value.receipts.isEmpty()); assertTrue(service.routes.isEmpty())
     }
 
-    @Test fun savedPublicJob_sharePreviewOpensSystemChooser_andCancelKeepsPrivateDetails() {
+    @Test fun savedPublicJob_sharePreviewOpensSystemChooser_andCancelKeepsPrivateDetails() = sharePublicJob(false)
+
+    @Test fun keyboardSharePreviewKeepsWarningAndPublicTextReachable() = sharePublicJob(true)
+
+    private fun sharePublicJob(hardwareKeyboard: Boolean) {
         val posting = page.jobs.first()
         compose.runOnIdle { model.addDiscoveredOpportunity(posting) {} }
         compose.waitUntil(5_000) { !model.state.value.busy && model.state.value.jobs.size == 1 }
@@ -225,16 +231,33 @@ class NavigationPhoneAcceptanceTest {
         val storedBeforeShare = store.records.getValue("workspace-unpaired")
 
         compose.onNodeWithTag("jobs-list").performScrollToNode(hasTestTag("job-share-open"))
-        compose.onNodeWithTag("job-share-open").performClick()
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        if (hardwareKeyboard) {
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+            compose.onNodeWithTag("jobs-list").performScrollToNode(hasTestTag("job-share-open"))
+            compose.onNodeWithTag("job-share-open").performClick()
+        } else {
+            // A real touchscreen event sets the system input mode; View.performClick does not.
+            val center = compose.onNodeWithTag("job-share-open").fetchSemanticsNode().boundsInWindow.center
+            val down = SystemClock.uptimeMillis()
+            for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, center.x, center.y, 0)
+                    .apply { source = InputDevice.SOURCE_TOUCHSCREEN }
+                try { instrumentation.sendPointerSync(event) } finally { event.recycle() }
+            }
+        }
+        compose.runOnIdle {
+            assertEquals("The share preview must retain the requested input mode", !hardwareKeyboard,
+                compose.activity.window.decorView.isInTouchMode)
+        }
         val expected = BoundaryPolicy.jobShareText(job.title, job.company, job.sourceName, job.url)
         compose.onNodeWithTag("job-share-preview").assertTextEquals(expected)
         assertEquals(listOf(job.title, job.company, posting.sourceName, job.url), expected.lines())
         assertFalse(expected.contains(privateNote))
         assertFalse(expected.contains(privateCv))
         compose.onNodeWithText(strings("Review the job details and link below before sharing. Only share public posting links, not personal invitations. Your application record and CV are not included.")).assertIsDisplayed()
-        capture("saved-job-share-preview")
+        capture(if (hardwareKeyboard) "saved-job-share-preview-keyboard" else "saved-job-share-preview")
 
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
         val ownPackage = instrumentation.targetContext.packageName
         val chooserMonitor = object : Instrumentation.ActivityMonitor() {
             @Volatile var startedChooser: Intent? = null
