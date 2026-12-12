@@ -1505,8 +1505,8 @@ struct NativeApplicationProfileEditor: View {
     private func linkedInActionLabel(_ title: String) -> some View {
         Text(l10n(title))
             .multilineTextAlignment(.leading)
-            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
-            .fixedSize(horizontal: false, vertical: dynamicTypeSize.isAccessibilitySize)
+            .lineLimit(nil)
+            .fixedSize(horizontal: false, vertical: true)
     }
     private func checkpointBeforeLinkedIn() -> Bool {
         guard !occupied, !conflicts else { return false }
