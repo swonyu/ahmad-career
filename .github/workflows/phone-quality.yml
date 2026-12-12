@@ -184,7 +184,7 @@ jobs:
         run: |
           set -o pipefail
           tasks=(:app:assembleDebug :app:assembleDebugAndroidTest)
-          if [ "$CAREER_ANDROID_ACCEPTANCE_SCOPE" != android-picker ]; then tasks+=(:app:lintDebug); fi
+          if [ "$CAREER_ANDROID_ACCEPTANCE_SCOPE" != android-picker ]; then tasks+=(:app:testDebugUnitTest :app:lintDebug); fi
           if [ "$CAREER_ANDROID_ACCEPTANCE_SCOPE" = android-connected-picker ]; then tasks+=(:app:bundleRelease); fi
           for attempt in 1 2; do
             log="$RUNNER_TEMP/career-android-build-$attempt.log"
@@ -226,6 +226,7 @@ jobs:
           name: ${{ inputs.acceptance_scope == 'android-picker' && format('android-picker-{0}', github.run_id) || format('android-lint-{0}', github.run_id) }}
           path: |
             android/app/build/reports/lint-results-debug.*
+            android/app/build/test-results/testDebugUnitTest/*.xml
             android/app/build/outputs/bundle/release/app-release.aab
             android/checks/ci-evidence/**
             ${{ runner.temp }}/career-android-release.sha256
