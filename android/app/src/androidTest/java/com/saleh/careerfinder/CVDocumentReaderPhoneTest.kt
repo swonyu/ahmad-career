@@ -159,6 +159,9 @@ class CVDocumentReaderPhoneTest {
     }
 
     @Test fun emptyAndInvalidDocumentsHaveDistinctOutcomes() = runBlocking {
+        val parentPid = android.os.Process.myPid()
+        val valid = pdf { _, c -> lines(c, english, 40f); lines(c, arabic, 160f, true) }
+        requireBilingual(ReadablePDF.read(context, valid).text)
         val blank = ReadablePDF.read(context, pdf { _, c -> c.drawColor(Color.WHITE) })
         assertEquals("", blank.text)
         assertTrue(blank.partial)
@@ -174,6 +177,44 @@ class CVDocumentReaderPhoneTest {
                 // The shared byte policy rejects oversize input before parsing.
             }
         }
+        // A rejected PDF must not poison the next identical valid document in this app process.
+        requireBilingual(ReadablePDF.read(context, valid).text)
+        try {
+            ReadablePDF.validate(context, invalid[1])
+            fail("Malformed workspace PDF passed native validation")
+        } catch (_: IllegalArgumentException) {}
+        ReadablePDF.validate(context, valid)
+        assertEquals(parentPid, android.os.Process.myPid())
+    }
+
+    @Suppress("DEPRECATION")
+    @Test fun cancellingAnActivePdfReadAllowsTheNextRead() = runBlocking {
+        val models = context.noBackupFilesDir
+        val entered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val observer = object : android.os.FileObserver(models.path, android.os.FileObserver.CREATE) {
+            override fun onEvent(event: Int, path: String?) {
+                if (path == "cv-ocr-4.1.0") entered.complete(Unit)
+            }
+        }
+        val bytes = pdf(12) { _, c -> lines(c, english, 40f) }
+        var returned = false
+        observer.startWatching()
+        val job = launch(kotlinx.coroutines.Dispatchers.IO) {
+            ReadablePDF.read(context, bytes)
+            returned = true
+        }
+        try {
+            kotlinx.coroutines.withTimeout(15_000) { entered.await() }
+            assertTrue("Read reached OCR in the supplied private model directory", job.isActive)
+        } finally {
+            job.cancel()
+            job.join()
+            observer.stopWatching()
+        }
+        assertFalse(returned)
+        assertTrue(context.cacheDir.listFiles().orEmpty().none { it.name.startsWith("resume-check-") })
+        val valid = pdf { _, c -> lines(c, english, 40f) }
+        assertTrue(canonical(ReadablePDF.read(context, valid).text).contains("software engineer"))
     }
 
     @Test fun cancelledReadDoesNotPublishAResult() = runBlocking {

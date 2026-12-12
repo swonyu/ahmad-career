@@ -39,72 +39,80 @@ internal object ReadablePDF {
 
     fun validate(context: Context, bytes: ByteArray) {
         withPDFFile(context, bytes) { file ->
-            withRenderer(file) { renderer -> validateFirstPage(renderer) }
+            if (OreoPDF.required) OreoPDF.validate(context, file) else validateFile(file)
         }
+    }
+
+    internal fun validateFile(file: File) {
+        withRenderer(file) { renderer -> validateFirstPage(renderer) }
     }
 
     suspend fun read(context: Context, bytes: ByteArray): CVDocumentText = withContext(Dispatchers.IO) {
         val coroutine = currentCoroutineContext()
         coroutine.ensureActive()
         withPDFFile(context, bytes) { file ->
-            withRenderer(file) { renderer ->
-                validateFirstPage(renderer)
-                withExtensionText(file) { extensionText ->
-                    var ocr: TessBaseAPI? = null
-                    var triedOCR = false
-                    val count = minOf(renderer.pageCount, MAX_PAGES)
-                    val pages = Array(count) { "" }
-                    val nativePages = Array(count) { "" }
-                    val ocrPages = Array(count) { "" }
-                    var partial = renderer.pageCount > count
-                    try {
-                        for (index in pages.indices) {
-                            coroutine.ensureActive()
-                            try {
-                                renderer.openPage(index).use { page ->
-                                    val native = when {
-                                        Build.VERSION.SDK_INT >= 35 -> nativeText(page)
-                                        extensionText != null -> extensionText(index)
-                                        else -> CVDocumentText("", false)
-                                    }
-                                    val selectable = native.text.replace('\u000C', ' ').lineSequence().filter { line ->
-                                        line.none { it == '\uFFFD' || Character.getType(it) == Character.PRIVATE_USE.toInt() }
-                                    }.joinToString("\n")
-                                    nativePages[index] = selectable
-                                    pages[index] = selectable
-                                    partial = partial || native.partial || selectable != native.text
-                                    coroutine.ensureActive()
-                                    // Untagged images can coexist with a full native text layer.
-                                    if (!triedOCR) {
-                                        triedOCR = true
-                                        ocr = openOCR(context)
-                                    }
-                                    val engine = ocr
-                                    val recognized = if (engine == null) CVDocumentText("", true) else
-                                        recognize(page, engine) { coroutine.ensureActive() }
-                                    val scanned = recognized.text.replace('\u000C', ' ')
-                                    ocrPages[index] = scanned
-                                    val combined = mergePage(selectable, scanned)
-                                    pages[index] = combined.text
-                                    partial = partial || recognized.partial || combined.partial
+            if (OreoPDF.required) OreoPDF.read(context, file)
+            else readFile(context, file) { coroutine.ensureActive() }
+        }
+    }
+
+    internal fun readFile(context: Context, file: File, checkActive: () -> Unit): CVDocumentText =
+        withRenderer(file) { renderer ->
+            validateFirstPage(renderer)
+            withExtensionText(file) { extensionText ->
+                var ocr: TessBaseAPI? = null
+                var triedOCR = false
+                val count = minOf(renderer.pageCount, MAX_PAGES)
+                val pages = Array(count) { "" }
+                val nativePages = Array(count) { "" }
+                val ocrPages = Array(count) { "" }
+                var partial = renderer.pageCount > count
+                try {
+                    for (index in pages.indices) {
+                        checkActive()
+                        try {
+                            renderer.openPage(index).use { page ->
+                                val native = when {
+                                    Build.VERSION.SDK_INT >= 35 -> nativeText(page)
+                                    extensionText != null -> extensionText(index)
+                                    else -> CVDocumentText("", false)
                                 }
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (_: Exception) {
-                                partial = true
+                                val selectable = native.text.replace('\u000C', ' ').lineSequence().filter { line ->
+                                    line.none { it == '\uFFFD' || Character.getType(it) == Character.PRIVATE_USE.toInt() }
+                                }.joinToString("\n")
+                                nativePages[index] = selectable
+                                pages[index] = selectable
+                                partial = partial || native.partial || selectable != native.text
+                                checkActive()
+                                // Untagged images can coexist with a full native text layer.
+                                if (!triedOCR) {
+                                    triedOCR = true
+                                    ocr = openOCR(context)
+                                }
+                                val engine = ocr
+                                val recognized = if (engine == null) CVDocumentText("", true) else
+                                    recognize(page, engine, checkActive)
+                                val scanned = recognized.text.replace('\u000C', ' ')
+                                ocrPages[index] = scanned
+                                val combined = mergePage(selectable, scanned)
+                                pages[index] = combined.text
+                                partial = partial || recognized.partial || combined.partial
                             }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            partial = true
                         }
-                        coroutine.ensureActive()
-                        // Keep failed/empty page slots in each source for matching reference cutoffs.
-                        CVDocumentText(pages.filter(String::isNotBlank).joinToString("\n\n"), partial,
-                            nativeText = pageStream(nativePages), ocrText = pageStream(ocrPages))
-                    } finally {
-                        ocr?.recycle()
                     }
+                    checkActive()
+                    // Keep failed/empty page slots in each source for matching reference cutoffs.
+                    CVDocumentText(pages.filter(String::isNotBlank).joinToString("\n\n"), partial,
+                        nativeText = pageStream(nativePages), ocrText = pageStream(ocrPages))
+                } finally {
+                    ocr?.recycle()
                 }
             }
         }
-    }
 
     private fun pageStream(pages: Array<String>): String =
         if (pages.all(String::isBlank)) "" else pages.joinToString("\n\u000C\n")

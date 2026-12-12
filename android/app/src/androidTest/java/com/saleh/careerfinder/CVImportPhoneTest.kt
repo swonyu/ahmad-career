@@ -282,6 +282,44 @@ class CVImportPhoneTest {
         assertEquals(listOf(sha, sha), durableSHAAtRead.toList())
     }
 
+    @Test fun rejectedMalformedPDFKeepsWorkspaceAndAllowsValidReplacementInTheSameProcess() = runBlocking {
+        val vm = open()
+        main { vm.setForeground(true) }
+        val first = document("Software Engineer")
+        val firstBytes = first.readBytes()
+        val firstSHA = BoundaryPolicy.sha256(firstBytes)
+        choose(vm, first)
+        val before = completed(vm, firstSHA)
+        val scope = before.privateScope
+        val savedBefore = disk.rows[scope]
+        val malformed = File.createTempFile("cv-malformed-fixture-", ".pdf", app.cacheDir).also {
+            it.writeText("%PDF-1.7\nno pages")
+            files += it
+        }
+        choose(vm, malformed)
+        val rejected = vm.state.first { !it.busy && it.error != null }
+        assertFalse(rejected.storageBlocked)
+        assertEquals(before.profile, rejected.profile)
+        assertEquals(before.cvProfile, rejected.cvProfile)
+        assertEquals(before.cvSearch, rejected.cvSearch)
+        assertEquals("A rejected file cannot rewrite the private workspace", savedBefore, disk.rows[scope])
+        assertArrayEquals(firstBytes, Base64.decode(checkNotNull(rejected.profile.resume?.dataBase64), Base64.NO_WRAP))
+
+        val replacement = document("Accountant", "Bea Vale")
+        val replacementBytes = replacement.readBytes()
+        val replacementSHA = BoundaryPolicy.sha256(replacementBytes)
+        choose(vm, replacement)
+        val restored = completed(vm, replacementSHA)
+        assertEquals("Bea", restored.profile.firstName)
+        assertEquals(listOf("Accountant"), restored.cvProfile.queryTitles)
+        val durable = WorkspaceStorage.decode(checkNotNull(disk.read(scope)), null)
+        assertEquals(restored.profile, durable.profile)
+        assertEquals(restored.cvProfile, durable.cvProfile)
+        assertArrayEquals(replacementBytes, Base64.decode(checkNotNull(durable.profile.resume?.dataBase64), Base64.NO_WRAP))
+        assertEquals(listOf(listOf("Software Engineer"), listOf("Accountant")), feed.calls.toList())
+        assertTrue(service.calls.isEmpty())
+    }
+
     @Test fun pickerTicketCannotSurviveGuestToConnectedToGuest() = runBlocking {
         val vm = open()
         val guest = vm.state.value.privateScope
