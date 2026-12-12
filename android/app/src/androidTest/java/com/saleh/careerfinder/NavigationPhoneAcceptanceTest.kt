@@ -127,6 +127,40 @@ class NavigationPhoneAcceptanceTest {
         compose.waitUntil(5_000) { !model.state.value.busy }
     }
 
+    @Test fun typingTheFirstContactAndClearingItKeepsProfileFieldFocus() {
+        compose.onNodeWithTag("navigation-profile").revealNavigationTab().performClick()
+        val list = compose.onNodeWithTag("profile-list")
+        list.performScrollToNode(hasText(strings("Add experience and preferences")))
+        compose.onNodeWithText(strings("Add experience and preferences")).performClick()
+        val phone = hasText(strings("Phone (optional)")) and hasSetTextAction()
+        list.performScrollToNode(phone)
+        val phoneField = compose.onNode(phone)
+        phoneField.performClick().assertIsFocused()
+        // The first character inserts the reusable-contact card above this row.
+        phoneField.performTextInput("+")
+        compose.waitForIdle()
+        phoneField.assertIsFocused()
+        phoneField.performTextInput("966500000999")
+        compose.runOnIdle { assertEquals("+966500000999", model.state.value.profile.phone) }
+        phoneField.performTextClearance()
+        compose.waitForIdle()
+        phoneField.assertIsFocused()
+
+        val city = hasText(strings("City (optional)")) and hasSetTextAction()
+        list.performScrollToNode(city)
+        val cityField = compose.onNode(city)
+        cityField.performClick().performTextInput("J")
+        compose.waitForIdle()
+        cityField.assertIsFocused()
+        cityField.performTextInput("eddah")
+        compose.runOnIdle {
+            assertEquals("Jeddah", model.state.value.profile.city)
+            assertEquals("", model.state.value.profile.phone)
+            assertTrue(service.routes.isEmpty())
+            assertTrue(service.pairs.isEmpty())
+        }
+    }
+
     @Test fun privateRecord_datesNotesAndFollowUp_areUsableAtLargeText_withoutCreatingAReceipt() {
         val job = addJob(); openRecord(job); stage("Applied")
         compose.runOnIdle { model.editApplicationRecordDraft({ it.copy(appliedDate = "2024-02-29", followUpDate = "2000-01-01") }) }

@@ -1139,9 +1139,10 @@ private fun ProfileScreen(state: CareerUiState, model: CareerViewModel, choosePD
     var reload by remember { mutableStateOf(false) }
     var details by rememberSaveable { mutableStateOf(false) }
     var choosingTargetCountries by rememberSaveable(state.privateScope) { mutableStateOf(false) }
+    // Dynamic panels must keep the focused field's lazy-list identity.
     LazyColumn(Modifier.fillMaxSize().imePadding().testTag("profile-list"), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item { Heading("Profile", "Start with the essentials. Everything else is optional, and you can save an unfinished draft.") }
-        item {
+        item(key = "heading") { Heading("Profile", "Start with the essentials. Everything else is optional, and you can save an unfinished draft.") }
+        item(key = "essentials") {
             Panel {
                 ProfileEssentials(profile)
                 Text(l10n(if (state.connection == null) "Your draft is encrypted on this phone. Pairing alone does not upload it."
@@ -1151,14 +1152,14 @@ private fun ProfileScreen(state: CareerUiState, model: CareerViewModel, choosePD
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(l10n("Review saved phone draft")) }
             }
         }
-        if (state.profileConflict != null) item { ProfileConflictPanel(state, model) }
-        if (state.connection == null) item { LinkedInAvailabilityPanel(state, model) }
-        if (state.offeredLinkedInSuggestion() != null) item { LinkedInSuggestionPanel(state, model::applyLinkedInSuggestion) }
+        if (state.profileConflict != null) item(key = "profile-conflict") { ProfileConflictPanel(state, model) }
+        if (state.connection == null) item(key = "linkedin-availability") { LinkedInAvailabilityPanel(state, model) }
+        if (state.offeredLinkedInSuggestion() != null) item(key = "linkedin-suggestion") { LinkedInSuggestionPanel(state, model::applyLinkedInSuggestion) }
         val affectedFields = listOf("First or single name" to profile.firstName, "Last name (optional)" to profile.lastName,
             "Email" to profile.email, "Phone (optional)" to profile.phone, "City (optional)" to profile.city,
             "Professional headline (optional)" to profile.headline, "Skills (separate with commas)" to profile.skills,
             "Roles you want (separate with commas)" to profile.targetRoles).filter { !BoundaryPolicy.validUnicode(it.second) }
-        if (affectedFields.isNotEmpty()) item {
+        if (affectedFields.isNotEmpty()) item(key = "historical-repair") {
             Panel {
                 Text(l10n("Historical fields to repair"), style = MaterialTheme.typography.titleMedium)
                 affectedFields.forEach { (label, value) ->
@@ -1168,14 +1169,14 @@ private fun ProfileScreen(state: CareerUiState, model: CareerViewModel, choosePD
                 Text(l10n("Original incomplete characters are shown as escapes here. Edit the affected fields below before saving to the service."), style = MaterialTheme.typography.bodySmall)
             }
         }
-        item { Field("First or single name", profile.firstName, { model.editProfile { p -> p.copy(firstName = it) } }, enabled = !state.busy, error = errors["firstName"]) }
-        item { Field("Last name (optional)", profile.lastName, { model.editProfile { p -> p.copy(lastName = it) } }, enabled = !state.busy, error = errors["lastName"]) }
-        item { Field("Email", profile.email, { model.editProfile { p -> p.copy(email = it) } }, KeyboardType.Email, enabled = !state.busy,
+        item(key = "first-name") { Field("First or single name", profile.firstName, { model.editProfile { p -> p.copy(firstName = it) } }, enabled = !state.busy, error = errors["firstName"]) }
+        item(key = "last-name") { Field("Last name (optional)", profile.lastName, { model.editProfile { p -> p.copy(lastName = it) } }, enabled = !state.busy, error = errors["lastName"]) }
+        item(key = "email") { Field("Email", profile.email, { model.editProfile { p -> p.copy(email = it) } }, KeyboardType.Email, enabled = !state.busy,
             error = errors["email"]) }
-        if (reusableContact.isNotEmpty()) item {
+        if (reusableContact.isNotEmpty()) item(key = "contact-reuse") {
             ProfileContactReuse(reusableContact, !state.busy, state.privateScope)
         }
-        item {
+        item(key = "resume") {
             Panel {
                 Text(l10n("Your résumé"), style = MaterialTheme.typography.titleLarge)
                 Text(profile.resume?.name ?: l10n("Read your PDF to fill your profile and find recent Saudi jobs."))
@@ -1186,19 +1187,19 @@ private fun ProfileScreen(state: CareerUiState, model: CareerViewModel, choosePD
                 Text(l10n("Up to 5 MiB. The exact file and fingerprint appear in the application review."), style = MaterialTheme.typography.bodySmall)
             }
         }
-        item {
+        item(key = "optional-toggle") {
             OutlinedButton(onClick = { details = !details }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
                 .semantics { stateDescription = l10n(if (details) "Expanded" else "Collapsed" )}) {
                 Text(l10n(if (details) "Hide optional profile details" else "Add experience and preferences"))
             }
         }
         if (details) {
-            item { Field("Phone (optional)", profile.phone, { model.editProfile { p -> p.copy(phone = it) } }, KeyboardType.Phone, enabled = !state.busy, error = errors["phone"]) }
-            item { Field("Professional headline (optional)", profile.headline, { model.editProfile { p -> p.copy(headline = it) } }, enabled = !state.busy, error = errors["headline"]) }
-            item { CountryChooser("Your country (optional)", profile.country, !state.busy) { model.editProfile { p -> p.copy(country = it) } } }
-            item { Field("City (optional)", profile.city, { model.editProfile { p -> p.copy(city = it) } }, enabled = !state.busy, error = errors["city"]) }
-            item { Field("Website or portfolio (optional)", profile.website, { model.editProfile { p -> p.copy(website = it) } }, KeyboardType.Uri, enabled = !state.busy, error = errors["website"]) }
-            item {
+            item(key = "phone") { Field("Phone (optional)", profile.phone, { model.editProfile { p -> p.copy(phone = it) } }, KeyboardType.Phone, enabled = !state.busy, error = errors["phone"]) }
+            item(key = "headline") { Field("Professional headline (optional)", profile.headline, { model.editProfile { p -> p.copy(headline = it) } }, enabled = !state.busy, error = errors["headline"]) }
+            item(key = "country") { CountryChooser("Your country (optional)", profile.country, !state.busy) { model.editProfile { p -> p.copy(country = it) } } }
+            item(key = "city") { Field("City (optional)", profile.city, { model.editProfile { p -> p.copy(city = it) } }, enabled = !state.busy, error = errors["city"]) }
+            item(key = "website") { Field("Website or portfolio (optional)", profile.website, { model.editProfile { p -> p.copy(website = it) } }, KeyboardType.Uri, enabled = !state.busy, error = errors["website"]) }
+            item(key = "linkedin") {
                 val context = LocalContext.current
                 val link = profile.linkedin.takeIf(String::isNotEmpty)?.let { runCatching { BoundaryPolicy.linkedinProfileURL(it) }.getOrNull() }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1209,11 +1210,11 @@ private fun ProfileScreen(state: CareerUiState, model: CareerViewModel, choosePD
                     if (link != null) TextButton(onClick = { openLink(context, link) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(l10n("Open LinkedIn profile")) }
                 }
             }
-            item { Field("Skills (separate with commas)", profile.skills, { model.editProfile { p -> p.copy(skills = it) } }, singleLine = false, enabled = !state.busy, error = errors["skills"]) }
-            item { Field("Roles you want (separate with commas)", profile.targetRoles, { model.editProfile { p -> p.copy(targetRoles = it) } }, singleLine = false, enabled = !state.busy, error = errors["targetRoles"]) }
-            item { TargetCountryChooser(profile.targetCountries.parts().toSet(), !state.busy) { choosingTargetCountries = true }
+            item(key = "skills") { Field("Skills (separate with commas)", profile.skills, { model.editProfile { p -> p.copy(skills = it) } }, singleLine = false, enabled = !state.busy, error = errors["skills"]) }
+            item(key = "target-roles") { Field("Roles you want (separate with commas)", profile.targetRoles, { model.editProfile { p -> p.copy(targetRoles = it) } }, singleLine = false, enabled = !state.busy, error = errors["targetRoles"]) }
+            item(key = "target-countries") { TargetCountryChooser(profile.targetCountries.parts().toSet(), !state.busy) { choosingTargetCountries = true }
                 errors["targetCountries"]?.let { Text(l10n(it), color = MaterialTheme.colorScheme.error) } }
-            item {
+            item(key = "work-preferences") {
                 Panel {
                     Text(l10n("Work preferences"), style = MaterialTheme.typography.titleLarge)
                     listOf("on-site" to "On site", "hybrid" to "Hybrid", "remote" to "Remote").forEach { (value, label) ->
@@ -1230,7 +1231,7 @@ private fun ProfileScreen(state: CareerUiState, model: CareerViewModel, choosePD
                 }
             }
         }
-        item {
+        item(key = "save") {
             if (errors.isNotEmpty()) Text(l10n.format("Your draft is kept. Before sharing it: {0}", listOf((errors.values.joinToString(" ") { l10n.message(it) }).toString())),
                 color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             Action(if (state.connection == null) "Save profile on this phone" else "Save profile to workspace",
