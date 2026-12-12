@@ -5253,21 +5253,59 @@ final class CareerFinderUITests: XCTestCase {
                               && frame.width > 0 && viewport.contains(frame), "The editor must be wholly inside the clear typing area")
                 XCTAssertGreaterThanOrEqual(frame.intersection(viewport).height, item.height - 1,
                                            "\(item.label) must remain readable above the keyboard")
+                let startedAt = ProcessInfo.processInfo.systemUptime
+                let deadline = startedAt + 5
+                var nextSampleAt = startedAt
+                var witnesses: [(at: TimeInterval, image: XCUIScreenshot)] = []
+                var lastCaptureEndedAt: TimeInterval?
+                while true {
+                    let now = ProcessInfo.processInfo.systemUptime
+                    guard now < deadline else { break }
+                    if now < nextSampleAt {
+                        RunLoop.current.run(until: Date(timeIntervalSinceNow: min(nextSampleAt, deadline) - now))
+                        continue
+                    }
+                    let image = field.screenshot()
+                    let capturedAt = ProcessInfo.processInfo.systemUptime
+                    lastCaptureEndedAt = capturedAt
+                    guard capturedAt <= deadline else { break }
+                    witnesses.append((capturedAt - startedAt, image))
+                    nextSampleAt = capturedAt + 0.5
+                }
+
+                var endVisible = XCTWaiter.Result.timedOut
                 var recognizedEnd: [String] = []
-                let endVisible = waitForObservation(timeout: 5) {
-                    guard let pixels = field.screenshot().image.cgImage else { return false }
+                var retainedWitness = witnesses.last
+                for witness in witnesses {
+                    guard let pixels = witness.image.image.cgImage else {
+                        recognizedEnd = ["Field screenshot unavailable"]
+                        continue
+                    }
                     let request = VNRecognizeTextRequest()
                     request.recognitionLevel = .accurate
                     request.recognitionLanguages = ["en-US"]
                     request.usesLanguageCorrection = false
                     do { try VNImageRequestHandler(cgImage: pixels).perform([request]) }
-                    catch { recognizedEnd = ["Vision error: \(error.localizedDescription)"]; return false }
+                    catch { recognizedEnd = ["Vision error: \(error.localizedDescription)"]; continue }
                     recognizedEnd = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
-                    return recognizedEnd.contains { $0.range(of: "END", options: .caseInsensitive) != nil }
+                    if recognizedEnd.contains(where: { $0.range(of: "END", options: .caseInsensitive) != nil }) {
+                        retainedWitness = witness
+                        print("Planning END visible in field screenshot captured after \(witness.at)s")
+                        endVisible = .completed
+                        break
+                    }
+                }
+                if let witness = retainedWitness {
+                    let evidence = XCTAttachment(screenshot: witness.image)
+                    evidence.name = "planning-\(mode)-\(index)-field-\(Int(witness.at * 1000))ms"
+                    evidence.lifetime = .keepAlways
+                    add(evidence)
                 }
                 if endVisible != .completed {
+                    let timings = witnesses.map { $0.at }
+                    let last = lastCaptureEndedAt.map { String($0 - startedAt) } ?? "none"
                     captureObservation("planning-final-line-clipped", app: app,
-                                       details: "Expected visible END; pixels recognized: \(recognizedEnd)")
+                                       details: "Timely field captures (s): \(timings); last capture returned (s): \(last); last analyzed OCR: \(recognizedEnd)")
                 }
                 XCTAssertEqual(endVisible, .completed, "The final note line must be readable in the editor pixels while typing")
                 field.swipeDown()
