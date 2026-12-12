@@ -530,6 +530,67 @@ struct CVProfileReaderCheck {
               "A diploma and unfinished coursework stay as written while current work drives the search")
     }
 
+    static func checkCompactApplicantContacts() {
+        let email = "mira@example.invalid", phone = "+966 50 123 4567"
+        let github = "github.com/miraquill", linkedIn = "linkedin.com/in/mira-quill-123456/"
+        let contact = phone + ", " + email, profiles = github + ", " + linkedIn
+        func suggestions(_ tail: String) -> CVProfileSuggestions {
+            let header = "Mira Quill\nSoftware Engineer | Applied AI and Full-Stack Development\nRiyadh, Saudi Arabia | Saudi national\n"
+            return CVProfileSuggestions(text: header + tail, fingerprint: "fictional-compact-contacts")
+        }
+
+        let applicant = suggestions(contact + "\n" + profiles)
+        check(applicant.values[.phone] == phone && applicant.values[.email] == email
+            && applicant.values[.website] == "https://" + github && applicant.values[.linkedin] != nil,
+              "The applicant's phone, email, GitHub and LinkedIn come from two compact contact rows")
+        check(applicant.values[.city] == "Riyadh" && applicant.values[.country] == "SA",
+              "A comma inside the applicant's location still separates the city and country")
+        let search = CVProfileReader.jobSearchProfile(from: applicant)
+        check([search.firstName, search.lastName, search.phone, search.email, search.website, search.linkedin].allSatisfy(\.isEmpty)
+            && ![email, "miraquill", "mira-quill", "+966"].contains { (search.headline + search.targetRoles).lowercased().contains($0) },
+              "The local contacts stay out of the job search profile")
+
+        for row in [email + "   " + phone, phone + "   " + email, email + "," + phone, "+mira@example.invalid " + phone,
+                    "📞 +٩٦٦ ٥٠ ١٢٣ ٤٥٦٧، البريد: " + email, "✉ " + email + "، ☎ +۹۶۶ ۵۰ ۱۲۳ ۴۵۶۷"] {
+            check(suggestions(row).values[.phone] == phone, "A whole contact pair preserves the international phone")
+        }
+        for row in [email + " +12 345 67", "+1234567890123456," + email, "050 123 4567, " + email,
+                    "Recruiter: " + contact, contact + ", invoice", "Employer: Fictional Studio | " + contact,
+                    contact + "\n+33 612345678," + email, contact + "\nother@example.invalid"] {
+            check(suggestions(row).values[.phone] == nil, "Invalid, ambiguous and non-applicant pairs leave the phone empty")
+        }
+        check(suggestions(contact + "\n" + email + " +966501234567").values[.phone]?.filter(\.isNumber) == "966501234567",
+              "Two spellings of the same phone represent one number")
+        check(suggestions("Phone: +33 612345678\n" + contact).values[.phone] == "+33 612345678",
+              "An explicitly labeled phone still takes precedence")
+        for label in ["Contact details:", "معلومات التواصل:", "Engineering Manager"] {
+            let contactInfo = suggestions(label + "\n" + contact + "\n" + profiles)
+            check(contactInfo.values[.phone] == phone && contactInfo.values[.website] == "https://" + github,
+                  "The applicant's contact heading or a compound job title preserves compact contacts")
+        }
+        check(suggestions(github + "، " + linkedIn).values[.website] == "https://" + github,
+              "An Arabic comma can separate two profile addresses")
+        for row in [github + ",github.com/other-fixture", github + "/project, " + linkedIn, "not" + profiles,
+                    "robot@" + profiles, "Employer: " + github + ", contact the office", github + ",archive/path"] {
+            check(suggestions(row).values[.website] == nil, "Ambiguous handles, repository paths and prose leave the website empty")
+        }
+        let otherOwners = ["Reference", "Referee", "Employer", "Employer contact", "Former employer", "Company",
+                           "Manager", "Supervisor", "Recruiter", "Recruiter contact", "Emergency contact", "Contact person",
+                           "المرجع", "صاحب العمل", "صاحب العمل السابق", "الشركة", "المدير", "المشرف", "مسؤول التوظيف",
+                           "جهة اتصال صاحب العمل", "جهة اتصال مسؤول التوظيف", "جهة اتصال للطوارئ", "شخص الاتصال"]
+        for label in otherOwners {
+            for heading in [label, label + ": Fictional Studio", label + "：جهة خيالية"] {
+                let thirdParty = suggestions(heading + "\n" + contact + "\n" + profiles)
+                check(thirdParty.values[.phone] == nil && thirdParty.values[.website] == nil,
+                      "A third-party heading ended compact applicant contacts: \(heading)")
+            }
+        }
+        for section in ["References", "Work experience", "المراجع"] {
+            let other = suggestions(section + "\n" + contact + "\n" + profiles)
+            check(other.values[.phone] == nil && other.values[.website] == nil, "Compact contacts stay outside reference and work history")
+        }
+    }
+
     static func main() async throws {
         if CommandLine.arguments == [CommandLine.arguments[0], "--image-pages-only"] {
             checkImagePages()
@@ -556,6 +617,7 @@ struct CVProfileReaderCheck {
             guard result.usedAppleIntelligence, skills.contains("Swift"), profile.values[.city] == nil else { exit(1) }
             return
         }
+        checkCompactApplicantContacts()
         try checkGroundedAppleAutofill()
         try checkLinkedInAnnotation()
         for availability in [" · On-site, hybrid or remote", " — Available Full-Time (On-Site, Hybrid, or Remote)"] {

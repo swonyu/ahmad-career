@@ -490,4 +490,108 @@ class CVTextProfileReaderTest {
         val unknownTool = CVTextProfileReader.read("Mira Quill\nSoftware Engineer | Python / Quill\n$packed")
         assertTrue("Unreviewed tool cannot enter the query", unknownTool.queryTitles.isEmpty())
     }
+
+    @Test fun unlabelledCommaContactsKeepPrintedApplicantFacts() {
+        val header = "Mira Quill\nSoftware Engineer | Applied AI and Full-Stack Development\n" +
+            "Riyadh, Saudi Arabia | Saudi national\n"
+        for ((contact, links) in listOf(
+            "+966 50 123 4567, mira@example.invalid" to
+                "github.com/miraquill, linkedin.com/in/mira-quill-123456/",
+            "mira@example.invalid، +966 50 123 4567" to
+                "linkedin.com/in/mira-quill-123456/، github.com/miraquill"
+        )) {
+            val read = CVTextProfileReader.read(header + contact + "\n" + links + "\nSummary\nFictional work.")
+            assertEquals("Mira", read.facts["firstName"])
+            assertEquals("Quill", read.facts["lastName"])
+            assertEquals("Software Engineer | Applied AI and Full-Stack Development", read.facts["headline"])
+            assertEquals("Riyadh", read.facts["city"])
+            assertEquals("SA", read.facts["country"])
+            assertEquals("mira@example.invalid", read.facts["email"])
+            assertEquals("+966 50 123 4567", read.facts["phone"])
+            assertEquals("https://github.com/miraquill", read.facts["website"])
+            assertEquals("https://www.linkedin.com/in/mira-quill-123456", read.facts["linkedin"])
+            assertEquals(emptyList<String>(), read.queryTitles)
+        }
+        val spaced = CVTextProfileReader.read("Mira Quill\nSoftware Engineer | Python · Kotlin\n" +
+            "Riyadh, Saudi Arabia\nmira@example.invalid | +966 50 123 4567\n" +
+            "https://github.com/miraquill | https://www.linkedin.com/in/mira-quill-123456/")
+        assertEquals("mira@example.invalid", spaced.facts["email"])
+        assertEquals("+966 50 123 4567", spaced.facts["phone"])
+        assertEquals("https://github.com/miraquill", spaced.facts["website"])
+        assertEquals("https://www.linkedin.com/in/mira-quill-123456", spaced.facts["linkedin"])
+    }
+
+    @Test fun commaContactsRejectConflictsAndThirdPartyValues() {
+        val header = "Mira Quill\nSoftware Engineer | Applied AI and Full-Stack Development\n" +
+            "Riyadh, Saudi Arabia | Saudi national\n"
+        val conflictingPhones = CVTextProfileReader.read(header +
+            "+966 50 123 4567, mira@example.invalid\n+966 50 222 3333، mira@example.invalid")
+        assertNull(conflictingPhones.facts["phone"])
+        val conflictingEmails = CVTextProfileReader.read(header +
+            "Email: alpha@example.invalid\nEmail: beta@example.invalid\n" +
+            "+966 50 222 3333, alpha@example.invalid")
+        assertNull(conflictingEmails.facts["email"])
+        assertNull(conflictingEmails.facts["phone"])
+        val laterEmailConflict = CVTextProfileReader.read(header +
+            "+966 50 222 3333, alpha@example.invalid\nEmail: beta@example.invalid")
+        assertNull(laterEmailConflict.facts["email"])
+        assertNull(laterEmailConflict.facts["phone"])
+        val independentlyPrintedPhone = CVTextProfileReader.read(header +
+            "Phone: +966 50 222 3333\nEmail: alpha@example.invalid\nEmail: beta@example.invalid")
+        assertEquals("+966 50 222 3333", independentlyPrintedPhone.facts["phone"])
+        val conflictingWebsites = CVTextProfileReader.read(header +
+            "+966 50 123 4567, mira@example.invalid\n" +
+            "github.com/miraquill, linkedin.com/in/mira-quill-123456/\n" +
+            "github.com/anotherquill، linkedin.com/in/mira-quill-123456/")
+        assertNull(conflictingWebsites.facts["website"])
+        val conflictingLinkedIn = CVTextProfileReader.read(header +
+            "+966 50 123 4567, mira@example.invalid\n" +
+            "linkedin.com/in/mira-quill-123456/, linkedin.com/in/another-quill/")
+        assertNull(conflictingLinkedIn.facts["linkedin"])
+        for (boundary in listOf("References", "Reference:", "Referee:", "Employer contact", "Employer contact:",
+            "Recruiter contact:")) {
+            val read = CVTextProfileReader.read(header + "+966 50 123 4567, mira@example.invalid\n" +
+                "$boundary\n+966 50 222 3333, ref@example.invalid\n" +
+                "github.com/referenceuser, linkedin.com/in/reference-user/")
+            assertEquals("mira@example.invalid", read.facts["email"])
+            assertEquals("+966 50 123 4567", read.facts["phone"])
+            assertNull(read.facts["website"])
+            assertNull(read.facts["linkedin"])
+        }
+        val jobLink = CVTextProfileReader.read(header +
+            "+966 50 123 4567, mira@example.invalid\ngithub.com/miraquill, linkedin.com/jobs")
+        assertNull(jobLink.facts["website"])
+        assertNull(jobLink.facts["linkedin"])
+        for (bad in listOf("robot@github.com/miraquill, linkedin.com/in/robot-user/",
+            "github.com/user,archive/path")) {
+            val read = CVTextProfileReader.read(header + "+966 50 123 4567, mira@example.invalid\n" + bad)
+            assertNull(read.facts["website"])
+            assertNull(read.facts["linkedin"])
+        }
+    }
+
+    @Test fun recruiterOccupationAndIndependentPipePhoneKeepTheirOwnEvidence() {
+        for (role in listOf("Recruiter", "Recruiter contact specialist")) {
+            val occupation = CVTextProfileReader.read("Mira Quill\n$role\n" +
+                "Riyadh, Saudi Arabia | mira@example.invalid | +966 50 123 4567")
+            assertEquals(role, "Riyadh", occupation.facts["city"])
+            assertEquals(role, "mira@example.invalid", occupation.facts["email"])
+            assertEquals(role, "+966 50 123 4567", occupation.facts["phone"])
+        }
+        val inlineRecruiter = CVTextProfileReader.read("Mira Quill\nEmail: mira@example.invalid | " +
+            "Recruiter contact: Fictional Agent\n+966 50 222 3333, recruiter@example.invalid")
+        assertNull(inlineRecruiter.facts["email"])
+        assertNull(inlineRecruiter.facts["phone"])
+
+        val mixed = CVTextProfileReader.read("Mira Quill\n" +
+            "Software Engineer | Applied AI and Full-Stack Development\n" +
+            "Riyadh, Saudi Arabia | Saudi national\n" +
+            "+966 50 123 4567 | mira@example.invalid | " +
+            "github.com/miraquill, linkedin.com/in/mira-quill-123456/\n" +
+            "Email: another@example.invalid")
+        assertNull(mixed.facts["email"])
+        assertEquals("+966 50 123 4567", mixed.facts["phone"])
+        assertEquals("https://github.com/miraquill", mixed.facts["website"])
+        assertEquals("https://www.linkedin.com/in/mira-quill-123456", mixed.facts["linkedin"])
+    }
 }

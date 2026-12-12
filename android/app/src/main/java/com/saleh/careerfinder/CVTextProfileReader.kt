@@ -18,6 +18,7 @@ internal object CVTextProfileReader {
     private val headerRoleCue = Regex("""(?iu)(?:\b(?:operations?|developers?|qa|training|evaluation)\b|مطور[ة]?|تطبيقات)""")
     private val engineerCue = Regex("""(?iu)(?<![\p{L}\p{M}\p{N}\p{Pc}])(?:engineers?|(?:ال)?مهندس[ة]?)(?![\p{L}\p{M}\p{N}\p{Pc}])""")
     private val headerNoise = Regex("""(?iu)\b(?:open to work|find your next opportunity|case studies|project portfolio|contact details|references?|education|degree|employer|company|manager|supervisor)\b""")
+    private val githubAccount = Regex("""(?i)(?:https://)?(?:www\.)?github\.com/[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?/?""")
     private val allOpeningModes = Regex("""(?i)^(?:on-site,\s*hybrid\s+or\s+remote|available full-time\s*\(on-site,\s*hybrid,\s*or\s*remote\))$""")
     private val remoteOpeningMode = Regex("""(?i)^(?:fully remote|remote only|100% remote)(?:\s*·\s*full-time or part-time)?$""")
     private val decorations = listOf("**", "__", "*", "_")
@@ -66,7 +67,7 @@ internal object CVTextProfileReader {
         group(Section.PREFERENCES, "Job preferences|Career preferences|تفضيلات الوظيفة|التفضيلات المهنية")
     }
     private val referenceStart = Regex("""^(?:(?:(?:professional|employment|personal|academic) )?(?:references?|referees?)|المراجع|المرجع|مراجع)(?:$|[\s:：|].*)""")
-    private val thirdPartyStart = Regex("""^(?:employer|former employer|company|manager|supervisor|emergency contact|contact person|صاحب العمل|جهة العمل|الشركة|المدير|المشرف)(?:$|[\s:：|].*)""")
+    private val thirdPartyStart = Regex("""^(?:(?:employer|former employer|company|manager|supervisor|emergency contact|contact person|صاحب العمل|جهة العمل|الشركة|المدير|المشرف)(?:$|[\s:：|].*)|recruiter contact)$""")
     private val preferences = setOf("targetRoles", "targetCountries", "experienceLevel", "workModes")
     private val countryNames = buildMap {
         for (code in ProfileContract.COUNTRIES) {
@@ -115,6 +116,8 @@ internal object CVTextProfileReader {
             else BoundaryPolicy.serviceOpportunityURL(url).takeIf { ProfileContract.websiteError(it) == null }
         } catch (_: IllegalArgumentException) { null }
     }
+    private fun personalLink(s: String) = website(s, true) != null ||
+        githubAccount.matches(s) && website(s, false) != null
 
     // Same 20 reviewed groups as apple/AhmadCareer/MobileApplicationClient.swift.
     private val reviewedGroups = listOf(
@@ -179,7 +182,8 @@ internal object CVTextProfileReader {
 
     private fun openingSpecialty(parts: List<String>): Boolean = parts.size in 1..2 && parts.all(String::isNotBlank) &&
         (engineerCue.containsMatchIn(key(parts.first())) || parts.size == 2 && headerRoleCue.containsMatchIn(parts.first())) &&
-        (parts.size == 1 || parts.last().any { it in "&·,+/" } || parts.last().matches(Regex("""[\p{L}+#.]{2,30}"""))) &&
+        (parts.size == 1 || key(parts.first()) in titleByKey || parts.last().any { it in "&·,+/" } ||
+            parts.last().matches(Regex("""[\p{L}+#.]{2,30}"""))) &&
         parts.none { item ->
             val label = heading(item)
             headerNoise.containsMatchIn(key(item)) || label in sections || label in fields ||
@@ -189,6 +193,8 @@ internal object CVTextProfileReader {
 
     fun read(text: String): CVTextProfile {
         val values = mutableMapOf<String, MutableSet<String>>()
+        val pairedPhones = mutableSetOf<String>()
+        val independentPhones = mutableSetOf<String>()
         fun add(field: String, value: String?) {
             if (!value.isNullOrBlank()) values.getOrPut(field) { linkedSetOf() }.add(value)
         }
@@ -298,13 +304,28 @@ internal object CVTextProfileReader {
                 if (parts.size >= 2 && parts[1].isNotBlank()) titleByKey[key(parts.first())]?.let(history::add)
                 continue
             }
+            val pairedPhoneCells = mutableSetOf<String>()
+            val contactParts = if (contact) parts.flatMap { part ->
+                val cells = part.split(',', '،').map(::plain)
+                if (cells.size > 1 && cells.all { email(it) != null || phone(it) != null || personalLink(it) }) {
+                    if (cells.any { email(it) != null }) pairedPhoneCells.addAll(cells.mapNotNull(::phone))
+                    cells
+                }
+                else listOf(part)
+            } else parts
+            val contactValues = if (section == Section.OPENING && contactParts.size == 2 &&
+                locationPair(contactParts[0]) && key(contactParts[1]) == "saudi national") contactParts.take(1)
+                else contactParts
             val labels = parts.map(::label)
             if (labels.all { it != null } || pair != null) {
                 // Never split a headline at an unlabelled pipe and feed only the clean prefix.
                 val labelled = if (labels.all { it != null }) labels.filterNotNull() else listOfNotNull(pair)
                 pendingList = null
                 for ((field, v) in labelled) {
-                    if (contact || field == "skills" || field in preferences && section in setOf(Section.PREFERENCES, Section.BODY, Section.SKILLS)) observe(field, v)
+                    if (contact || field == "skills" || field in preferences && section in setOf(Section.PREFERENCES, Section.BODY, Section.SKILLS)) {
+                        observe(field, v)
+                        if (contact && field == "phone") phone(v)?.let(independentPhones::add)
+                    }
                 }
                 if (section == Section.OPENING && openingLines in 3..6 && headerRole != null)
                     headerContact.addAll(values.keys.intersect(setOf("email", "phone", "city", "country")))
@@ -317,18 +338,28 @@ internal object CVTextProfileReader {
             } else if (section == Section.SKILLS) {
                 val item = line.removePrefix("- ").removePrefix("• ").trim()
                 if (line != item || delimiter.containsMatchIn(item) || Regex("""[\p{L}\p{M}\p{N}+#./-]+(?: [\p{L}\p{M}\p{N}+#./-]+){0,2}""").matches(item)) addList("skills", item)
-            } else if (contact && (parts.size == 1 || parts.all { email(it) != null || phone(it) != null || it.startsWith("https://") || locationPair(it) })) {
-                for (item in parts) {
+            } else if (contact && (contactValues.size == 1 || contactValues.all {
+                email(it) != null || phone(it) != null || it.startsWith("https://") || locationPair(it) || personalLink(it)
+            })) {
+                val originalPhones = parts.mapNotNull(::phone).toSet()
+                val conflictingEmails = (values["email"].orEmpty() + contactValues.mapNotNull(::email)).size > 1
+                for (item in contactValues) {
                     val openingLocation = if (section == Section.OPENING) openingLocationAndModes(item) else null
                     when {
                         email(item) != null -> observe("email", item)
-                        phone(item) != null -> observe("phone", item)
+                        phone(item) != null -> phone(item)?.let { found ->
+                            val paired = found in pairedPhoneCells && found !in originalPhones
+                            if (!paired || !conflictingEmails) {
+                                observe("phone", item)
+                                if (paired) pairedPhones.add(found) else independentPhones.add(found)
+                            }
+                        }
                         locationPair(item) -> observe("location", item)
                         openingLocation != null -> {
                             observe("location", openingLocation.first)
                             openingLocation.second?.let { addList("workModes", it) }
                         }
-                        item.startsWith("https://") -> {
+                        item.startsWith("https://") || personalLink(item) -> {
                             if (website(item, true) != null) observe("linkedin", item) else observe("website", item)
                         }
                     }
@@ -338,6 +369,7 @@ internal object CVTextProfileReader {
                     headerContact.addAll(values.keys.intersect(setOf("email", "phone", "city", "country")))
             }
         }
+        if ((values["email"]?.size ?: 0) > 1) values["phone"]?.removeAll(pairedPhones - independentPhones)
         val reviewedHeader = headerRole != null && key(headerRole) in titleByKey
         val anchoredSpecialty = headerRole != null && !reviewedHeader &&
             setOf("email", "phone", "city", "country").all { it in headerContact && values[it]?.size == 1 }

@@ -873,12 +873,25 @@ struct CVProfileSuggestions {
             found[.country] = countries.first
         }
         appleLocationLines = conflictingLocation ? [] : Set(locationHeader + locationContact)
+        // A third-party heading ends the applicant's compact contact rows, even when it has an inline value.
+        let otherContactHeadings: Set<String> = [
+            "reference", "referee", "employer", "employer contact", "former employer", "company",
+            "manager", "supervisor", "recruiter", "recruiter contact", "emergency contact", "contact person",
+            "مرجع", "المرجع", "صاحب العمل", "صاحب العمل السابق", "جهة العمل", "جهة العمل السابقة", "شركة", "الشركة",
+            "مدير", "المدير", "المدير المباشر", "مشرف", "المشرف", "مسؤول التوظيف", "جهة اتصال صاحب العمل",
+            "جهة اتصال مسؤول التوظيف", "جهة اتصال الطوارئ", "جهة اتصال للطوارئ", "جهة الاتصال في حالات الطوارئ", "شخص الاتصال"
+        ]
+        let compactContactRows = openingHeader.prefix { _, line in
+            let label = line.prefix { $0 != ":" && $0 != "：" }
+            return !otherContactHeadings.contains(Self.heading(String(label)))
+        }
         let phoneLabels = ["Phone", "Mobile", "Telephone", "Tel", "Contact number", "Contact", "الجوال", "الهاتف", "رقم الهاتف", "رقم التواصل"]
         let labeledPhones = Set(labeledContact.compactMap { Self.labeled([$0], labels: phoneLabels) }.compactMap(Self.normalizedPhone))
         if labeledPhones.count == 1 { found[.phone] = labeledPhones.first }
         else if labeledPhones.isEmpty {
             let saudi = found[.country] == "SA"
-            found[.phone] = Self.unlabeledPhone(in: contactHeader, saudi: saudi)
+            let mixed = found[.email] == nil ? [] : compactContactRows.compactMap { Self.emailAndInternationalPhone($0.element, includeCompactPairs: true) }
+            found[.phone] = Self.unlabeledPhone(in: contactHeader + mixed, saudi: saudi)
         }
         let headline = Self.labeled(header, labels: Self.headlineLabels)
             ?? wrappedHeadlineLine.map { header[$0] }
@@ -917,9 +930,14 @@ struct CVProfileSuggestions {
         let labeledSite = Self.labeled(contactHeader, labels: siteLabels)
             .flatMap { $0.contains("://") ? $0 : "https://" + $0 }
         let laterSite = Self.labeled(laterContact, labels: ["Portfolio", "معرض الأعمال"]).flatMap(Self.candidateContactWebsite)
-        let github = Self.matches(in: headerText, pattern: #"(?i)(?<![A-Z0-9./-])(?:www\.)?github\.com/[A-Z0-9-]+/?(?=\s|$|[·|])"#)
-            .map { "https://" + $0 }
-        let websites = Set((links + github + [labeledSite, laterSite].compactMap { $0 }).filter { !($0.lowercased().contains("linkedin.com")) }
+        let bareGitHub = #"(?:www\.)?github\.com/[A-Z0-9-]+/?"#
+        let github = Self.matches(in: headerText, pattern: #"(?i)(?<![A-Z0-9./-])"# + bareGitHub + #"(?=\s|$|[·|])"#)
+        let peerProfile = #"(?:https://)?(?:"# + bareGitHub + #"|(?:www\.)?linkedin\.com/in/[A-Z0-9%+._~-]+/?)"#
+        let commaGitHub = compactContactRows.flatMap {
+            Self.matches(in: $0.element, pattern: #"(?i)^"# + bareGitHub + #"(?=[,،]\s*"# + peerProfile + #"$)"#)
+        }
+        let githubSites = (github + commaGitHub).map { "https://" + $0 }
+        let websites = Set((links + githubSites + [labeledSite, laterSite].compactMap { $0 }).filter { !($0.lowercased().contains("linkedin.com")) }
             .compactMap { MobileApplicationPolicy.newProfileWebsiteURL($0)?.absoluteString })
         if websites.count == 1 { found[.website] = websites.first }
         values = found
@@ -1499,15 +1517,21 @@ struct CVProfileSuggestions {
         }
         return Set(plausible.map { $0.filter(\.isNumber) }).count == 1 ? plausible.first : nil
     }
-    private static func emailAndInternationalPhone(_ segment: String) -> String? {
-        let email = #"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}"#
-        let phone = #"\+[0-9٠-٩۰-۹][0-9٠-٩۰-۹ ()-]{6,22}[0-9٠-٩۰-۹]"#
-        let pattern = #"(?i)^(?:(?:e-?mail|البريد(?: الإلكتروني)?)\s*[:：]\s*|✉\s*)?"#
-            + email + #"\s+(?:[☎📞📱]\s*)?("# + phone + #")$"#
-        guard let regex = try? NSRegularExpression(pattern: pattern),
-              let match = regex.firstMatch(in: segment, range: NSRange(segment.startIndex..<segment.endIndex, in: segment)),
-              let range = Range(match.range(at: 1), in: segment) else { return nil }
-        return normalizedPhone(String(segment[range]))
+    private static func emailAndInternationalPhone(_ segment: String, includeCompactPairs: Bool = false) -> String? {
+        guard segment.contains("@"), segment.contains("+") else { return nil }
+        let email = #"(?:(?:e-?mail|البريد(?: الإلكتروني)?)\s*[:：]\s*|✉\s*)?[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}"#
+        let phone = #"(?:[☎📞📱]\s*)?(\+[0-9٠-٩۰-۹][0-9٠-٩۰-۹ ()-]{6,22}[0-9٠-٩۰-۹])"#
+        let separator = includeCompactPairs ? #"(?:\s*[,،]\s*|\s+)"# : #"\s+"#
+        let emailFirst = email + separator + phone
+        let pairs = includeCompactPairs ? [emailFirst, phone + separator + email] : [emailFirst]
+        for pair in pairs {
+            guard let regex = try? NSRegularExpression(pattern: "(?i)^" + pair + "$"),
+                  let match = regex.firstMatch(in: segment, range: NSRange(segment.startIndex..<segment.endIndex, in: segment)),
+                  let range = Range(match.range(at: 1), in: segment),
+                  let number = normalizedPhone(String(segment[range])), number.filter(\.isNumber).count >= 8 else { continue }
+            return number
+        }
+        return nil
     }
     // Whole titles avoid turning a surname such as Trainer or a mention of legal counsel into a role.
     private static let completeOccupationTitles = [
