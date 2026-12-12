@@ -867,6 +867,14 @@
     "arguments": 1
   },
   {
+    "key": "Open employer posting for {0}",
+    "parts": [
+      "Open employer posting for ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Opportunities to review · {0}",
     "parts": [
       "Opportunities to review · ",
@@ -1253,6 +1261,14 @@
     "arguments": 1
   },
   {
+    "key": "CV search terms: {0}",
+    "parts": [
+      "CV search terms: ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Due follow-ups · {0}",
     "parts": [
       "Due follow-ups · ",
@@ -1445,6 +1461,14 @@
     "parts": [
       "View results · ",
       ""
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "{0} Saudi listings",
+    "parts": [
+      "",
+      " Saudi listings"
     ],
     "arguments": 1
   },

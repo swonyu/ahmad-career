@@ -272,10 +272,15 @@
 "CV filename (optional)" = "CV filename (optional)";
 "CV fingerprint" = "CV fingerprint";
 "CV in your profile" = "CV in your profile";
+"CV matches could not be refreshed. Your CV and saved jobs are kept." = "CV matches could not be refreshed. Your CV and saved jobs are kept.";
 "CV matching checks only recent Saudi listings returned by Headcount Labs when configured. Other sources are unavailable, and coverage may be limited." = "CV matching checks only recent Saudi listings returned by Headcount Labs when configured. Other sources are unavailable, and coverage may be limited.";
 "CV matching is available only in the iPhone app. You can still save a job link yourself." = "CV matching is available only in the iPhone app. You can still save a job link yourself.";
+"CV matching is unavailable right now." = "CV matching is unavailable right now.";
+"CV matching uses the job titles read from your PDF. Other preferences do not filter this feed or establish work authorization." = "CV matching uses the job titles read from your PDF. Other preferences do not filter this feed or establish work authorization.";
 "CV not recorded" = "CV not recorded";
 "CV preview" = "CV preview";
+"CV read on this phone. Review the filled fields; your edits were kept." = "CV read on this phone. Review the filled fields; your edits were kept.";
+"CV search terms: {0}" = "CV search terms: {0}";
 "CV sections" = "CV sections";
 "CV stored in this application workspace." = "CV stored in this application workspace.";
 "CV-filled details were removed. Your other edits were kept." = "CV-filled details were removed. Your other edits were kept.";
@@ -376,6 +381,7 @@
 "Choose saved opportunities" = "Choose saved opportunities";
 "Choose target countries" = "Choose target countries";
 "Choose the PDF again before copying this profile." = "Choose the PDF again before copying this profile.";
+"Choose the PDF again to read it on this phone." = "Choose the PDF again to read it on this phone.";
 "Choose the currency and pay period, then enter your own amounts. The calculator makes no assumptions about your profession, location, current pay or seniority." = "Choose the currency and pay period, then enter your own amounts. The calculator makes no assumptions about your profession, location, current pay or seniority.";
 "Choose the details you want to keep. Other versions stay on this phone." = "Choose the details you want to keep. Other versions stay on this phone.";
 "Choose two saved openings." = "Choose two saved openings.";
@@ -656,6 +662,7 @@
 "Employer checked" = "Employer checked";
 "Employer coverage and freshness" = "Employer coverage and freshness";
 "Employer data-processing consent" = "Employer data-processing consent";
+"Employer details are on the posting page." = "Employer details are on the posting page.";
 "Employer job link" = "Employer job link";
 "Employer links" = "Employer links";
 "Employer not recorded" = "Employer not recorded";
@@ -725,11 +732,14 @@
 "Filters changed · search to update results" = "Filters changed · search to update results";
 "Find an employer in the catalog" = "Find an employer in the catalog";
 "Find jobs from my CV" = "Find jobs from my CV";
+"Find jobs from your CV" = "Find jobs from your CV";
 "Find jobs with \\(.applicationName)" = "Find jobs with \\(.applicationName)";
+"Find jobs with the saved CV" = "Find jobs with the saved CV";
 "Find jobs, add your CV, or check follow-ups." = "Find jobs, add your CV, or check follow-ups.";
 "Find my next step" = "Find my next step";
 "Find opportunities" = "Find opportunities";
 "Finding jobs from your CV sends only extracted role titles to Career Finder's service, which searches Headcount Labs for recent Saudi listings. The CV file, your name, email and account token are not sent for this search. Results can be limited or outdated." = "Finding jobs from your CV sends only extracted role titles to Career Finder's service, which searches Headcount Labs for recent Saudi listings. The CV file, your name, email and account token are not sent for this search. Results can be limited or outdated.";
+"Finding recent Saudi listings…" = "Finding recent Saudi listings…";
 "Finish editing your profile before changing the saved CV." = "Finish editing your profile before changing the saved CV.";
 "Finish or stop this opportunity's application review before removing the saved link." = "Finish or stop this opportunity's application review before removing the saved link.";
 "First or single name" = "First or single name";
@@ -965,6 +975,7 @@
 "Listed deadline: " = "Listed deadline: ";
 "Listed deadline: {0}" = "Listed deadline: {0}";
 "Listing information to review" = "Listing information to review";
+"Listings are from the last 30 days. Check the employer page for details and current availability." = "Listings are from the last 30 days. Check the employer page for details and current availability.";
 "Live automatic submissions are currently disabled on the hosted preview. A custom application service requires an activated, authorized employer integration and your approval of the reviewed details." = "Live automatic submissions are currently disabled on the hosted preview. A custom application service requires an activated, authorized employer integration and your approval of the reviewed details.";
 "Live automatic submissions are currently disabled on the hosted preview. Use employer links to apply manually. A custom service requires an activated employer integration and your approval of the reviewed application. Only a provider receipt confirms a submission." = "Live automatic submissions are currently disabled on the hosted preview. Use employer links to apply manually. A custom service requires an activated employer integration and your approval of the reviewed application. Only a provider receipt confirms a submission.";
 "Live sources do not cover your selected country. Six limited Saudi-oriented sources are available; saved records are preserved. Change your local country preference to review that scope." = "Live sources do not cover your selected country. Six limited Saudi-oriented sources are available; saved records are preserved. Change your local country preference to review that scope.";
@@ -997,6 +1008,7 @@
 "Matches" = "Matches";
 "Matches returned location text only. Confirm the worksite and spelling with the employer." = "Matches returned location text only. Confirm the worksite and spelling with the employer.";
 "Matching links are kept once. Different record details stay available for review. Removed links stay removed." = "Matching links are kept once. Different record details stay available for review. Removed links stay removed.";
+"Matching reads the CV on this phone and sends job-title search terms through Career Finder to Headcount Labs." = "Matching reads the CV on this phone and sends job-title search terms through Career Finder to Headcount Labs.";
 "Merge into this workspace?" = "Merge into this workspace?";
 "Merge saved jobs, records, drafts and receipt copies" = "Merge saved jobs, records, drafts and receipt copies";
 "Merge selected data on this phone" = "Merge selected data on this phone";
@@ -1066,6 +1078,7 @@
 "No matches in the results we could check." = "No matches in the results we could check.";
 "No matches · View search options" = "No matches · View search options";
 "No matching Saudi jobs from the past 30 days in the sources we checked." = "No matching Saudi jobs from the past 30 days in the sources we checked.";
+"No matching Saudi listings in this feed." = "No matching Saudi listings in this feed.";
 "No matching jobs in these boards." = "No matching jobs in these boards.";
 "No more recovery files can be saved on this phone. Your existing recovery files are kept." = "No more recovery files can be saved on this phone. Your existing recovery files are kept.";
 "No new matches in the latest complete check." = "No new matches in the latest complete check.";
@@ -1082,6 +1095,7 @@
 "No saved jobs yet" = "No saved jobs yet";
 "No saved opportunities match." = "No saved opportunities match.";
 "No saved roles match this view." = "No saved roles match this view.";
+"No specific role was recognized, so these are broad Saudi listings." = "No specific role was recognized, so these are broad Saudi listings.";
 "No speech was heard. Try again or type your question." = "No speech was heard. Try again or type your question.";
 "No verified Auto Apply connection is active. Use the employer links below." = "No verified Auto Apply connection is active. Use the employer links below.";
 "No watched search is saved for the current workspace." = "No watched search is saved for the current workspace.";
@@ -1135,6 +1149,7 @@
 "Only part of this CV could be read on this device. Check details against the PDF yourself." = "Only part of this CV could be read on this device. Check details against the PDF yourself.";
 "Only part of this CV could be read. Choose a clearer file or search by job title." = "Only part of this CV could be read. Choose a clearer file or search by job title.";
 "Only part of this CV could be read. Choose a clearer file." = "Only part of this CV could be read. Choose a clearer file.";
+"Only part of this CV could be read. Review the filled fields and choose a clearer PDF if needed." = "Only part of this CV could be read. Review the filled fields and choose a clearer PDF if needed.";
 "Only part of this board was included." = "Only part of this board was included.";
 "Only part of your CV could be read. Matches use the details found." = "Only part of your CV could be read. Matches use the details found.";
 "Only selected fields change in this phone draft. Your PDF and other details stay as they are; tap Save after reviewing." = "Only selected fields change in this phone draft. Your PDF and other details stay as they are; tap Save after reviewing.";
@@ -1163,6 +1178,7 @@
 "Open employer page" = "Open employer page";
 "Open employer page for {0} at {1}" = "Open employer page for {0} at {1}";
 "Open employer posting" = "Open employer posting";
+"Open employer posting for {0}" = "Open employer posting for {0}";
 "Open iPhone Settings" = "Open iPhone Settings";
 "Open job alerts" = "Open job alerts";
 "Open job alerts and choose a search to check." = "Open job alerts and choose a search to check.";
@@ -1219,6 +1235,7 @@
 "Original incomplete characters are shown as escapes here. Edit the affected fields below before saving to the service." = "Original incomplete characters are shown as escapes here. Edit the affected fields below before saving to the service.";
 "Original research check date is unavailable. Recheck salary." = "Original research check date is unavailable. Recheck salary.";
 "Other details to review" = "Other details to review";
+"Other employers may have openings. You can still save a job link yourself." = "Other employers may have openings. You can still save a job link yourself.";
 "Other phone workspaces, older preserved recovery areas, exported files, cloud records and employer applications are separate. Manage cloud account deletion in the account page." = "Other phone workspaces, older preserved recovery areas, exported files, cloud records and employer applications are separate. Manage cloud account deletion in the account page.";
 "Other recovered edit versions" = "Other recovered edit versions";
 "Other workspaces on this phone" = "Other workspaces on this phone";
@@ -1357,6 +1374,7 @@
 "Qualifications exceed 300 characters. Shorten this field before saving." = "Qualifications exceed 300 characters. Shorten this field before saving.";
 "Queued" = "Queued";
 "Quick prompts" = "Quick prompts";
+"Read PDF and find jobs" = "Read PDF and find jobs";
 "Read details" = "Read details";
 "Read details for " = "Read details for ";
 "Read details for {0}" = "Read details for {0}";
@@ -1364,9 +1382,12 @@
 "Read employer privacy policy" = "Read employer privacy policy";
 "Read full note" = "Read full note";
 "Read reply aloud" = "Read reply aloud";
+"Read the CV again before searching." = "Read the CV again before searching.";
 "Read the official description" = "Read the official description";
 "Read this employer's privacy policy" = "Read this employer's privacy policy";
 "Read this employer’s privacy policy" = "Read this employer’s privacy policy";
+"Read your CV once to fill your profile and start finding recent Saudi jobs." = "Read your CV once to fill your profile and start finding recent Saudi jobs.";
+"Read your PDF to fill your profile and find recent Saudi jobs." = "Read your PDF to fill your profile and find recent Saudi jobs.";
 "Read {0} of {1} PDF pages on this device. Check the remaining pages yourself." = "Read {0} of {1} PDF pages on this device. Check the remaining pages yourself.";
 "Read-only recovery area" = "Read-only recovery area";
 "Reading backup…" = "Reading backup…";
@@ -1415,6 +1436,7 @@
 "Refresh outcomes" = "Refresh outcomes";
 "Refresh saved opportunities" = "Refresh saved opportunities";
 "Refresh service profile" = "Refresh service profile";
+"Refresh the CV matches before saving this listing." = "Refresh the CV matches before saving this listing.";
 "Refresh the connected workspace before checking this search." = "Refresh the connected workspace before checking this search.";
 "Refresh the connected workspace before preparing a batch." = "Refresh the connected workspace before preparing a batch.";
 "Refresh the service before making another change. The pending operation journal is full." = "Refresh the service before making another change. The pending operation journal is full.";
@@ -1471,6 +1493,7 @@
 "Repair replaces unreadable characters with � in this draft. Review every field before saving. Choose a new PDF or remove the current one if its filename is affected." = "Repair replaces unreadable characters with � in this draft. Review every field before saving. Choose a new PDF or remove the current one if its filename is affected.";
 "Repeated historical text evidence." = "Repeated historical text evidence.";
 "Replace PDF CV" = "Replace PDF CV";
+"Replace PDF and find jobs" = "Replace PDF and find jobs";
 "Replace PDF résumé" = "Replace PDF résumé";
 "Replace alert" = "Replace alert";
 "Replace draft and merge records" = "Replace draft and merge records";
@@ -1523,6 +1546,7 @@
 "Review each application yourself" = "Review each application yourself";
 "Review earlier records and backups" = "Review earlier records and backups";
 "Review earlier recovery copy" = "Review earlier recovery copy";
+"Review filled profile" = "Review filled profile";
 "Review job alert options for this search." = "Review job alert options for this search.";
 "Review my application notes" = "Review my application notes";
 "Review notes" = "Review notes";
@@ -1627,6 +1651,7 @@
 "Save your profile before preparing the review." = "Save your profile before preparing the review.";
 "Save your profile first, so the review shows the exact saved details and PDF." = "Save your profile first, so the review shows the exact saved details and PDF.";
 "Save your public profile link and review it before sharing it with an employer. This does not connect or verify your LinkedIn account. Opening LinkedIn uses its website or app." = "Save your public profile link and review it before sharing it with an employer. This does not connect or verify your LinkedIn account. Opening LinkedIn uses its website or app.";
+"Save {0}" = "Save {0}";
 "Save {0} at {1}" = "Save {0} at {1}";
 "Saved" = "Saved";
 "Saved " = "Saved ";
@@ -1876,8 +1901,10 @@
 "Test workspace — no real employer application" = "Test workspace — no real employer application";
 "That application record is no longer available." = "That application record is no longer available.";
 "That record version changed. Reopen the record and choose again." = "That record version changed. Reopen the record and choose again.";
+"The CV search is busy. Try again later." = "The CV search is busy. Try again later.";
 "The JSON backup contains readable personal information, including your selected PDF when it is on this phone and this workspace's search draft/results. Keep it private. It does not contain connection credentials, online application approvals, provider receipts, or the separate planning notes." = "The JSON backup contains readable personal information, including your selected PDF when it is on this phone and this workspace's search draft/results. Keep it private. It does not contain connection credentials, online application approvals, provider receipts, or the separate planning notes.";
 "The LinkedIn PDF did not add any new details." = "The LinkedIn PDF did not add any new details.";
+"The PDF is kept, but its text could not be read. Choose a clearer PDF to start matching." = "The PDF is kept, but its text could not be read. Choose a clearer PDF to start matching.";
 "The Professionals 2025 guide" = "The Professionals 2025 guide";
 "The Professionals 2025 reports Supply & Demand Manager at SAR 30,220 / 42,866 / 53,710 monthly for the 25th percentile / median / 75th percentile (p.49), including basic salary, housing and transportation (p.15). Different role definitions and samples are not interchangeable." = "The Professionals 2025 reports Supply & Demand Manager at SAR 30,220 / 42,866 / 53,710 monthly for the 25th percentile / median / 75th percentile (p.49), including basic salary, housing and transportation (p.15). Different role definitions and samples are not interchangeable.";
 "The acknowledged result is waiting for a fresh read." = "The acknowledged result is waiting for a fresh read.";
@@ -1994,6 +2021,7 @@
 "The review does not show your saved LinkedIn profile correctly. Refresh and prepare a new review before approving." = "The review does not show your saved LinkedIn profile correctly. Refresh and prepare a new review before approving.";
 "The review update could not be confirmed. Check its status to keep going." = "The review update could not be confirmed. Check its status to keep going.";
 "The review update did not finish. You can retry with your answers." = "The review update did not finish. You can retry with your answers.";
+"The saved CV changed while it was being read. Read the current CV again." = "The saved CV changed while it was being read. Read the current CV again.";
 "The saved LinkedIn draft could not be read." = "The saved LinkedIn draft could not be read.";
 "The saved application record could not be read. It is preserved." = "The saved application record could not be read. It is preserved.";
 "The saved application records could not be updated. Your existing phone data is preserved." = "The saved application records could not be updated. Your existing phone data is preserved.";
@@ -2083,6 +2111,7 @@
 "The workspace changed while choosing a backup. Choose the file again from the destination workspace." = "The workspace changed while choosing a backup. Choose the file again from the destination workspace.";
 "The workspace changed while choosing the export destination. Export again from the intended account." = "The workspace changed while choosing the export destination. Export again from the intended account.";
 "The workspace changed while choosing the export destination. Open export again for the workspace you want." = "The workspace changed while choosing the export destination. Open export again for the workspace you want.";
+"The workspace changed. Choose the CV again." = "The workspace changed. Choose the CV again.";
 "The workspace changed. Keep this editor open and reconnect to the original workspace before saving its draft." = "The workspace changed. Keep this editor open and reconnect to the original workspace before saving its draft.";
 "The workspace changed. Open recovery export again." = "The workspace changed. Open recovery export again.";
 "The workspace changed. Open the correct application record again." = "The workspace changed. Open the correct application record again.";
@@ -2094,6 +2123,8 @@
 "The workspace changed. Review the deletion choice again." = "The workspace changed. Review the deletion choice again.";
 "The workspace changed. Review the export target again." = "The workspace changed. Review the export target again.";
 "The workspace changed. The protected recovery file is kept with its original workspace." = "The workspace changed. The protected recovery file is kept with its original workspace.";
+"The workspace changed. Your CV was kept with its original workspace." = "The workspace changed. Your CV was kept with its original workspace.";
+"The workspace changed. Your saved data was kept with its original workspace." = "The workspace changed. Your saved data was kept with its original workspace.";
 "The workspace or profile changed. Reopen your CV to try again." = "The workspace or profile changed. Reopen your CV to try again.";
 "There are no applications ready to send. A rate-limited application must finish its cooldown first." = "There are no applications ready to send. A rate-limited application must finish its cooldown first.";
 "There is no saved phone draft to copy." = "There is no saved phone draft to copy.";
@@ -2162,6 +2193,7 @@
 "This employer requires: {0}. Review those fields before submitting." = "This employer requires: {0}. Review those fields before submitting.";
 "This entire eligible set exceeds workspace capacity. Narrow the search and check again." = "This entire eligible set exceeds workspace capacity. Narrow the search and check again.";
 "This export is too large. Export without PDF bytes, then save the PDF separately." = "This export is too large. Export without PDF bytes, then save the PDF separately.";
+"This feed is limited and some matching roles may be omitted." = "This feed is limited and some matching roles may be omitted.";
 "This file contains older text that needs repair, but its original records are missing. Keep the complete recovery archive or repair the affected details before importing." = "This file contains older text that needs repair, but its original records are missing. Keep the complete recovery archive or repair the affected details before importing.";
 "This file is damaged or uses an unsupported backup version. Existing phone data is unchanged." = "This file is damaged or uses an unsupported backup version. Existing phone data is unchanged.";
 "This file is not a readable PDF. Choose your CV as a PDF." = "This file is not a readable PDF. Choose your CV as a PDF.";
@@ -2185,6 +2217,7 @@
 "This lead was found by title and location. It is not a personalized eligibility assessment." = "This lead was found by title and location. It is not a personalized eligibility assessment.";
 "This link is already saved. Your unfinished draft is kept so you can review its details or change the link." = "This link is already saved. Your unfinished draft is kept so you can review its details or change the link.";
 "This link is too long. Use a shorter link." = "This link is too long. Use a shorter link.";
+"This listing stays on your phone. Open the posting page to apply." = "This listing stays on your phone. Open the posting page to apply.";
 "This next action changed. Your draft is preserved. Export it before reloading the saved version." = "This next action changed. Your draft is preserved. Export it before reloading the saved version.";
 "This older alert’s original roles are no longer saved. Review the watched search’s current results." = "This older alert’s original roles are no longer saved. Review the watched search’s current results.";
 "This opens an empty local workspace while preserving the existing encrypted files. It does not recover unreadable drafts or revoke any earlier service session. Your server records stay unchanged." = "This opens an empty local workspace while preserving the existing encrypted files. It does not recover unreadable drafts or revoke any earlier service session. Your server records stay unchanged.";
@@ -2474,7 +2507,9 @@
 "Your edited fields are safe on this phone. Compare them with saved version " = "Your edited fields are safe on this phone. Compare them with saved version ";
 "Your edited fields are safe on this phone. Compare them with saved version {0}" = "Your edited fields are safe on this phone. Compare them with saved version {0}";
 "Your edited fields are safe on this phone. Compare them with saved version {0} before choosing what to keep." = "Your edited fields are safe on this phone. Compare them with saved version {0} before choosing what to keep.";
+"Your entered details are kept and missing details stay blank." = "Your entered details are kept and missing details stay blank.";
 "Your experience" = "Your experience";
+"Your filled profile and saved jobs are kept. Try searching again later." = "Your filled profile and saved jobs are kept. Try searching again later.";
 "Your filters changed after these results were loaded." = "Your filters changed after these results were loaded.";
 "Your keywords and filters are ready." = "Your keywords and filters are ready.";
 "Your local profile, selected PDF, saved links, private records, their history and unfinished record drafts are kept separately for each workspace." = "Your local profile, selected PDF, saved links, private records, their history and unfinished record drafts are kept separately for each workspace.";
@@ -2539,6 +2574,7 @@
 "{0} / 5,000 characters" = "{0} / 5,000 characters";
 "{0} Qiddiya searches failed; results may be incomplete." = "{0} Qiddiya searches failed; results may be incomplete.";
 "{0} Review and submit personally on the employer website." = "{0} Review and submit personally on the employer website.";
+"{0} Saudi listings" = "{0} Saudi listings";
 "{0} Saved records remain available; this workspace cannot be overwritten." = "{0} Saved records remain available; this workspace cannot be overwritten.";
 "{0} additions; {1} existing values preserved; {2} profile or checklist fields skipped." = "{0} additions; {1} existing values preserved; {2} profile or checklist fields skipped.";
 "{0} already applied or attempted" = "{0} already applied or attempted";
@@ -2598,5 +2634,3 @@
 "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)" = "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)";
 "حلل إعلان وظيفة باستخدام \\(.applicationName)" = "حلل إعلان وظيفة باستخدام \\(.applicationName)";
 "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)" = "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)";
-
-"This saved CV needs a newer version of Career Finder." = "This saved CV needs a newer version of Career Finder.";

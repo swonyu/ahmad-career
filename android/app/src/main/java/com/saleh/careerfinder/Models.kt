@@ -281,7 +281,11 @@ data class CareerUiState(
     // Public availability is memory only; no account or profile value enters the private draft.
     val linkedInAvailability: LinkedInAvailability = LinkedInAvailability.Unchecked,
     val linkedInForegroundRevision: Long = 0,
-    val linkedInAutoCheckSuppressed: Boolean = false
+    val linkedInAutoCheckSuppressed: Boolean = false,
+    val cvProfile: CVProfileState = CVProfileState(),
+    // Results and navigation are transient; only the screened source-bound projection is saved.
+    val cvSearch: CVSearchState = CVSearchState(),
+    val cvImportEvent: String? = null
 ) {
     val profileConflict: ProfileDraft? get() = serverProfile?.takeIf { profileDirty && it.revision != profile.revision }
     val privateScope: String get() = connection?.let { "workspace-" + BoundaryPolicy.workspaceKey(it.origin, it.workspaceId) } ?: "workspace-unpaired"

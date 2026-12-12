@@ -79,7 +79,8 @@ class ApplicationRecordRegressionTest {
     private fun model(store: MemoryStore, service: Service = Service(connection)): CareerViewModel {
         lateinit var model: CareerViewModel
         main {
-            model = CareerViewModel(instrumentation.targetContext.applicationContext as Application, store, service, waitForPoll = { awaitCancellation() })
+            model = CareerViewModel(instrumentation.targetContext.applicationContext as Application, store, service,
+                discoveryService = OfflineDiscoveryService, waitForPoll = { awaitCancellation() })
             owners += ViewModelStore().apply { put("private-record-model", model) }
         }
         await { model.state.value.loaded && !model.state.value.busy }

@@ -157,6 +157,7 @@ fun CareerApp(model: CareerViewModel) {
         Destination("settings", "Settings", Icons.Default.Settings))
     val selectTab: (Int) -> Unit = { selected -> focus.clearFocus(); keyboard?.hide(); tab = selected }
     var pdfScope by rememberSaveable { mutableStateOf<String?>(null) }
+    var pdfTicket by rememberSaveable { mutableStateOf<String?>(null) }
     var receiptExportScope by rememberSaveable { mutableStateOf<String?>(null) }
     var historicalExportScope by rememberSaveable { mutableStateOf<String?>(null) }
     val recoveryExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -164,8 +165,22 @@ fun CareerApp(model: CareerViewModel) {
         if (uri != null && captured != null) model.exportHistoricalRecovery(uri, captured)
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        val captured = pdfScope; pdfScope = null
-        if (uri != null && captured != null) model.choosePDF(uri, captured)
+        val captured = pdfScope; val ticket = pdfTicket; pdfScope = null; pdfTicket = null
+        if (uri != null && captured != null && ticket != null) model.choosePDF(uri, captured, ticket)
+    }
+    val chooseCV: () -> Unit = {
+        model.beginCVImport()?.let { ticket ->
+            pdfScope = model.state.value.privateScope; pdfTicket = ticket
+            picker.launch(arrayOf("application/pdf"))
+        }
+    }
+    LaunchedEffect(state.cvImportEvent) {
+        state.cvImportEvent?.let { event ->
+            jobsSection = 0; selectTab(0); model.acknowledgeCVImport(event)
+        }
+    }
+    LaunchedEffect(state.loaded, state.privateScope, state.profile.resume?.sha256, state.cvProfile, state.busy) {
+        if (state.loaded && !state.busy) model.searchCV()
     }
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         val captured = receiptExportScope; receiptExportScope = null
@@ -215,10 +230,10 @@ fun CareerApp(model: CareerViewModel) {
                     else if (!state.loaded) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(l10n("Opening your private workspace…")) }
                     else if (state.storageBlocked) StorageRecoveryScreen(state, model)
                     else when (tab) {
-                        0 -> JobsScreen(state, model, { showAdd = true }, { tab = 1 }, { tab = 3 }, { showConnect = true }, { selectTab(4) }, jobsSection) { jobsSection = it }
+                        0 -> JobsScreen(state, model, { showAdd = true }, { tab = 1 }, { tab = 3 }, { showConnect = true }, { selectTab(4) }, jobsSection, chooseCV) { jobsSection = it }
                         1 -> ApplyScreen(state, model, { showConnect = true }, { tab = 2 }, { tab = 3 }, { tab = 0; jobsSection = 1 })
                         2 -> ReceiptsScreen(state, model, { tab = 0; jobsSection = 0 }) { receiptExportScope = state.privateScope; exporter.launch("Career-Finder-Receipts-" + LocalDate.now() + ".json") }
-                        3 -> ProfileScreen(state, model) { pdfScope = state.privateScope; picker.launch(arrayOf("application/pdf")) }
+                        3 -> ProfileScreen(state, model, chooseCV)
                     }
                 }
             }
@@ -622,7 +637,7 @@ internal fun SavedJobsScreen(state: CareerUiState, model: CareerViewModel, add: 
             val job = entry.job
             val record = entry.retainedRecord
             if (record == null) Panel {
-                Text(job.company.ifBlank { l10n("Employer") }, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                Text(job.company.ifBlank { l10n(if (job.isPrivateCVListing()) "Employer details are on the posting page." else "Employer") }, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
                 Text(job.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 Text(listOf(job.location, job.country).filter(String::isNotBlank).joinToString(" · ").ifBlank { l10n("Location not recorded") }, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(l10n(if (job.localOnly) "Saved on this phone" else "Saved to your workspace"), style = MaterialTheme.typography.labelMedium)
@@ -632,7 +647,7 @@ internal fun SavedJobsScreen(state: CareerUiState, model: CareerViewModel, add: 
                 JobShareAction(job.title, job.company, job.sourceName, job.url)
                 ApplicationRecordSummary(state.recordFor(job), { model.openApplicationRecord(job, state.privateScope) }, !state.busy,
                     "Application record for ${job.title} at ${job.company}")
-                if (job.localOnly && state.connection != null) TextButton(onClick = { model.syncOpportunity(job) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(l10n("Sync this opportunity")) }
+                if (job.localOnly && state.connection != null && !job.isPrivateCVListing()) TextButton(onClick = { model.syncOpportunity(job) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(l10n("Sync this opportunity")) }
                 if (job.localOnly) TextButton(onClick = { removingID = job.id }, enabled = !state.busy,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         .semantics { contentDescription = l10n.format("Remove saved link for {0} at {1}", listOf((job.title).toString(), (job.company).toString()))}) { Text(l10n("Remove saved link")) }
@@ -1163,9 +1178,10 @@ private fun ProfileScreen(state: CareerUiState, model: CareerViewModel, choosePD
         item {
             Panel {
                 Text(l10n("Your résumé"), style = MaterialTheme.typography.titleLarge)
-                Text(profile.resume?.name ?: l10n("Choose your own PDF. No personal information is prefilled."))
+                Text(profile.resume?.name ?: l10n("Read your PDF to fill your profile and find recent Saudi jobs."))
                 if (profile.resume != null) Text(l10n.format("{0} · PDF", listOf((fileSize(profile.resume.size, l10n.locale)).toString())), style = MaterialTheme.typography.bodySmall)
-                Action(if (profile.resume == null) "Choose PDF résumé" else "Replace PDF résumé", !state.busy, choosePDF)
+                Action(if (profile.resume == null) "Read PDF and find jobs" else "Replace PDF and find jobs", !state.busy, choosePDF)
+                Text(l10n("Your entered details are kept and missing details stay blank."), style = MaterialTheme.typography.bodySmall)
                 if (profile.resume != null) TextButton(onClick = model::removePDF, enabled = !state.busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(l10n("Remove selected résumé")) }
                 Text(l10n("Up to 5 MiB. The exact file and fingerprint appear in the application review."), style = MaterialTheme.typography.bodySmall)
             }
@@ -1210,7 +1226,7 @@ private fun ProfileScreen(state: CareerUiState, model: CareerViewModel, choosePD
                                 modifier = Modifier.heightIn(min = 48.dp).semantics { role = Role.RadioButton; contentDescription = l10n.format("Experience level: {0}", listOf(l10n(label)))})
                         }
                     }
-                    Text(l10n("Only a role you choose on Search fills the job-title field. Other preferences do not filter results or establish work authorization."), style = MaterialTheme.typography.bodySmall)
+                    Text(l10n("CV matching uses the job titles read from your PDF. Other preferences do not filter this feed or establish work authorization."), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }

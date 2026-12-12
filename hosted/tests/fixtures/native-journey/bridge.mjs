@@ -129,7 +129,7 @@ export async function startNativeJourneyBridge({harness, port, signal}) {
       for (let i = 0; i < request.rawHeaders.length; i += 2) {
         const name = request.rawHeaders[i].toLowerCase(); duplicates.set(name, (duplicates.get(name) ?? 0) + 1);
       }
-      if (['authorization', 'x-native-journey-bridge', 'host', 'content-type'].some(name => (duplicates.get(name) ?? 0) > 1)) fail('fixture_header_ambiguous');
+      if (['authorization', 'x-native-journey-bridge', 'host', 'content-type', 'cookie', 'x-career-saudi-cv-pages'].some(name => (duplicates.get(name) ?? 0) > 1)) fail('fixture_header_ambiguous');
       const chunks = []; let bytes = 0;
       for await (const chunk of request) {
         bytes += chunk.length;

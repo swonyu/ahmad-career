@@ -100,7 +100,7 @@ internal object WorkspaceStorage {
         val historical = restored.second
         requireType(value.opt("schema") == 1)
         val known = setOf("schema", "profile", "profileDirty", "opportunityDraft", "applicationRecords", "recordDrafts", "recordDraftAlternatives", "jobs", "activePlans", "manualApplied",
-            "selected", "obsoleteReviews", "continuationHolds", "serverProfile", "answers", "receipts", "importedReceipts", "recoveredOpportunityDrafts")
+            "selected", "obsoleteReviews", "continuationHolds", "serverProfile", "answers", "receipts", "importedReceipts", "recoveredOpportunityDrafts", "cvProfile")
         requireType(value.keys().asSequence().all { it in known })
         value.booleanFields("profileDirty")
         val jobs = value.objects("jobs").map(::job)
@@ -119,6 +119,7 @@ internal object WorkspaceStorage {
             JobAnswers.fromJson(answer)
         } }.orEmpty()
         return CareerUiState(loaded = true, connection = connection,
+            cvProfile = value.optionalObject("cvProfile")?.let(CVProfileState::decode) ?: CVProfileState(),
             profile = value.optionalObject("profile")?.let { profile(it, historical) } ?: ProfileDraft(), profileDirty = value.optBoolean("profileDirty"),
             serverProfile = value.optionalObject("serverProfile", nullable = true)?.let { profile(it, historical) },
             opportunityDraft = value.optionalObject("opportunityDraft")?.let(OpportunityDraft::fromJson) ?: OpportunityDraft(),
@@ -151,6 +152,7 @@ internal object WorkspaceStorage {
         return projected
     }
     private fun rawEncode(snapshot: CareerUiState): JSONObject = JSONObject().put("schema", 1)
+        .apply { if (snapshot.cvProfile != CVProfileState()) put("cvProfile", snapshot.cvProfile.json()) }
         .put("profile", snapshot.profile.privateJson()).put("profileDirty", snapshot.profileDirty)
         .put("opportunityDraft", snapshot.opportunityDraft.privateJson())
         .put("recoveredOpportunityDrafts", JSONArray(snapshot.recoveredOpportunityDrafts.map(OpportunityDraft::privateJson)))

@@ -2,7 +2,7 @@
 
 Native Kotlin / Jetpack Compose phone app for private career planning and the verified-applications service. Display language can follow the device or be set to English or Arabic, with system-scaled text, right-to-left layout support, light/dark green theme, bottom navigation, and touch controls of at least 48 dp. The app starts with an empty personal workspace and contains no sample vacancies or seeded identity.
 
-**Rights-scoped release candidate, 6 December 2026:** The public employer-board endpoint is disabled while display rights are reviewed. A saved discovery snapshot stays in private storage but its old rows are hidden. Android does not offer the iPhone-only Headcount CV feed. Manual job links, saved jobs and application records remain available. The former employer-board behavior below is historical.
+**Local CV candidate, 12 December 2026:** This branch adds local PDF reading, supported profile autofill and automatic Saudi CV matching. It is not a distributed Android release. The public employer-board endpoint remains disabled while display rights are reviewed; its earlier rows stay hidden in private storage. Manual links, saved jobs and application records remain available. The production CV feed also needs the separately reviewed response-redaction repair before this candidate can accept its rows.
 
 ## Product behavior
 
@@ -18,6 +18,10 @@ The following behavior remains documented for recovery and regression context wh
 ### Current phone behavior
 
 - Create a private phone profile, including a single-name profile with no surname, and pick the exact PDF résumé through Android's document picker.
+- Read supported facts from the PDF on this phone, fill compatible empty profile fields, and open Jobs automatically. Entered fields and intentional clears are preserved. Replacement updates only unchanged fields owned by the earlier CV. Unknown facts remain blank; education, nationality and employer consent are not inferred.
+- Read English and Arabic text and scanned pages with bundled OCR models. A PDF is limited to 5 MiB and the first twelve pages, with bounded raster and text work. Native PDF text takes precedence over OCR. Partial reads are labeled; overlapping columns, poor scans and unsupported layouts can leave fields unread.
+- Automatically request recent Saudi listings using at most six literal titles from twenty reviewed occupation groups. Other specialties use a broad Saudi list. The anonymous request contains those titles and a two-page bound, with no PDF, profile, filename, account token or cookies. A partial two-page list is not complete market coverage or an eligibility decision.
+- Save a licensed CV result as a private local bookmark with source attribution and the original check time. Its undisclosed employer stays blank. It cannot sync into the application service or enable Auto Apply; opening its employer link remains a separate action. Removing a bookmark keeps its private note, and the record can restore that bookmark.
 - Add a separate optional LinkedIn personal profile link. HTTPS links from LinkedIn's public or country hosts are canonicalized, tracking parameters removed, and Unicode names preserved. This is a saved public URL, not LinkedIn OAuth or verification of account ownership.
 - See first/single name, email and PDF essentials before optional experience and preferences. Select target countries with search and explicit confirmation; dismissing the selector preserves the earlier choice.
 - Keep edits, selected opportunities and explicit consent choices in an encrypted phone draft. After pairing, review and deliberately copy a saved phone profile and opportunities into the connected workspace draft; copying does not upload them.
@@ -36,7 +40,9 @@ The following behavior remains documented for recovery and regression context wh
 
 Opening an employer link does not submit or create a receipt. Missing connectors, unknown requirements or unsupported custom questions remain manual applications. The phone does not hold an employer API key and does not drive third-party login pages.
 
-The historical public board-discovery client used `https://career-finder-service.jazzy-drake-8323.chatgpt.site`, independently of an optional paired companion. It sent only explicitly chosen search filters, with no bearer token, cookies, profile or PDF. Its synthetic contract fixture is packaged only in the instrumentation APK and is absent from the ordinary preview. Current Android discovery shows a rights-scope notice and offers manual saved links; the iPhone-only Headcount CV feed is not available here.
+The historical public board-discovery client used `https://career-finder-service.jazzy-drake-8323.chatgpt.site`, independently of an optional paired companion. Its earlier board search stays disabled. The new CV client uses the fixed public `/api/discovery/saudi-cv` route, with Headcount attribution, redacted employer/description fields, and postings checked against the thirty-day limit. Reading a CV commits its private bytes and query provenance together before requesting matches. Current-source queries can resume on foreground entry without opening another document picker; legacy or unknown provenance requires an explicit local reread. Query provenance is excluded from portable backups and service profile writes.
+
+The ordinary preview and release keep their fixed HTTPS origin. Only the separate acceptance variant can bind discovery to a source-pinned owned TLS fixture and its private CA. Its synthetic rows, documents and credentials must never be included in a user preview.
 
 Phone-only drafts and connected workspaces have separate encrypted storage identities. Pairing does not silently upload an offline profile. Tokens expire; revocation preserves server records. Online revocation requires the service to be reachable. A separate **Remove connection locally** choice preserves the workspace draft and removes the phone's token without claiming that the remote session or already approved work was stopped.
 

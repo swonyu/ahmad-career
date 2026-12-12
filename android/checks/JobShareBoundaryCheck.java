@@ -60,6 +60,13 @@ public final class JobShareBoundaryCheck {
             "https://jobs.example.com/jobs/123?utm_term=engineer&utm_content=listing"
         }) check(BoundaryPolicy.jobShareText("Role", "Employer", null, publicLink).endsWith(publicLink),
             "Public posting identity and attribution are preserved exactly: " + publicLink);
+        check(BoundaryPolicy.jobShareText("PRIVATE_TITLE", "", "Headcount Labs", "https://jobs.example.com/jobs/123")
+            .equals("Headcount Labs (https://headcountlabs.com), ODbL 1.0\nhttps://jobs.example.com/jobs/123"),
+            "Licensed listings share only the validated public URL and fixed source credit");
+        try {
+            BoundaryPolicy.jobShareText("Role", "", "Headcount Labs", "https://jobs.example.com/invite/secret");
+            throw new AssertionError("Licensed source must not bypass private-link validation");
+        } catch (IllegalArgumentException expected) { checks++; }
         System.out.println("PASS: " + checks + " Android job-share boundary assertions");
     }
 }

@@ -175,7 +175,7 @@ export async function createNativeJourneyHarness({stateDirectory, expectedInputs
         try { route = nativeRoute(target, method); }
         catch (error) { if (error.code === 'fixture_dispatch_denied') forbiddenDispatchAttempts++; throw error; }
         if (bodyText !== undefined && (typeof bodyText !== 'string' || Buffer.byteLength(bodyText) > route.maximumBodyBytes)) fail('fixture_body_too_large');
-        const forwarded = nativeHeaders(headers, SERVICE_ORIGIN); forwarded.set('x-native-journey-runtime', runtimeToken);
+        const forwarded = nativeHeaders(headers, SERVICE_ORIGIN, route.pathname); forwarded.set('x-native-journey-runtime', runtimeToken);
         const started = new Date().toISOString(); nativeInFlight++;
         try {
           const response = await mf.dispatchFetch(SERVICE_ORIGIN + target, {method, headers: forwarded,

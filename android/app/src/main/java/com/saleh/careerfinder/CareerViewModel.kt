@@ -32,9 +32,9 @@ internal fun cvChangeAcknowledged(requested: ProfileDraft, saved: ProfileDraft):
 
 class CareerViewModel internal constructor(application: Application, private val vault: PrivateStore,
     private val service: CareerService,
-    discoveryService: DiscoveryService = PublicDiscoveryService,
+    private val discoveryService: DiscoveryService,
     private val waitForPoll: suspend () -> Unit = { delay(4_000) }) : AndroidViewModel(application) {
-    constructor(application: Application) : this(application, SecureVault(application), HttpsCareerService)
+    constructor(application: Application) : this(application, SecureVault(application), HttpsCareerService, PublicDiscoveryService)
     private val mutable = MutableStateFlow(CareerUiState())
     val state = mutable.asStateFlow()
     val discovery = DiscoveryController(viewModelScope, discoveryService)
@@ -50,6 +50,21 @@ class CareerViewModel internal constructor(application: Application, private val
     private val pollMutex = Mutex()
     private var foregroundGeneration = 0L
     private var lastAdvancedPlan: String? = null
+    private var cvSearchJob: Job? = null
+    private var cvSearchGeneration = 0L
+    private var cvRetryAtMillis = 0L
+    private data class CVOwner(val scope: String, val connection: Connection?, val session: String) {
+        fun matches(state: CareerUiState) = state.privateScope == scope && state.connection == connection &&
+            state.comparisonSession == session
+    }
+    private fun cvOwner() = state.value.let { CVOwner(it.privateScope, it.connection, it.comparisonSession) }
+    private var cvPicker: Pair<String, CVOwner>? = null
+
+    private suspend fun stopDiscoverySession(flush: Boolean) {
+        cvSearchGeneration++; cvSearchJob?.cancel(); cvPicker = null
+        mutable.update { it.copy(cvSearch = CVSearchState(), cvImportEvent = null) }
+        discovery.stopPrivateSession(flush)
+    }
     companion object {
         // A replaced ViewModel can overlap an older network worker. Both must share the same journal lock and live intents.
         private val acknowledgmentLock = Any()
@@ -244,7 +259,7 @@ class CareerViewModel internal constructor(application: Application, private val
             catch (error: Exception) { throw PrivateStorageFailure(StorageProblem("connection", false), error) }
         }
         val saved = savedWorkspace(connection)
-        discovery.stopPrivateSession(flush = true)
+        stopDiscoverySession(flush = true)
         mutable.value = saved.copy(busy = true, continuationHolds = saved.continuationHolds + state.value.takeIf { it.privateScope == saved.privateScope }?.continuationHolds.orEmpty())
         discovery.attachPrivateSession(vault, searchName(connection))
         try { if (connection != null) refreshInternal() }
@@ -258,6 +273,19 @@ class CareerViewModel internal constructor(application: Application, private val
         requirePrivateCapacity(envelope)
         val name = workspaceName(snapshot.connection)
         writePrivate(name, envelope)
+    }
+
+    /** A disk write must not rewind a concurrent feed completion or an acknowledged navigation event. */
+    private fun publishWorkspace(next: CareerUiState) = mutable.update { current ->
+        require(CVOwner(next.privateScope, next.connection, next.comparisonSession).matches(current)) {
+            "The workspace changed. Your saved data was kept with its original workspace."
+        }
+        val sameCV = current.cvProfile.sourceSHA256 == next.cvProfile.sourceSHA256 &&
+            current.cvProfile.queryPrivacyRevision == next.cvProfile.queryPrivacyRevision &&
+            current.cvProfile.queryTitles == next.cvProfile.queryTitles && current.profile.resume?.sha256 == next.profile.resume?.sha256
+        next.copy(continuationHolds = current.continuationHolds + next.continuationHolds,
+            cvSearch = if (sameCV && next.cvProfile.eligible(next.profile)) current.cvSearch else CVSearchState(),
+            cvImportEvent = if (sameCV) current.cvImportEvent else null)
     }
 
     private fun message(error: Throwable): String = when (error) {
@@ -346,7 +374,7 @@ class CareerViewModel internal constructor(application: Application, private val
         viewModelScope.launch {
             try {
                 draftSave?.cancel(); polling?.cancel()
-                discovery.stopPrivateSession(flush = false)
+                stopDiscoverySession(flush = false)
                 diskMutex.withLock { withContext(Dispatchers.IO) { vault.startFreshPreservingExisting() } }
                 mutable.value = CareerUiState(loaded = true,
                     preservedRecoveryWorkspaces = withContext(Dispatchers.IO) { vault.preservedWorkspaces() },
@@ -374,7 +402,7 @@ class CareerViewModel internal constructor(application: Application, private val
             throw error
         }
         polling?.cancel()
-        discovery.stopPrivateSession(flush = true)
+        stopDiscoverySession(flush = true)
         val previous = state.value
         mutable.value = saved.copy(busy = true, continuationHolds = saved.continuationHolds + previous.takeIf { it.privateScope == saved.privateScope }?.continuationHolds.orEmpty(),
             notice = LinkedInProfileSuggestion.pairingNotice(previous, saved.privateScope))
@@ -397,7 +425,7 @@ class CareerViewModel internal constructor(application: Application, private val
         }
         try { withContext(Dispatchers.IO) { vault.remove("connection") } }
         catch (error: Exception) { throw PrivateStorageFailure(StorageProblem("connection", true), error) }
-        discovery.stopPrivateSession(flush = true)
+        stopDiscoverySession(flush = true)
         mutable.value = savedWorkspace(null).copy(busy = true)
         discovery.attachPrivateSession(vault, searchName(null))
         mutable.update { it.copy(notice = "Phone disconnected. Your separate offline draft is available.") }
@@ -411,13 +439,18 @@ class CareerViewModel internal constructor(application: Application, private val
         polling?.cancel()
         try { withContext(Dispatchers.IO) { vault.remove("connection") } }
         catch (error: Exception) { throw PrivateStorageFailure(StorageProblem("connection", true), error) }
-        discovery.stopPrivateSession(flush = true)
+        stopDiscoverySession(flush = true)
         mutable.value = savedWorkspace(null).copy(busy = true,
             notice = "Connection removed from this phone. The remote session and any approved work were not revoked or stopped. Your saved workspace draft is preserved.")
         discovery.attachPrivateSession(vault, searchName(null))
     }
 
-    fun editProfile(change: (ProfileDraft) -> ProfileDraft) = editReview { it.copy(profile = change(it.profile), profileDirty = true) }
+    fun editProfile(change: (ProfileDraft) -> ProfileDraft) = editReview {
+        val profile = change(it.profile)
+        val cv = it.cvProfile.edited(it.profile, profile)
+        it.copy(profile = profile, profileDirty = true, cvProfile = cv,
+            cvSearch = if (cv.eligible(profile)) it.cvSearch else CVSearchState())
+    }
 
     /** Copies the reviewed fields into the phone draft. It does not upload the profile or contact LinkedIn. */
     fun applyLinkedInSuggestion(reviewed: LinkedInProfileSuggestion, selected: Set<LinkedInProfileSuggestion.Field>,
@@ -441,7 +474,8 @@ class CareerViewModel internal constructor(application: Application, private val
             val offer = authorized(current)
             if (offer == null || !unchanged(current) || !current.loaded || current.storageBlocked ||
                 current.busy || current.profileConflict != null) break
-            val next = current.copy(profile = offer.applying(selected, current.profile), profileDirty = true,
+            val profile = offer.applying(selected, current.profile)
+            val next = current.copy(profile = profile, cvProfile = current.cvProfile.edited(current.profile, profile), profileDirty = true,
                 plan = null, reviewingRecoveredPlan = false, reviewGeneration = current.reviewGeneration + 1,
                 obsoleteReviews = current.obsoleteReviews + listOfNotNull(current.plan?.takeIf(ReviewPlan::unapproved)?.id))
             if (mutable.compareAndSet(current, next)) {
@@ -487,10 +521,21 @@ class CareerViewModel internal constructor(application: Application, private val
     fun clearLinkedInAvailability() = resetLinkedInAvailability(null)
     fun cancelLinkedInAvailability() = resetLinkedInAvailability(true)
 
-    fun choosePDF(uri: Uri, expectedScope: String = state.value.privateScope) = action {
+    fun beginCVImport(): String? {
+        if (!state.value.loaded || state.value.busy || state.value.storageBlocked) return null
+        return UUID.randomUUID().toString().also { cvPicker = it to cvOwner() }
+    }
+
+    fun choosePDF(uri: Uri, expectedScope: String = state.value.privateScope, pickerTicket: String? = null) = action {
         require(state.value.privateScope == expectedScope) { "The workspace changed while choosing a PDF. Choose it again from the intended profile." }
-        draftSave?.cancel()
-        val resume = withContext(Dispatchers.IO) {
+        val owner = cvOwner()
+        if (pickerTicket != null) {
+            require(cvPicker?.first == pickerTicket && cvPicker?.second?.matches(state.value) == true) {
+                "The workspace changed while choosing a PDF. Choose it again from the intended profile."
+            }
+            cvPicker = null
+        }
+        readAndCommitCV(owner) {
             val resolver = getApplication<Application>().contentResolver
             val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                 if (cursor.moveToFirst()) cursor.getString(0) else null
@@ -498,23 +543,114 @@ class CareerViewModel internal constructor(application: Application, private val
             val bytes = resolver.openInputStream(uri)?.use { BoundaryPolicy.readPDF(it) }
                 ?: throw IllegalArgumentException("This document could not be opened. Choose it again from Files.")
             try {
-                ReadablePDF.validate(getApplication(), bytes)
-                Resume(name, bytes.size.toLong(), BoundaryPolicy.sha256(bytes), Base64.encodeToString(bytes, Base64.NO_WRAP))
+                val document = ReadablePDF.read(getApplication(), bytes)
+                Resume(name, bytes.size.toLong(), BoundaryPolicy.sha256(bytes), Base64.encodeToString(bytes, Base64.NO_WRAP)) to document
             } finally { bytes.fill(0) }
         }
-        val before = state.value
-        val next = before.copy(profile = before.profile.copy(resume = resume, removeResume = false), profileDirty = true, plan = null,
-            reviewGeneration = before.reviewGeneration + 1, reviewingRecoveredPlan = false,
-            obsoleteReviews = before.obsoleteReviews + listOfNotNull(before.plan?.takeIf(ReviewPlan::unapproved)?.id))
-        val envelope = WorkspaceStorage.encode(next)
-        requirePrivateCapacity(envelope)
-        diskMutex.withLock { writePrivate(workspaceName(before.connection), envelope) }
-        mutable.update { it.copy(profile = next.profile, profileDirty = true, plan = null, reviewGeneration = next.reviewGeneration,
-            reviewingRecoveredPlan = false, obsoleteReviews = next.obsoleteReviews,
-            notice = "PDF kept in your private draft. Save the connected profile when you are ready to share it.") }
     }
 
-    fun removePDF() { editProfile { it.copy(resume = null, removeResume = true) } }
+    /** Existing profile-only PDFs start matching only after this explicit choice. */
+    fun readSavedCV() = action {
+        val owner = cvOwner()
+        val resume = state.value.profile.resume
+        require(resume?.dataBase64 != null) { "Choose the PDF again to read it on this phone." }
+        readAndCommitCV(owner, expectedSourceSHA = resume.sha256) {
+            val bytes = Base64.decode(resume.dataBase64, Base64.NO_WRAP)
+            try {
+                require(bytes.size.toLong() == resume.size && BoundaryPolicy.sha256(bytes) == resume.sha256)
+                resume to ReadablePDF.read(getApplication(), bytes)
+            } finally { bytes.fill(0) }
+        }
+    }
+
+    private suspend fun readAndCommitCV(owner: CVOwner, expectedSourceSHA: String? = null,
+        load: suspend () -> Pair<Resume, CVDocumentText>) {
+        require(owner.matches(state.value)) { "The workspace changed. Choose the CV again." }
+        val (resume, document, parsed) = withContext(Dispatchers.IO) {
+            val (resume, document) = load()
+            Triple(resume, document, document.profile())
+        }
+        currentCoroutineContext().ensureActive()
+        diskMutex.withLock {
+            require(owner.matches(state.value) && !state.value.storageBlocked) { "The workspace changed. Choose the CV again." }
+            val before = state.value
+            require(expectedSourceSHA == null || before.profile.resume?.sha256 == expectedSourceSHA) {
+                "The saved CV changed while it was being read. Read the current CV again."
+            }
+            val (profile, cv) = before.cvProfile.applying(parsed, document, resume, before.profile)
+            val next = before.copy(profile = profile, cvProfile = cv, profileDirty = true, plan = null,
+                cvSearch = CVSearchState(), cvImportEvent = UUID.randomUUID().toString(),
+                reviewGeneration = before.reviewGeneration + 1, reviewingRecoveredPlan = false,
+                obsoleteReviews = before.obsoleteReviews + listOfNotNull(before.plan?.takeIf(ReviewPlan::unapproved)?.id),
+                notice = when {
+                    !cv.hasText -> "The PDF is kept, but its text could not be read. Choose a clearer PDF to start matching."
+                    cv.partial -> "Only part of this CV could be read. Review the filled fields and choose a clearer PDF if needed."
+                    else -> "CV read on this phone. Review the filled fields; your edits were kept."
+                })
+            val envelope = WorkspaceStorage.encode(next)
+            requirePrivateCapacity(envelope)
+            writePrivate(workspaceName(owner.connection), envelope)
+            require(owner.matches(state.value)) { "The workspace changed. Your CV was kept with its original workspace." }
+            cvSearchGeneration++; cvSearchJob?.cancel()
+            mutable.update { current -> if (!owner.matches(current)) current else current.copy(
+                profile = next.profile, cvProfile = next.cvProfile, cvSearch = next.cvSearch,
+                cvImportEvent = next.cvImportEvent, profileDirty = true, plan = null,
+                reviewGeneration = next.reviewGeneration, reviewingRecoveredPlan = false,
+                obsoleteReviews = next.obsoleteReviews, notice = next.notice) }
+        }
+        searchCV()
+    }
+
+    fun acknowledgeCVImport(event: String) {
+        mutable.update { if (it.cvImportEvent == event) it.copy(cvImportEvent = null) else it }
+    }
+
+    fun searchCV(force: Boolean = false) {
+        val before = state.value
+        val cv = before.cvProfile
+        if (!foreground || !before.loaded || before.storageBlocked || !cv.eligible(before.profile)) return
+        val stored = before.cvSearch.takeIf { it.sourceSHA256 == cv.sourceSHA256 } ?: CVSearchState()
+        val previous = stored.copy(jobs = stored.jobs.filter { recentCVPosting(it.publishedAt, it.checkedAt) })
+        if (previous != stored) mutable.update { it.copy(cvSearch = previous) }
+        if (!force && (previous.loading || previous.attempted)) return
+        val deadline = maxOf(previous.retryAtMillis, cvRetryAtMillis)
+        if (deadline > System.currentTimeMillis()) {
+            mutable.update { it.copy(cvSearch = previous.copy(sourceSHA256 = cv.sourceSHA256, attempted = true,
+                error = "The CV search is busy. Try again later.", retryAtMillis = deadline)) }
+            return
+        }
+        val owner = cvOwner()
+        val token = ++cvSearchGeneration
+        cvSearchJob?.cancel()
+        fun current() = token == cvSearchGeneration && owner.matches(state.value) &&
+            state.value.cvProfile.sourceSHA256 == cv.sourceSHA256 &&
+            state.value.cvProfile.queryPrivacyRevision == cv.queryPrivacyRevision &&
+            state.value.cvProfile.queryTitles == cv.queryTitles && state.value.cvProfile.eligible(state.value.profile)
+        mutable.update { it.copy(cvSearch = previous.copy(sourceSHA256 = cv.sourceSHA256, loading = true,
+            attempted = true, error = null)) }
+        cvSearchJob = viewModelScope.launch {
+            try {
+                val page = discoveryService.saudiCV(cv.queryTitles)
+                if (current()) mutable.update { it.copy(cvSearch = CVSearchState(cv.sourceSHA256,
+                    attempted = true, jobs = page?.jobs.orEmpty(), limited = page?.limited ?: false, available = page != null)) }
+            } catch (cancel: CancellationException) { throw cancel }
+            catch (error: Exception) {
+                if (current()) mutable.update {
+                    val deadline = if (error is DiscoveryFailure && error.status == 429)
+                        System.currentTimeMillis() + (error.retryAfterSeconds ?: 30).coerceIn(1, 86_400) * 1_000L else 0
+                    cvRetryAtMillis = maxOf(cvRetryAtMillis, deadline)
+                    it.copy(cvSearch = previous.copy(sourceSHA256 = cv.sourceSHA256, loading = false, attempted = true,
+                        error = "CV matches could not be refreshed. Your CV and saved jobs are kept.", retryAtMillis = deadline))
+                }
+            }
+        }
+    }
+
+    fun removePDF() {
+        if (state.value.busy || state.value.storageBlocked || !state.value.loaded) return
+        cvSearchGeneration++; cvSearchJob?.cancel(); cvPicker = null
+        editProfile { it.copy(resume = null, removeResume = true) }
+    }
 
     fun saveProfile() = action {
         draftSave?.cancel()
@@ -551,9 +687,9 @@ class CareerViewModel internal constructor(application: Application, private val
             }
             profileSaveGeneration++
             mutable.update {
-                if (it.profile == captured) it.copy(profile = saved, serverProfile = saved, profileDirty = false, plan = null,
+                if (it.profile == captured) it.copy(profile = saved, cvProfile = it.cvProfile.reconciled(saved), serverProfile = saved, profileDirty = false, plan = null,
                     reviewingRecoveredPlan = false, reviewGeneration = it.reviewGeneration + 1, notice = "Profile saved to your connected workspace.")
-                else it.copy(profile = it.profile.copy(revision = saved.revision), serverProfile = saved, profileDirty = true, plan = null,
+                else it.copy(profile = it.profile.copy(revision = saved.revision), cvProfile = it.cvProfile.reconciled(it.profile), serverProfile = saved, profileDirty = true, plan = null,
                     notice = "The earlier profile was saved. Your newer edits are still a draft.")
             }
             persist()
@@ -573,7 +709,8 @@ class CareerViewModel internal constructor(application: Application, private val
         // An unchanged server PDF exists only as metadata on the phone. Rebase it to
         // the newer saved PDF explicitly; a newly picked local PDF keeps its bytes.
         val resume = if (draft.removeResume || draft.resume?.dataBase64 != null) draft.resume else newer.resume
-        mutable.update { it.copy(profile = draft.copy(revision = newer.revision, resume = resume),
+        val profile = draft.copy(revision = newer.revision, resume = resume)
+        mutable.update { it.copy(profile = profile, cvProfile = it.cvProfile.reconciled(profile),
             profileDirty = true, plan = null, reviewingRecoveredPlan = false, reviewGeneration = it.reviewGeneration + 1,
             notice = "Your edited fields are kept as a private draft. Review the résumé, then save when ready.") }
         persist()
@@ -606,58 +743,62 @@ class CareerViewModel internal constructor(application: Application, private val
     fun closePhoneImport() { mutable.update { it.copy(phoneImport = null) } }
 
     fun importPhoneDraft(includeProfile: Boolean, includeJobs: Boolean) = action {
-        val current = state.value
-        require(current.connection != null) { "Reconnect before copying this draft." }
-        require(current.profileConflict == null) { "Resolve the profile conflict before copying a phone draft." }
-        val phone = current.phoneImport ?: throw IllegalArgumentException("Review the saved phone draft first.")
-        val hasOpportunity = phone.opportunityDraft.hasContent || phone.recoveredOpportunityDrafts.any { it.hasContent }
-        require(includeProfile || includeJobs || hasOpportunity) { "Choose what to copy." }
-        val jobs = if (includeJobs) {
-            // Copying would keep the first title and drop the second. Refuse before the destination changes.
-            val incomingIdentities = phone.jobs.mapIndexed { index, job ->
-                runCatching { BoundaryPolicy.jobIdentity(job.url) }.getOrElse { "unidentified-$index" }
+        diskMutex.withLock {
+            check(!state.value.storageBlocked) { "Private storage is unavailable; the original files are preserved." }
+            val current = state.value
+            require(current.connection != null) { "Reconnect before copying this draft." }
+            require(current.profileConflict == null) { "Resolve the profile conflict before copying a phone draft." }
+            val phone = current.phoneImport ?: throw IllegalArgumentException("Review the saved phone draft first.")
+            val hasOpportunity = phone.opportunityDraft.hasContent || phone.recoveredOpportunityDrafts.any { it.hasContent }
+            require(includeProfile || includeJobs || hasOpportunity) { "Choose what to copy." }
+            val jobs = if (includeJobs) {
+                // Copying would keep the first title and drop the second. Refuse before the destination changes.
+                val incomingIdentities = phone.jobs.mapIndexed { index, job ->
+                    runCatching { BoundaryPolicy.jobIdentity(job.url) }.getOrElse { "unidentified-$index" }
+                }
+                require(incomingIdentities.distinct().size == incomingIdentities.size) { "The backup contains duplicate saved links." }
+                val existing = current.jobs.map { BoundaryPolicy.jobIdentity(it.url) }.toMutableSet()
+                phone.jobs.filter { existing.add(BoundaryPolicy.jobIdentity(it.url)) }
+                    .map { source -> source to source.copy(id = "local-" + UUID.randomUUID(), localOnly = true) }
+            } else emptyList()
+            val profile = if (includeProfile) phone.profile.copy(revision = current.profile.revision,
+                removeResume = phone.profile.resume == null) else current.profile
+            if (includeProfile && profile.resume != null) require(profile.resume.dataBase64 != null) { "Choose the PDF again before copying this profile." }
+            val allJobs = jobs.map { pair -> pair.second } + current.jobs.map { job ->
+                if (includeJobs) SavedJobMetadata.preserving(job, phone.jobs) else job
             }
-            require(incomingIdentities.distinct().size == incomingIdentities.size) { "The backup contains duplicate saved links." }
-            val existing = current.jobs.map { BoundaryPolicy.jobIdentity(it.url) }.toMutableSet()
-            phone.jobs.filter { existing.add(BoundaryPolicy.jobIdentity(it.url)) }
-                .map { source -> source to source.copy(id = "local-" + UUID.randomUUID(), localOnly = true) }
-        } else emptyList()
-        val profile = if (includeProfile) phone.profile.copy(revision = current.profile.revision,
-            removeResume = phone.profile.resume == null) else current.profile
-        if (includeProfile && profile.resume != null) require(profile.resume.dataBase64 != null) { "Choose the PDF again before copying this profile." }
-        val allJobs = jobs.map { pair -> pair.second } + current.jobs.map { job ->
-            if (includeJobs) SavedJobMetadata.preserving(job, phone.jobs) else job
+            // An existing over-200 list is not shrunk. A profile-only copy adds no links.
+            // Copying links is refused only when the merged list would grow past 200.
+            if (includeJobs) require(allJobs.size <= 200 || allJobs.size <= current.jobs.size) {
+                "The merged shortlist exceeds 200 links. Nothing was replaced."
+            }
+            val records = current.applicationRecords.toMutableMap()
+            if (includeJobs) for ((identity, incoming) in phone.applicationRecords) {
+                // Removed bookmarks can still have meaningful notes/history. Copy those records
+                // explicitly without inventing a new saved link in the destination workspace.
+                val destination = allJobs.firstOrNull { BoundaryPolicy.jobIdentity(it.url) == identity }
+                    ?: records[identity]?.job ?: incoming.job.copy(localOnly = true)
+                records[identity] = records[identity]?.merge(incoming, destination)
+                    ?: incoming.copy(job = SavedJobMetadata.preserving(destination, incoming.job), relatedURLs = (incoming.relatedURLs + destination.url).distinct())
+            }
+            requireApplicationStatusChangesAllowed(current, records)
+            val (opportunity, recovered) = mergeOpportunityDrafts(current.opportunityDraft, current.recoveredOpportunityDrafts,
+                phone.opportunityDraft, phone.recoveredOpportunityDrafts)
+            val legacyApplied = current.manualApplied + jobs.filter { pair -> pair.first.id in phone.manualApplied }.map { pair -> pair.second.id }
+            val next = current.copy(profile = profile, cvProfile = if (includeProfile) CVProfileState() else current.cvProfile,
+                cvSearch = if (includeProfile) CVSearchState() else current.cvSearch, profileDirty = includeProfile || current.profileDirty,
+                jobs = allJobs, applicationRecords = records,
+                opportunityDraft = opportunity, recoveredOpportunityDrafts = recovered,
+                manualApplied = ApplicationRecordsCodec.appliedIDs(allJobs, records, legacyApplied),
+                phoneImport = null, plan = null, reviewingRecoveredPlan = false, reviewGeneration = current.reviewGeneration + 1)
+            val envelope = WorkspaceStorage.encode(next); requirePrivateCapacity(envelope)
+            draftSave?.cancel()
+            writePrivate(workspaceName(current.connection), envelope)
+            publishWorkspace(next)
+            mutable.update { it.copy(notice = if (records.values.any { record -> record.needsReview })
+                "Copied on this phone. Review the saved record versions in Saved; all were kept."
+                else "Copied into a private workspace draft. Save the profile and sync each opportunity when ready. Nothing was sent to employers.") }
         }
-        // An existing over-200 list is not shrunk. A profile-only copy adds no links.
-        // Copying links is refused only when the merged list would grow past 200.
-        if (includeJobs) require(allJobs.size <= 200 || allJobs.size <= current.jobs.size) {
-            "The merged shortlist exceeds 200 links. Nothing was replaced."
-        }
-        val records = current.applicationRecords.toMutableMap()
-        if (includeJobs) for ((identity, incoming) in phone.applicationRecords) {
-            // Removed bookmarks can still have meaningful notes/history. Copy those records
-            // explicitly without inventing a new saved link in the destination workspace.
-            val destination = allJobs.firstOrNull { BoundaryPolicy.jobIdentity(it.url) == identity }
-                ?: records[identity]?.job ?: incoming.job.copy(localOnly = true)
-            records[identity] = records[identity]?.merge(incoming, destination)
-                ?: incoming.copy(job = SavedJobMetadata.preserving(destination, incoming.job), relatedURLs = (incoming.relatedURLs + destination.url).distinct())
-        }
-        requireApplicationStatusChangesAllowed(current, records)
-        val (opportunity, recovered) = mergeOpportunityDrafts(current.opportunityDraft, current.recoveredOpportunityDrafts,
-            phone.opportunityDraft, phone.recoveredOpportunityDrafts)
-        val legacyApplied = current.manualApplied + jobs.filter { pair -> pair.first.id in phone.manualApplied }.map { pair -> pair.second.id }
-        val next = current.copy(profile = profile, profileDirty = includeProfile || current.profileDirty,
-            jobs = allJobs, applicationRecords = records,
-            opportunityDraft = opportunity, recoveredOpportunityDrafts = recovered,
-            manualApplied = ApplicationRecordsCodec.appliedIDs(allJobs, records, legacyApplied),
-            phoneImport = null, plan = null, reviewingRecoveredPlan = false, reviewGeneration = current.reviewGeneration + 1)
-        val envelope = WorkspaceStorage.encode(next); requirePrivateCapacity(envelope)
-        draftSave?.cancel()
-        diskMutex.withLock { writePrivate(workspaceName(current.connection), envelope) }
-        mutable.value = next.copy(continuationHolds = state.value.continuationHolds + next.continuationHolds)
-        mutable.update { it.copy(notice = if (records.values.any { record -> record.needsReview })
-            "Copied on this phone. Review the saved record versions in Saved; all were kept."
-            else "Copied into a private workspace draft. Save the profile and sync each opportunity when ready. Nothing was sent to employers.") }
     }
 
     private fun recordsChanged(current: CareerUiState, records: Map<String, ApplicationRecordBundle>) = current.copy(
@@ -943,7 +1084,7 @@ class CareerViewModel internal constructor(application: Application, private val
         require(state.value.privateScope == expectedScope) { "The workspace changed. Open the correct application record again." }
         val job = state.value.applicationRecords[identity]?.job ?: throw IllegalArgumentException("That application record is no longer available.")
         addOpportunityInternal(job.url, job.title, job.company, job.location, job.country, null, {},
-            job.sourceName, job.checkedAt)
+            job.sourceName, job.checkedAt, localCV = job.isPrivateCVListing())
     }
 
     fun editOpportunityDraft(change: (OpportunityDraft) -> OpportunityDraft) {
@@ -990,14 +1131,22 @@ class CareerViewModel internal constructor(application: Application, private val
     fun addDiscoveredOpportunity(job: DiscoveredJob, done: () -> Unit) = action {
         // These facts came from the actual discovery response, not the save clock.
         SavedJobMetadata.requireValid(job.sourceName, job.checkedAt)
+        val cv = job.sourceId == "headcount:sa"
+        if (cv) require(state.value.cvProfile.eligible(state.value.profile) && job in state.value.cvSearch.jobs &&
+            recentCVPosting(job.publishedAt, job.checkedAt) &&
+            job.sourceName == "Headcount Labs" && job.provider == "headcount" && job.country == "SA" &&
+            job.company.isEmpty() && job.summary.isEmpty() && !job.stale && !job.autoApplySupported) {
+            "Refresh the CV matches before saving this listing."
+        }
         addOpportunityInternal(job.url, job.title, job.company, job.location, job.country.orEmpty(), null, done,
-            job.sourceName, job.checkedAt)
+            job.sourceName, job.checkedAt, localCV = cv)
     }
 
     private suspend fun addOpportunityInternal(url: String, title: String, company: String, location: String, country: String,
-        completingDraft: OpportunityDraft?, done: () -> Unit, sourceName: String? = null, checkedAt: String? = null) {
+        completingDraft: OpportunityDraft?, done: () -> Unit, sourceName: String? = null, checkedAt: String? = null,
+        localCV: Boolean = false) {
         val normalized = BoundaryPolicy.opportunityURL(url.trim())
-        require(title.trim().isNotBlank() && company.trim().isNotBlank()) { "Add the role title and employer so the saved opportunity is clear." }
+        require(title.trim().isNotBlank() && (company.trim().isNotBlank() || localCV)) { "Add the role title and employer so the saved opportunity is clear." }
         require(ProfileContract.countryError(country) == null) { "Choose a recognized country or region, or leave it blank." }
         for ((label, value) in listOf("Role title" to title, "Employer" to company, "Location" to location))
             require(ProfileContract.textError(value, label, 500) == null) { "$label must be on one line with no more than 500 characters. Your unfinished draft is kept." }
@@ -1026,7 +1175,7 @@ class CareerViewModel internal constructor(application: Application, private val
         }
         mutable.update { it.copy(notice = "Opportunity saved on this phone.") }
         done()
-        if (state.value.connection != null) syncInternal(job)
+        if (state.value.connection != null && !job.isPrivateCVListing()) syncInternal(job)
     }
 
     fun removeLocalOpportunity(id: String, done: () -> Unit = {}) = action {
@@ -1062,6 +1211,7 @@ class CareerViewModel internal constructor(application: Application, private val
     fun syncOpportunity(job: Opportunity) = action { syncInternal(job) }
 
     private suspend fun syncInternal(job: Opportunity) {
+        require(!job.isPrivateCVListing()) { "This listing stays on your phone. Open the posting page to apply." }
         val connection = state.value.connection ?: throw IllegalArgumentException("Connect your phone to sync this opportunity.")
         require(job.url.length <= 2048 && job.company.length <= 250) { "This saved link remains on your phone. The connected service accepts employer names up to 250 characters and links up to 2,048 characters; use the employer website or add a shorter corrected link to sync." }
         // Imported historical links stay readable, but a new service write must fit its encoded limit.
@@ -1448,7 +1598,6 @@ class CareerViewModel internal constructor(application: Application, private val
         val serverProfile = ProfileDraft.fromServer(response.getJSONObject("profile"))
         if (serverProfile.revision < (state.value.serverProfile?.revision ?: 0)) return false
         val serverJobs = response.requiredObjects("jobs").map(Opportunity::fromServer)
-            .map { SavedJobMetadata.preserving(it, state.value.jobs) }
         val receipts = response.requiredObjects("attempts").map(ApplicationReceipt::fromServer)
         val activePlans = response.requiredStrings("activePlanIds")
         val recovered = response.requiredObjects("recoverablePlans").map(ReviewPlan::fromJson)
@@ -1467,33 +1616,43 @@ class CareerViewModel internal constructor(application: Application, private val
         } else state.value.historicalRecovery
         currentCoroutineContext().ensureActive()
         if (state.value.connection != connection || sequence < acceptedRefresh || saveGeneration != profileSaveGeneration) return false
-        val knownHistorical = state.value.historicalRawStrings + historical + HistoricalText.malformedStrings(serverProfile.privateJson())
-        acceptedRefresh = sequence
-        val nextJobs = serverJobs + state.value.jobs.filter(Opportunity::localOnly)
-        mutable.update { it.copy(
-            profile = if (it.profileDirty && !forceProfile) it.profile else serverProfile,
-            serverProfile = serverProfile,
-            profileDirty = it.profileDirty && !forceProfile,
-            jobs = nextJobs,
-            manualApplied = ApplicationRecordsCodec.appliedIDs(nextJobs, it.applicationRecords, it.manualApplied),
-            receipts = receipts,
-            activePlans = activePlans,
-            recoverablePlans = recovered,
-            workspaceUsage = usage,
-            liveEnabled = capabilities!!.getBoolean("liveEnabled"),
-            clientContinuation = capabilities.opt("dispatchContinuation") == "client",
-            linkedinProfile = capabilities.opt("linkedinProfile") == true,
-            linkedInSuggestion = linkedInSuggestion,
-            linkedInSuggestionWorkspaceId = if (linkedInSuggestion == null) null else connection.workspaceId,
-            testService = response.safeString("mode") == "test",
-            requiresPairing = false,
-            historicalRecovery = recovery, historicalRawStrings = knownHistorical, readRecoveryRequest = null,
-            notice = if (activePlans.isEmpty() && it.notice == "The service is processing your approved applications. Receipts show each actual outcome.")
-                "Latest application outcomes are available in Receipts." else it.notice,
-            selected = it.selected.intersect(serverJobs.map(Opportunity::id).toSet()),
-            plan = it.plan?.takeIf { plan -> plan.profileRevision == serverProfile.revision && !plan.expired() }
-        ) }
-        persist()
+        // Restore/import commits share this lock, so a fetched profile cannot be rewound by their older snapshot.
+        diskMutex.withLock {
+            if (state.value.connection != connection || sequence < acceptedRefresh || saveGeneration != profileSaveGeneration ||
+                serverProfile.revision < (state.value.serverProfile?.revision ?: 0)) return false
+            check(!state.value.storageBlocked) { "Private storage is unavailable; the original files are preserved." }
+            val knownHistorical = state.value.historicalRawStrings + historical + HistoricalText.malformedStrings(serverProfile.privateJson())
+            acceptedRefresh = sequence
+            val nextJobs = serverJobs.map { SavedJobMetadata.preserving(it, state.value.jobs) } +
+                state.value.jobs.filter(Opportunity::localOnly)
+            mutable.update {
+                val profile = if (it.profileDirty && !forceProfile) it.profile else serverProfile
+                it.copy(
+                profile = profile, cvProfile = it.cvProfile.reconciled(profile),
+                cvSearch = if (it.cvProfile.eligible(profile)) it.cvSearch else CVSearchState(),
+                serverProfile = serverProfile,
+                profileDirty = it.profileDirty && !forceProfile,
+                jobs = nextJobs,
+                manualApplied = ApplicationRecordsCodec.appliedIDs(nextJobs, it.applicationRecords, it.manualApplied),
+                receipts = receipts,
+                activePlans = activePlans,
+                recoverablePlans = recovered,
+                workspaceUsage = usage,
+                liveEnabled = capabilities!!.getBoolean("liveEnabled"),
+                clientContinuation = capabilities.opt("dispatchContinuation") == "client",
+                linkedinProfile = capabilities.opt("linkedinProfile") == true,
+                linkedInSuggestion = linkedInSuggestion,
+                linkedInSuggestionWorkspaceId = if (linkedInSuggestion == null) null else connection.workspaceId,
+                testService = response.safeString("mode") == "test",
+                requiresPairing = false,
+                historicalRecovery = recovery, historicalRawStrings = knownHistorical, readRecoveryRequest = null,
+                notice = if (activePlans.isEmpty() && it.notice == "The service is processing your approved applications. Receipts show each actual outcome.")
+                    "Latest application outcomes are available in Receipts." else it.notice,
+                selected = it.selected.intersect(serverJobs.map(Opportunity::id).toSet()),
+                plan = it.plan?.takeIf { plan -> plan.profileRevision == serverProfile.revision && !plan.expired() }
+            ) }
+            writePrivate(workspaceName(connection), WorkspaceStorage.encode(state.value))
+        }
         val pendingCount = clearAcknowledgments(connection, pendingIds)
         mutable.update { if (it.connection == connection) it.copy(pendingReadAcknowledgments = pendingCount,
             readReconciliationRequired = pendingCount > 0) else it }
@@ -1542,6 +1701,7 @@ class CareerViewModel internal constructor(application: Application, private val
         } else {
             if (enteringForeground) mutable.update { it.copy(linkedInForegroundRevision = it.linkedInForegroundRevision + 1) }
             startPolling()
+            searchCV()
         }
     }
 
@@ -1789,106 +1949,116 @@ class CareerViewModel internal constructor(application: Application, private val
     fun closeWorkspaceImport() { if (!state.value.busy) mutable.update { it.copy(workspaceImport = null) } }
 
     fun importWorkspace(token: String, includeProfile: Boolean, includePDF: Boolean, includeRecords: Boolean, includeSearch: Boolean) = action {
-        val before = state.value
-        val preview = before.workspaceImport ?: throw IllegalArgumentException("Choose and review a backup first.")
-        require(preview.token == token && preview.expectedScope == before.privateScope) { "The destination changed. Review the backup again." }
-        require(includeProfile || includeRecords || includeSearch) { "Choose what to import." }
-        if (includeSearch) require(preview.search != null) { "This backup has no compatible saved search." }
-        if (includeProfile) require(before.profileConflict == null) { "Resolve the saved profile comparison before importing another draft." }
-        if (includePDF) require(includeProfile && preview.pdfProblem == null && preview.snapshot.profile.resume?.dataBase64 != null) { "Choose a readable PDF before replacing your current résumé." }
-        val incoming = preview.snapshot
-        val jobs = before.jobs.toMutableList()
-        val idMap = mutableMapOf<String, String>()
-        if (includeRecords) for (job in incoming.jobs) {
-            val identity = BoundaryPolicy.jobIdentity(job.url)
-            val existingIndex = jobs.indexOfFirst { BoundaryPolicy.jobIdentity(it.url) == identity }
-            val destination = if (existingIndex >= 0) SavedJobMetadata.preserving(jobs[existingIndex], job).also { jobs[existingIndex] = it }
-                else job.copy(id = "local-" + UUID.randomUUID(), localOnly = true).also { jobs.add(it) }
-            idMap[job.id] = destination.id
-        }
-        // Refresh can already hold 200 service links plus phone-only rows. Keep that list.
-        // Refuse only a merge that grows it past 200, and write nothing when this require fails.
-        require(jobs.size <= 200 || jobs.size <= before.jobs.size) { "The merged shortlist exceeds 200 links. Nothing was replaced." }
-        val records = before.applicationRecords.toMutableMap()
-        if (includeRecords) for ((identity, record) in incoming.applicationRecords) {
-            val destination = jobs.firstOrNull { BoundaryPolicy.jobIdentity(it.url) == identity }
-                ?: records[identity]?.job ?: record.job.copy(id = "local-" + UUID.randomUUID(), localOnly = true)
-            records[identity] = records[identity]?.merge(record, destination)
-                ?: record.copy(job = SavedJobMetadata.preserving(destination, record.job), relatedURLs = (record.relatedURLs + destination.url).distinct())
-        }
-        requireApplicationStatusChangesAllowed(before, records)
-        val drafts = before.recordDrafts.toMutableMap()
-        val alternatives = before.recordDraftAlternatives.toMutableList()
-        if (includeRecords) for (checkpoint in incoming.recordDrafts.values + incoming.recordDraftAlternatives) {
-            val destination = jobs.firstOrNull { BoundaryPolicy.jobIdentity(it.url) == checkpoint.identity }
-                ?: records[checkpoint.identity]?.job ?: checkpoint.job.copy(id = "local-" + UUID.randomUUID(), localOnly = true)
-            val candidate = checkpoint.copy(scope = before.privateScope, job = SavedJobMetadata.preserving(destination, checkpoint.job))
-            val existing = drafts[candidate.identity]
-            if (existing == null) drafts[candidate.identity] = candidate
-            else if (existing.draft != candidate.draft || existing.baseRevision != candidate.baseRevision) alternatives += candidate
-        }
-        val storedAlternatives = if (includeRecords) alternatives.distinct() else alternatives
-        val beforeEdits = before.recordDrafts.size + before.recordDraftAlternatives.distinct().size
-        val storedEdits = drafts.size + storedAlternatives.size
-        require(!includeRecords || storedEdits <= 200 || storedEdits <= beforeEdits) { unfinishedEditLimitMessage }
-        val (opportunity, recovered) = if (includeRecords) mergeOpportunityDrafts(before.opportunityDraft, before.recoveredOpportunityDrafts,
-            incoming.opportunityDraft, incoming.recoveredOpportunityDrafts)
-            else before.opportunityDraft to before.recoveredOpportunityDrafts
-        val answers = before.answers.toMutableMap()
-        if (includeRecords) for ((oldID, answer) in incoming.answers) idMap[oldID]?.let { destination ->
-            // Employer consents are never recovered as fresh authorization.
-            if (destination !in answers) answers[destination] = answer.copy(consentStore = null, consentMarketing = null)
-        }
-        val profile = if (includeProfile) incoming.profile.copy(revision = before.profile.revision,
-            resume = if (includePDF) incoming.profile.resume else before.profile.resume,
-            removeResume = if (includePDF) false else before.profile.removeResume) else before.profile
-        val next = before.copy(profile = profile, profileDirty = includeProfile || before.profileDirty,
-            jobs = jobs, applicationRecords = records, recordDrafts = drafts, recordDraftAlternatives = storedAlternatives,
-            opportunityDraft = opportunity, recoveredOpportunityDrafts = recovered, answers = answers,
-            selected = before.selected + if (includeRecords) incoming.selected.mapNotNull { idMap[it] } else emptyList(),
-            manualApplied = ApplicationRecordsCodec.appliedIDs(jobs, records, before.manualApplied),
-            importedReceipts = (before.importedReceipts + if (includeRecords) incoming.importedReceipts else emptyList()).distinctBy { it.id + "|" + it.applicationId },
-            continuationHolds = before.continuationHolds + if (preview.matches(before.connection)) incoming.continuationHolds else emptySet(),
-            workspaceImport = null, plan = null, reviewingRecoveredPlan = false, reviewGeneration = before.reviewGeneration + 1,
-            obsoleteReviews = before.obsoleteReviews + listOfNotNull(before.plan?.takeIf(ReviewPlan::unapproved)?.id))
-        val envelope = WorkspaceStorage.encode(next)
-        requirePrivateCapacity(envelope)
-        draftSave?.cancel()
-        diskMutex.withLock { writePrivate(workspaceName(before.connection), envelope) }
-        mutable.value = next.copy(continuationHolds = state.value.continuationHolds + next.continuationHolds, notice = "Backup merged privately. Other workspaces and the original file are kept. Review conflicting notes and drafts in phone data settings. Imported receipt copies are unverified; refresh service receipts to recover evidence.")
-        if (includeSearch) {
-            discovery.stopPrivateSession(flush = true)
-            try { writePrivate(searchName(before.connection), checkNotNull(preview.search)) }
-            catch (cancel: CancellationException) { throw cancel }
-            catch (_: Exception) { mutable.update { it.copy(error = "The selected phone records were merged, but the saved search could not be replaced. Its earlier file is preserved. Retry the search import from your backup.") } }
-            finally { discovery.attachPrivateSession(vault, searchName(before.connection)) }
+        diskMutex.withLock {
+            check(!state.value.storageBlocked) { "Private storage is unavailable; the original files are preserved." }
+            val before = state.value
+            val preview = before.workspaceImport ?: throw IllegalArgumentException("Choose and review a backup first.")
+            require(preview.token == token && preview.expectedScope == before.privateScope) { "The destination changed. Review the backup again." }
+            require(includeProfile || includeRecords || includeSearch) { "Choose what to import." }
+            if (includeSearch) require(preview.search != null) { "This backup has no compatible saved search." }
+            if (includeProfile) require(before.profileConflict == null) { "Resolve the saved profile comparison before importing another draft." }
+            if (includePDF) require(includeProfile && preview.pdfProblem == null && preview.snapshot.profile.resume?.dataBase64 != null) { "Choose a readable PDF before replacing your current résumé." }
+            val incoming = preview.snapshot
+            val jobs = before.jobs.toMutableList()
+            val idMap = mutableMapOf<String, String>()
+            if (includeRecords) for (job in incoming.jobs) {
+                val identity = BoundaryPolicy.jobIdentity(job.url)
+                val existingIndex = jobs.indexOfFirst { BoundaryPolicy.jobIdentity(it.url) == identity }
+                val destination = if (existingIndex >= 0) SavedJobMetadata.preserving(jobs[existingIndex], job).also { jobs[existingIndex] = it }
+                    else job.copy(id = "local-" + UUID.randomUUID(), localOnly = true).also { jobs.add(it) }
+                idMap[job.id] = destination.id
+            }
+            // Refresh can already hold 200 service links plus phone-only rows. Keep that list.
+            // Refuse only a merge that grows it past 200, and write nothing when this require fails.
+            require(jobs.size <= 200 || jobs.size <= before.jobs.size) { "The merged shortlist exceeds 200 links. Nothing was replaced." }
+            val records = before.applicationRecords.toMutableMap()
+            if (includeRecords) for ((identity, record) in incoming.applicationRecords) {
+                val destination = jobs.firstOrNull { BoundaryPolicy.jobIdentity(it.url) == identity }
+                    ?: records[identity]?.job ?: record.job.copy(id = "local-" + UUID.randomUUID(), localOnly = true)
+                records[identity] = records[identity]?.merge(record, destination)
+                    ?: record.copy(job = SavedJobMetadata.preserving(destination, record.job), relatedURLs = (record.relatedURLs + destination.url).distinct())
+            }
+            requireApplicationStatusChangesAllowed(before, records)
+            val drafts = before.recordDrafts.toMutableMap()
+            val alternatives = before.recordDraftAlternatives.toMutableList()
+            if (includeRecords) for (checkpoint in incoming.recordDrafts.values + incoming.recordDraftAlternatives) {
+                val destination = jobs.firstOrNull { BoundaryPolicy.jobIdentity(it.url) == checkpoint.identity }
+                    ?: records[checkpoint.identity]?.job ?: checkpoint.job.copy(id = "local-" + UUID.randomUUID(), localOnly = true)
+                val candidate = checkpoint.copy(scope = before.privateScope, job = SavedJobMetadata.preserving(destination, checkpoint.job))
+                val existing = drafts[candidate.identity]
+                if (existing == null) drafts[candidate.identity] = candidate
+                else if (existing.draft != candidate.draft || existing.baseRevision != candidate.baseRevision) alternatives += candidate
+            }
+            val storedAlternatives = if (includeRecords) alternatives.distinct() else alternatives
+            val beforeEdits = before.recordDrafts.size + before.recordDraftAlternatives.distinct().size
+            val storedEdits = drafts.size + storedAlternatives.size
+            require(!includeRecords || storedEdits <= 200 || storedEdits <= beforeEdits) { unfinishedEditLimitMessage }
+            val (opportunity, recovered) = if (includeRecords) mergeOpportunityDrafts(before.opportunityDraft, before.recoveredOpportunityDrafts,
+                incoming.opportunityDraft, incoming.recoveredOpportunityDrafts)
+                else before.opportunityDraft to before.recoveredOpportunityDrafts
+            val answers = before.answers.toMutableMap()
+            if (includeRecords) for ((oldID, answer) in incoming.answers) idMap[oldID]?.let { destination ->
+                // Employer consents are never recovered as fresh authorization.
+                if (destination !in answers) answers[destination] = answer.copy(consentStore = null, consentMarketing = null)
+            }
+            val profile = if (includeProfile) incoming.profile.copy(revision = before.profile.revision,
+                resume = if (includePDF) incoming.profile.resume else before.profile.resume,
+                removeResume = if (includePDF) false else before.profile.removeResume) else before.profile
+            val next = before.copy(profile = profile, cvProfile = if (includeProfile) CVProfileState() else before.cvProfile,
+                cvSearch = if (includeProfile) CVSearchState() else before.cvSearch, profileDirty = includeProfile || before.profileDirty,
+                jobs = jobs, applicationRecords = records, recordDrafts = drafts, recordDraftAlternatives = storedAlternatives,
+                opportunityDraft = opportunity, recoveredOpportunityDrafts = recovered, answers = answers,
+                selected = before.selected + if (includeRecords) incoming.selected.mapNotNull { idMap[it] } else emptyList(),
+                manualApplied = ApplicationRecordsCodec.appliedIDs(jobs, records, before.manualApplied),
+                importedReceipts = (before.importedReceipts + if (includeRecords) incoming.importedReceipts else emptyList()).distinctBy { it.id + "|" + it.applicationId },
+                continuationHolds = before.continuationHolds + if (preview.matches(before.connection)) incoming.continuationHolds else emptySet(),
+                workspaceImport = null, plan = null, reviewingRecoveredPlan = false, reviewGeneration = before.reviewGeneration + 1,
+                obsoleteReviews = before.obsoleteReviews + listOfNotNull(before.plan?.takeIf(ReviewPlan::unapproved)?.id))
+            val envelope = WorkspaceStorage.encode(next)
+            requirePrivateCapacity(envelope)
+            draftSave?.cancel()
+            writePrivate(workspaceName(before.connection), envelope)
+            publishWorkspace(next.copy(notice = "Backup merged privately. Other workspaces and the original file are kept. Review conflicting notes and drafts in phone data settings. Imported receipt copies are unverified; refresh service receipts to recover evidence."))
+            if (includeSearch) {
+                stopDiscoverySession(flush = true)
+                try { writePrivate(searchName(before.connection), checkNotNull(preview.search)) }
+                catch (cancel: CancellationException) { throw cancel }
+                catch (_: Exception) { mutable.update { it.copy(error = "The selected phone records were merged, but the saved search could not be replaced. Its earlier file is preserved. Retry the search import from your backup.") } }
+                finally { discovery.attachPrivateSession(vault, searchName(before.connection)) }
+            }
         }
     }
 
     fun restoreOpportunityDraft(index: Int, expectedScope: String, done: () -> Unit) = action {
-        val before = state.value
-        require(before.privateScope == expectedScope) { "The workspace changed. Review its drafts again." }
-        val restored = before.recoveredOpportunityDrafts.getOrNull(index) ?: throw IllegalArgumentException("This unfinished opportunity changed. Reopen the draft list.")
-        // Parking an over-limit current draft would make the next export unreadable on iPhone. Shorten it in the editor first. Write nothing.
-        if (before.opportunityDraft.hasContent && before.opportunityDraft != restored && !withinPhoneDraftLimits(before.opportunityDraft)) {
-            throw IllegalArgumentException(opportunityDraftLimitMessage)
+        diskMutex.withLock {
+            check(!state.value.storageBlocked) { "Private storage is unavailable; the original files are preserved." }
+            val before = state.value
+            require(before.privateScope == expectedScope) { "The workspace changed. Review its drafts again." }
+            val restored = before.recoveredOpportunityDrafts.getOrNull(index) ?: throw IllegalArgumentException("This unfinished opportunity changed. Reopen the draft list.")
+            // Parking an over-limit current draft would make the next export unreadable on iPhone. Shorten it in the editor first. Write nothing.
+            if (before.opportunityDraft.hasContent && before.opportunityDraft != restored && !withinPhoneDraftLimits(before.opportunityDraft)) {
+                throw IllegalArgumentException(opportunityDraftLimitMessage)
+            }
+            val kept = before.recoveredOpportunityDrafts.filterIndexed { item, _ -> item != index } + listOfNotNull(before.opportunityDraft.takeIf { it.hasContent && it != restored })
+            val next = before.copy(opportunityDraft = restored, recoveredOpportunityDrafts = kept.distinct())
+            val envelope = WorkspaceStorage.encode(next); requirePrivateCapacity(envelope)
+            writePrivate(workspaceName(before.connection), envelope)
+            publishWorkspace(next); done()
         }
-        val kept = before.recoveredOpportunityDrafts.filterIndexed { item, _ -> item != index } + listOfNotNull(before.opportunityDraft.takeIf { it.hasContent && it != restored })
-        val next = before.copy(opportunityDraft = restored, recoveredOpportunityDrafts = kept.distinct())
-        val envelope = WorkspaceStorage.encode(next); requirePrivateCapacity(envelope)
-        diskMutex.withLock { writePrivate(workspaceName(before.connection), envelope) }
-        mutable.value = next.copy(continuationHolds = state.value.continuationHolds + next.continuationHolds); done()
     }
 
     fun useRecoveredRecordDraft(checkpoint: RecordDraftCheckpoint, expectedScope: String) = action {
-        val before = state.value
-        require(before.privateScope == expectedScope && checkpoint in before.recordDraftAlternatives) { "This draft list changed. Open it again." }
-        val previous = before.recordDrafts[checkpoint.identity]
-        val alternatives = before.recordDraftAlternatives - checkpoint + listOfNotNull(previous?.takeIf { it != checkpoint })
-        val next = before.copy(recordDrafts = before.recordDrafts + (checkpoint.identity to checkpoint), recordDraftAlternatives = alternatives.distinct(), applicationRecordEditor = null)
-        val envelope = WorkspaceStorage.encode(next); requirePrivateCapacity(envelope)
-        diskMutex.withLock { writePrivate(workspaceName(before.connection), envelope) }
-        mutable.value = next.copy(continuationHolds = state.value.continuationHolds + next.continuationHolds, notice = "Recovered edit selected. Open its record to review and save; earlier draft versions are kept.")
+        diskMutex.withLock {
+            check(!state.value.storageBlocked) { "Private storage is unavailable; the original files are preserved." }
+            val before = state.value
+            require(before.privateScope == expectedScope && checkpoint in before.recordDraftAlternatives) { "This draft list changed. Open it again." }
+            val previous = before.recordDrafts[checkpoint.identity]
+            val alternatives = before.recordDraftAlternatives - checkpoint + listOfNotNull(previous?.takeIf { it != checkpoint })
+            val next = before.copy(recordDrafts = before.recordDrafts + (checkpoint.identity to checkpoint), recordDraftAlternatives = alternatives.distinct(), applicationRecordEditor = null)
+            val envelope = WorkspaceStorage.encode(next); requirePrivateCapacity(envelope)
+            writePrivate(workspaceName(before.connection), envelope)
+            publishWorkspace(next.copy(notice = "Recovered edit selected. Open its record to review and save; earlier draft versions are kept."))
+        }
     }
 
     fun deleteLocalWorkspace(expectedScope: String) = action {
@@ -1896,7 +2066,7 @@ class CareerViewModel internal constructor(application: Application, private val
         require(before.privateScope == expectedScope) { "The workspace changed. Review the deletion choice again." }
         require(before.activePlans.isEmpty()) { "Stop active Auto Apply work and refresh receipts before deleting this workspace from the phone." }
         draftSave?.cancel(); polling?.cancel()
-        discovery.stopPrivateSession(flush = false)
+        stopDiscoverySession(flush = false)
         val aliases = before.connection?.legacyKeys().orEmpty()
         val names = listOf(workspaceName(before.connection), searchName(before.connection), holdsName(before.connection)) +
             aliases.flatMap { listOf("workspace-$it", "search-$it", "holds-$it", "read-acks-$it") }

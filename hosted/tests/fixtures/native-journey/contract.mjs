@@ -5,11 +5,14 @@ export class FixtureError extends Error {
 }
 const fail = (code, status) => { throw new FixtureError(code, status); };
 export const MAX_BODY_BYTES = 7 * 1024 * 1024 + 32768;
+export const cvRoute = '/api/discovery/saudi-cv';
+// These two reviewed titles and the roleless request are the only synthetic wire cases.
+export const cvTitles = Object.freeze(['Software Engineer', 'مهندس برمجيات']);
 const routes = new Map([
   ['GET /api/apply/status', 0], ['GET /api/apply/workspace', 0], ['GET /api/apply/receipts', 0],
   ['GET /api/apply/read', 0], ['GET /api/apply/read-export', 0],
   ['PUT /api/apply/profile', MAX_BODY_BYTES], ['POST /api/apply/jobs', 32768], ['POST /api/apply/prepare', 32768],
-  ['GET /api/discovery/sources', 0], ['GET /api/discovery/search', 0],
+  ['GET /api/discovery/sources', 0], ['GET /api/discovery/search', 0], ['GET ' + cvRoute, 0],
 ]);
 export function nativeRoute(target, method) {
   if (typeof target !== 'string' || target.length > 10000 || !target.startsWith('/') || target.startsWith('//') ||
@@ -19,7 +22,15 @@ export function nativeRoute(target, method) {
   if (/^\/api\/(?:apply|phone)\/(?:submit|advance)$/.test(pathname)) fail('fixture_dispatch_denied', 403);
   const key = `${method} ${pathname}`;
   const recoveryRead = ['/api/apply/read', '/api/apply/read-export'].includes(pathname);
-  if (!routes.has(key) || url.search && pathname !== '/api/discovery/search' && !recoveryRead) fail('fixture_route_denied', 404);
+  if (!routes.has(key) || url.search && pathname !== '/api/discovery/search' && pathname !== cvRoute && !recoveryRead) fail('fixture_route_denied', 404);
+  if (pathname === cvRoute && target !== cvRoute) {
+    const titles = url.searchParams.getAll('title');
+    if (!titles.length || titles.length > cvTitles.length || titles.length !== new Set(titles).size ||
+        [...url.searchParams].length !== titles.length || titles.some(title => !cvTitles.includes(title)) ||
+        target.slice(cvRoute.length + 1).split('&').some(part => !part.startsWith('title='))) {
+      fail('fixture_route_denied', 404);
+    }
+  }
   if (recoveryRead) {
     const cursor = url.searchParams.get('cursor');
     if ([...url.searchParams.keys()].some(name => name !== 'cursor') || url.searchParams.getAll('cursor').length !== 1 ||
@@ -33,8 +44,16 @@ export function matchesSecret(received, expected) {
   return typeof received === 'string' && typeof expected === 'string' && /^[a-f0-9]{64}$/.test(received) &&
     /^[a-f0-9]{64}$/.test(expected) && timingSafeEqual(Buffer.from(received, 'hex'), Buffer.from(expected, 'hex'));
 }
-export function nativeHeaders(input, logicalOrigin) {
+export function nativeHeaders(input, logicalOrigin, pathname) {
   const source = new Headers(input), result = new Headers();
+  if (pathname === cvRoute) {
+    if (source.has('authorization') || source.has('proxy-authorization') || source.has('x-career-read-version') ||
+        (source.has('cookie') && source.get('cookie') !== '')) fail('fixture_identity_header_denied', 403);
+    if (source.get('x-career-saudi-cv-pages') !== '2') fail('fixture_cv_pages_denied', 400);
+    result.set('x-career-saudi-cv-pages', '2');
+    source.delete('x-career-saudi-cv-pages');
+    source.delete('cookie'); // The real Android client explicitly sets an empty Cookie header.
+  }
   for (const name of source.keys()) {
     if (name === 'x-career-read-version') {
       if (source.get(name) !== '2') fail('fixture_read_version_denied', 400);

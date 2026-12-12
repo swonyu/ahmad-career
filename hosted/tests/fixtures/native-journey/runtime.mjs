@@ -4,7 +4,7 @@ import {createDiscoveryHandler, parseDiscoverySource} from '../../../server/disc
 import {makeAdapter} from '../../../server/provider.mjs';
 import {sha256} from '../../../server/validation.mjs';
 import {BOARD, SOURCE_ID, OWNER, postings, postingId, catalog, fidelity} from './data.mjs';
-import {FixtureError, matchesSecret, nativeRoute, nativeHeaders, assertTestCapabilities, assertBlankWorkspace, assertZeroDispatch} from './contract.mjs';
+import {cvRoute, cvTitles, FixtureError, matchesSecret, nativeRoute, nativeHeaders, assertTestCapabilities, assertBlankWorkspace, assertZeroDispatch} from './contract.mjs';
 
 const counters = {providerGets: 0, providerPostAttempts: 0, forbiddenDispatchAttempts: 0, unexpectedProviderTargets: 0, capabilityChanges: 0};
 const requests = [], controls = [];
@@ -43,6 +43,35 @@ async function provider(address, options = {}) {
   const rows = postings.filter(p => !(board === 'closed' && p.id === postingId(2)));
   return json(rows.slice(Number(skipText), Number(skipText) + Number(limitText)));
 }
+// This callback never invokes fetch. Only the current adapter's synthetic GET can obtain a row.
+const cvFixtureKey = 'synthetic-only-offline';
+const cvDiscovery = createDiscoveryHandler({fetchImpl: async (address, options) => {
+  if (options.method !== 'GET') { counters.providerPostAttempts++; fail('fixture_provider_write_denied', 403); }
+  const url = new URL(address);
+  const headers = new Headers(options.headers);
+  const allowedKeys = ['country', 'currentness', 'stale', 'posting_status', 'posted_since', 'fields', 'limit', 'title', 'title_advanced'];
+  const title = url.searchParams.get('title');
+  const expression = url.searchParams.get('title_advanced');
+  const expressions = [cvTitles, [...cvTitles].reverse()].map(titles => titles.map(term => '"' + term + '"').join(' OR '));
+  if (url.origin !== 'https://api.headcountlabs.com' || url.pathname !== '/v1/jobs' || url.username || url.password ||
+      url.hash || options.redirect !== 'manual' || headers.get('authorization') !== 'Bearer ' + cvFixtureKey ||
+      [...url.searchParams.keys()].some(key => !allowedKeys.includes(key) || url.searchParams.getAll(key).length !== 1) ||
+      url.searchParams.get('country') !== 'SA' || url.searchParams.get('currentness') !== 'current' ||
+      url.searchParams.get('stale') !== 'false' || url.searchParams.get('posting_status') !== 'listed' ||
+      url.searchParams.get('limit') !== '60' || url.searchParams.get('fields') !== 'job_id,currentness,stale,title,postings' ||
+      !Number.isFinite(Date.parse(url.searchParams.get('posted_since') ?? '')) ||
+      (title !== null && (!cvTitles.includes(title) || expression !== null)) ||
+      (expression !== null && !expressions.includes(expression))) {
+    counters.unexpectedProviderTargets++; fail('fixture_provider_target_denied', 403);
+  }
+  counters.providerGets++;
+  return json({data:[{job_id:postingId(91), currentness:'current', stale:false,
+    title:{state:'known',value:title ?? (expression ? cvTitles[0] : 'Fixture broad Saudi role')}, employer_name:{state:'known',value:'Fictional private employer'},
+    description:{state:'known',value:'Fictional private description'},
+    postings:[{posting_status:'listed',source_posted_at:new Date(Date.now() - 86400000).toISOString(),
+      posting_url:{state:'known',value:'https://careers.example.org/jobs/cv-91'},
+      location:{state:'known',value:{country:'SA',city:'Riyadh'}}}]}],next_cursor:null});
+}});
 const applications = createHostedApplicationHandler({adapterFactory: env => ({...makeAdapter(env, {fetchImpl: provider}), mode: 'test'})});
 const discovery = createDiscoveryHandler({fetchImpl: provider});
 const bindingFor = env => ({...env, CAREER_CONNECTORS_JSON: JSON.stringify(configuration(env)),
@@ -131,10 +160,12 @@ const nativeJourneyWorker = {
       if (requests.length >= 512) fail('fixture_request_log_limit', 503);
       const original = new Headers(request.headers);
       original.delete('x-native-journey-runtime'); original.delete('cf-connecting-ip');
-      const headers = nativeHeaders(original, SERVICE_ORIGIN);
+      const headers = nativeHeaders(original, SERVICE_ORIGIN, route.pathname);
       const adapted = new Request(request, {headers}), bindings = bindingFor(env);
       let response;
       if (route.pathname === '/api/discovery/sources') response = json(catalog);
+      else if (route.pathname === cvRoute)
+        response = await cvDiscovery(adapted, {DB: env.DB, CAREER_HEADCOUNT_API_KEY: cvFixtureKey}, ctx);
       else if (route.kind === 'discovery') {
         const selected = url.searchParams.getAll('source');
         let allowed = selected.length > 0;

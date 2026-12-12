@@ -96,7 +96,8 @@ class MutationIntentRegressionTest {
     private fun model(store: Store, service: Service): CareerViewModel {
         lateinit var model: CareerViewModel
         main {
-            model = CareerViewModel(instrumentation.targetContext.applicationContext as Application, store, service)
+            model = CareerViewModel(instrumentation.targetContext.applicationContext as Application, store, service,
+                discoveryService = OfflineDiscoveryService)
             owners += ViewModelStore().apply { put("fixture", model) }
         }
         await { model.state.value.loaded && !model.state.value.busy }

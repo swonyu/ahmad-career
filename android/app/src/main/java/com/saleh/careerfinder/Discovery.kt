@@ -123,6 +123,7 @@ class DiscoveryFailure(val status: Int, val code: String, override val message: 
 interface DiscoveryService {
     suspend fun sources(): DiscoveryCatalog
     suspend fun search(filters: DiscoveryFilters, cursor: String?): DiscoveryPage
+    suspend fun saudiCV(titles: List<String>): CVFeedPage? = null
 }
 
 /** Public discovery never receives a paired connection, bearer token, profile or PDF. */
@@ -297,7 +298,21 @@ object PublicDiscoveryService : DiscoveryService {
     override suspend fun sources() = DiscoveryCodec.catalog(get(NativeHttpTransport.discoveryOrigin + "/api/discovery/sources"))
     override suspend fun search(filters: DiscoveryFilters, cursor: String?) = DiscoveryCodec.page(get(searchURL(filters, cursor)))
 
-    private suspend fun get(address: String): JSONObject = withContext(Dispatchers.IO) {
+    internal fun saudiCVURL(titles: List<String>): String {
+        require(titles.size <= 6 && titles.distinct() == titles && titles.all { it in CVTextProfileReader.reviewedTitles }) {
+            "Read the CV again before searching."
+        }
+        val query = titles.joinToString("&") { "title=" + URLEncoder.encode(it, "UTF-8") }
+        return NativeHttpTransport.discoveryOrigin + "/api/discovery/saudi-cv" + if (query.isEmpty()) "" else "?$query"
+    }
+
+    override suspend fun saudiCV(titles: List<String>): CVFeedPage? = try {
+        DiscoveryCodec.saudiCV(get(saudiCVURL(titles), saudiCV = true))
+    } catch (failure: DiscoveryFailure) {
+        if (failure.status == 404) null else throw failure
+    }
+
+    private suspend fun get(address: String, saudiCV: Boolean = false): JSONObject = withContext(Dispatchers.IO) {
         val socket = URL(address).openConnection() as HttpsURLConnection
         socket.instanceFollowRedirects = false
         // Idle gaps stay 15s connect / 25s read. The daemon only bounds a trickling body.
@@ -308,6 +323,7 @@ object PublicDiscoveryService : DiscoveryService {
         socket.setRequestProperty("Accept", "application/json")
         socket.setRequestProperty("Cache-Control", "no-store")
         socket.setRequestProperty("Cookie", "")
+        if (saudiCV) socket.setRequestProperty("X-Career-Saudi-CV-Pages", "2")
         val timedOut = AtomicBoolean(false)
         val watchdog = Thread({
             try {
@@ -376,6 +392,39 @@ object DiscoveryCodec {
     private fun instant(value: String?): String? { if (value != null) valid(runCatching { Instant.parse(value) }.isSuccess); return value }
     private fun https(value: String) = BoundaryPolicy.opportunityURL(value)
     private fun header(value: JSONObject) { valid(value.opt("ok") == true && value.opt("version") == 1) }
+
+    fun saudiCV(value: JSONObject, now: Instant = Instant.now()): CVFeedPage? {
+        header(value)
+        val status = value.text("status")
+        valid(status in setOf("complete", "unconfigured"))
+        val rows = value.objects("jobs")
+        valid(rows.size <= 120)
+        val limited = value.flag("limited")
+        if (status == "unconfigured") { valid(rows.isEmpty()); return null }
+        val jobs = rows.map { item ->
+            valid(item.opt("sourceId") == "headcount:sa" && item.opt("sourceName") == "Headcount Labs" &&
+                item.opt("provider") == "headcount" && item.opt("country") == "SA" && item.opt("company") == "" &&
+                item.opt("summary") == "" && item.opt("stale") == false && item.opt("autoApplySupported") == false)
+            val id = item.text("id")
+            valid(id.startsWith("headcount:sa:") && id.length in 14..250)
+            val title = item.text("title")
+            valid(ProfileContract.textError(title, "Role title", 500) == null)
+            val location = item.text("location", true)
+            valid(ProfileContract.textError(location, "Location", 500) == null)
+            val published = instant(item.text("publishedAt"))!!
+            val checked = instant(item.text("checkedAt"))!!
+            valid(recentCVPosting(published, checked, now))
+            valid(item.has("remote") && (item.isNull("remote") || item.opt("remote") is Boolean))
+            val url = BoundaryPolicy.shareableJobURL(item.text("url"))
+            val host = URI(url).host.lowercase(Locale.ROOT)
+            valid(host != "linkedin.com" && !host.endsWith(".linkedin.com"))
+            DiscoveredJob(id, "headcount:sa", "Headcount Labs", "headcount", title, "", url, location, "SA",
+                if (item.isNull("remote")) null else item.getBoolean("remote"), "", published,
+                instant(item.nullableText("updatedAt")), checked, false, false)
+        }
+        valid(jobs.map(DiscoveredJob::id).distinct().size == jobs.size)
+        return CVFeedPage(jobs, limited)
+    }
     fun catalog(value: JSONObject): DiscoveryCatalog {
         header(value)
         val sources = value.objects("sources").map { DiscoverySource(it.text("id"), it.text("name"), it.text("provider"),

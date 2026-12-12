@@ -59,6 +59,7 @@ class NativeLocalizationAcceptanceTest {
     }
     private val store = Store()
     private val service = NoService()
+    private var discoveryCalls = 0
     private val owner = ViewModelStore()
     private lateinit var model: CareerViewModel
     private lateinit var preferences: SharedPreferences
@@ -85,8 +86,8 @@ class NativeLocalizationAcceptanceTest {
             preferences.edit().putString("selection", "en").commit()
             context = IsolatedDisplayContext(activity, preferences)
             val discovery = object : DiscoveryService {
-                override suspend fun sources(): DiscoveryCatalog { error("No search in language fixture") }
-                override suspend fun search(filters: DiscoveryFilters, cursor: String?): DiscoveryPage { error("No search in language fixture") }
+                override suspend fun sources(): DiscoveryCatalog { discoveryCalls++; error("No search in language fixture") }
+                override suspend fun search(filters: DiscoveryFilters, cursor: String?): DiscoveryPage { discoveryCalls++; error("No search in language fixture") }
             }
             model = CareerViewModel(activity.application, store, service, discoveryService = discovery)
             owner.put("language-fixture", model)
@@ -107,26 +108,42 @@ class NativeLocalizationAcceptanceTest {
 
     @Test fun rightsScopedDiscoveryOffersSavedInsteadOfManualSearchInBothLanguages() {
         for ((language, notice) in listOf(
-            "en" to "CV matching is available only in the iPhone app. You can still save a job link yourself.",
-            "ar" to "مطابقة السيرة الذاتية متاحة في تطبيق iPhone فقط. لا يزال بإمكانك حفظ رابط وظيفة بنفسك."
+            "en" to "Matching reads the CV on this phone and sends job-title search terms through Career Finder to Headcount Labs.",
+            "ar" to "تُقرأ السيرة الذاتية على هذا الهاتف وتُرسل مسميات الوظائف للبحث عبر Career Finder إلى Headcount Labs."
         )) {
             display(language)
             compose.onNodeWithTag("navigation-jobs").revealNavigationTab().performClick()
             compose.onNodeWithTag("jobs-discover-tab").performClick()
+            val localized = strings(language)
+            assertEquals(if (language == "ar") "ابحث عن وظائف بسيرتك الذاتية" else "Find jobs from your CV",
+                localized("Find jobs from your CV"))
+            assertEquals(if (language == "ar") "اقرأ ملف PDF وابحث عن وظائف" else "Read PDF and find jobs",
+                localized("Read PDF and find jobs"))
+            val list = compose.onNodeWithTag("discovery-list")
+            list.performScrollToNode(hasText(localized("Find jobs from your CV")))
+            compose.onNodeWithText(localized("Find jobs from your CV")).assertIsDisplayed()
+            val readPDF = hasText(localized("Read PDF and find jobs")) and hasClickAction()
+            list.performScrollToNode(readPDF)
+            assertFullyVisible(compose.onNode(readPDF).assertIsEnabled())
             compose.onNodeWithTag("discovery.sourceScope").assertTextEquals(notice)
-            compose.onNodeWithText(strings(language)("Search jobs")).assertDoesNotExist()
-            compose.onNodeWithText(strings(language)("Search LinkedIn")).assertDoesNotExist()
-            val openSaved = hasText(strings(language)("Open Saved")) and hasClickAction()
-            compose.onNodeWithTag("discovery-list").performScrollToNode(openSaved)
+            val unavailable = hasText(localized("In-app employer-board search is unavailable while source display rights are reviewed."))
+            list.performScrollToNode(unavailable)
+            compose.onNode(unavailable).assertIsDisplayed()
+            compose.onNodeWithText(localized("CV matching is available only in the iPhone app. You can still save a job link yourself.")).assertDoesNotExist()
+            compose.onNodeWithText(localized("Search jobs")).assertDoesNotExist()
+            compose.onNodeWithText(localized("Search LinkedIn")).assertDoesNotExist()
+            val openSaved = hasText(localized("Open Saved")) and hasClickAction()
+            list.performScrollToNode(openSaved)
             val openSavedButton = compose.onNode(openSaved).performScrollTo()
             assertFullyVisible(openSavedButton)
             openSavedButton.performClick()
             compose.onNodeWithTag("jobs-saved-tab").assertIsSelected()
-            val addLink = hasText(strings(language)("Add a job link")) and hasClickAction()
+            val addLink = hasText(localized("Add a job link")) and hasClickAction()
             compose.onNodeWithTag("jobs-list").performScrollToNode(addLink)
             compose.onNode(addLink).assertIsDisplayed()
         }
         assertEquals(0, service.calls)
+        assertEquals(0, discoveryCalls)
     }
 
     private fun capture(name: String) {

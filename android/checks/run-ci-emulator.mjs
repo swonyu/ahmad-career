@@ -445,7 +445,16 @@ async function isolatedMethod(label,method,argumentsMap={}) {
   assert.deepEqual(parseOwnedPackagePids(inactive),[],`${label} needs a stopped app before its fresh instrumentation process.`);
   await instrument(label,packageName,[method],argumentsMap,1,undefined,method);
 }
-async function runPickerSmoke(checkout) {
+async function runPickerSmoke(checkout, emulator) {
+  assert.equal(emulator.exitCode, null);
+  assert.equal(emulator.signalCode, null);
+  assert.equal((await device('shell','getprop','ro.boot.qemu')).trim(), '1');
+  assert.deepEqual((await device('emu','avd','name')).trim().split(/\r?\n/), ['CareerFinderCI','OK']);
+  // This scope owns a fresh disposable AVD and ends by destroying its process.
+  await device('shell','cmd','connectivity','airplane-mode','enable');
+  await device('shell','svc','wifi','disable');
+  await device('shell','svc','data','disable');
+  assert.equal((await device('shell','settings','get','global','airplane_mode_on')).trim(), '1');
   assert.match((await device('shell','pm','clear','--user','0',restartPackage)).trim(),/\bSuccess\b/);
   await configure(restartPackage);
   await isolatedMethod('preview-pdf-picker-seed',pickerMethods[0]);
@@ -487,7 +496,7 @@ try {
     fs.writeFileSync(path.join(evidence,'instrumentation-selection.json'),JSON.stringify({
       commit:checkout,scope:'PARTIAL Android PDF picker',requiredMethods:pickerMethods,
       ordinarySuite:'not-run',restartSuite:'not-run',acceptanceSuite:'not-run'},null,2));
-    await runPickerSmoke(checkout);
+    await runPickerSmoke(checkout,emulator);
     fs.writeFileSync(path.join(evidence,'verification.json'),JSON.stringify({
       commit:checkout,observedAt:new Date().toISOString(),scope:'PARTIAL Android PDF picker',
       result:'passed',testsResult:'passed',results,requiredMethods:pickerMethods,

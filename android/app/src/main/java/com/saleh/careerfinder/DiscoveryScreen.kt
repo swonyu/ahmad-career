@@ -36,7 +36,7 @@ internal const val PUBLIC_EMPLOYER_BOARD_SEARCH_UNAVAILABLE = true
 
 @Composable
 internal fun JobsScreen(state: CareerUiState, model: CareerViewModel, add: () -> Unit, review: () -> Unit,
-    profile: () -> Unit, connect: () -> Unit, settings: () -> Unit, section: Int, selectSection: (Int) -> Unit) {
+    profile: () -> Unit, connect: () -> Unit, settings: () -> Unit, section: Int, chooseCV: () -> Unit, selectSection: (Int) -> Unit) {
     val l10n = rememberCareerStrings()
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -47,7 +47,7 @@ internal fun JobsScreen(state: CareerUiState, model: CareerViewModel, add: () ->
             }
         }
         Box(Modifier.weight(1f)) {
-            if (section == 0) DiscoveryScreen(state, model, profile, connect, settings, review) { selectSection(1) }
+            if (section == 0) DiscoveryScreen(state, model, profile, connect, settings, review, chooseCV) { selectSection(1) }
             else SavedJobsScreen(state, model, add, review) { selectSection(0) }
         }
     }
@@ -55,31 +55,13 @@ internal fun JobsScreen(state: CareerUiState, model: CareerViewModel, add: () ->
 
 @Composable
 private fun DiscoveryScreen(workspace: CareerUiState, model: CareerViewModel, profile: () -> Unit, connect: () -> Unit,
-    settings: () -> Unit, review: () -> Unit, saved: () -> Unit) {
+    settings: () -> Unit, review: () -> Unit, chooseCV: () -> Unit, saved: () -> Unit) {
     val l10n = rememberCareerStrings()
     val state by model.discovery.state.collectAsStateWithLifecycle()
     val controller = model.discovery
     val context = LocalContext.current
     if (PUBLIC_EMPLOYER_BOARD_SEARCH_UNAVAILABLE) {
-        LazyColumn(Modifier.fillMaxSize().testTag("discovery-list"), contentPadding = PaddingValues(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            item { Heading("Job search options", "In-app employer-board search is unavailable while source display rights are reviewed.") }
-            item { Panel {
-                Text(l10n("CV matching is available only in the iPhone app. You can still save a job link yourself."),
-                    modifier = Modifier.testTag("discovery.sourceScope"))
-                OutlinedButton(onClick = saved, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text(l10n("Open Saved"))
-                }
-            } }
-            if (state.searchRestoreBlocked && state.searchStorageError != null) item {
-                Panel {
-                    Text(l10n.message(state.searchStorageError.orEmpty()), color = MaterialTheme.colorScheme.error)
-                    OutlinedButton(onClick = controller::retrySavedSearch, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Text(l10n("Retry opening saved search data"))
-                    }
-                }
-            }
-        }
+        CVDiscoveryScreen(workspace, model, state, profile, chooseCV, saved)
         return
     }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -304,6 +286,84 @@ private fun DiscoveryScreen(workspace: CareerUiState, model: CareerViewModel, pr
 }
 
 @Composable
+private fun CVDiscoveryScreen(workspace: CareerUiState, model: CareerViewModel, legacy: DiscoveryUiState,
+    profile: () -> Unit, chooseCV: () -> Unit, saved: () -> Unit) {
+    val l10n = rememberCareerStrings()
+    val context = LocalContext.current
+    val cv = workspace.cvProfile
+    val eligible = cv.eligible(workspace.profile)
+    val matches = workspace.cvSearch.takeIf { eligible && it.sourceSHA256 == cv.sourceSHA256 } ?: CVSearchState()
+    LazyColumn(Modifier.fillMaxSize().testTag("discovery-list"), contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        item { Heading("Find jobs from your CV", "Read your CV once to fill your profile and start finding recent Saudi jobs.") }
+        item { Panel {
+            workspace.profile.resume?.let { Text(it.name, style = MaterialTheme.typography.titleMedium) }
+            Action(if (workspace.profile.resume == null) "Read PDF and find jobs" else "Replace PDF and find jobs",
+                !workspace.busy, chooseCV)
+            Text(l10n("Your entered details are kept and missing details stay blank."))
+            Text(l10n("Matching reads the CV on this phone and sends job-title search terms through Career Finder to Headcount Labs."),
+                style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("discovery.sourceScope"))
+            if (!eligible && workspace.profile.resume?.dataBase64 != null)
+                OutlinedButton(onClick = model::readSavedCV, enabled = !workspace.busy,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("cv-read-saved")) {
+                    Text(l10n("Find jobs with the saved CV"))
+                }
+            if (!eligible && workspace.profile.resume != null && workspace.profile.resume.dataBase64 == null)
+                Text(l10n("Choose the PDF again to read it on this phone."), style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = profile, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(l10n("Review filled profile"))
+            }
+        } }
+        if (eligible) item { Panel {
+            if (cv.queryTitles.isEmpty()) Text(l10n("No specific role was recognized, so these are broad Saudi listings."))
+            else Text(l10n.format("CV search terms: {0}", listOf(cv.queryTitles.joinToString(", "))))
+            if (cv.partial) Text(l10n("Only part of this CV could be read. Review the filled fields and choose a clearer PDF if needed."))
+            if (matches.loading) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                Text(l10n("Finding recent Saudi listings…"), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            }
+            matches.error?.let { Text(l10n.message(it), color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+            if (matches.attempted && !matches.loading)
+                OutlinedButton(onClick = { model.searchCV(force = true) }, enabled = !workspace.busy,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("cv-search-again")) {
+                    Text(l10n("Search again"))
+                }
+        } }
+        if (eligible && matches.attempted && !matches.loading && matches.error == null) {
+            if (!matches.available) item { EmptyState("CV matching is unavailable right now.",
+                "Your filled profile and saved jobs are kept. Try searching again later.") }
+            else if (matches.jobs.isEmpty()) item { EmptyState("No matching Saudi listings in this feed.",
+                "Other employers may have openings. You can still save a job link yourself.") }
+            else item { Text(l10n.format("{0} Saudi listings", listOf(matches.jobs.size.toString())),
+                style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+            if (matches.limited) item { Text(l10n("This feed is limited and some matching roles may be omitted.")) }
+        }
+        items(matches.jobs, key = DiscoveredJob::id) { job ->
+            val isSaved = workspace.jobs.any { BoundaryPolicy.jobIdentity(it.url) == BoundaryPolicy.jobIdentity(job.url) }
+            DiscoveryJobCard(job, isSaved, workspace.busy, saved) { model.addDiscoveredOpportunity(job) {} }
+        }
+        if (matches.jobs.isNotEmpty()) item { Panel {
+            Text(l10n("Job data: Headcount Labs (https://headcountlabs.com), ODbL 1.0. Job descriptions belong to their employers. Location data © OpenStreetMap contributors and Overture Maps."),
+                style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = { openLink(context, "https://headcountlabs.com/") },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Headcount Labs") }
+            Text(l10n("Listings are from the last 30 days. Check the employer page for details and current availability."),
+                style = MaterialTheme.typography.bodySmall)
+        } }
+        item { OutlinedButton(onClick = saved, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(l10n("Open Saved")) } }
+        item { Text(l10n("In-app employer-board search is unavailable while source display rights are reviewed."),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (legacy.searchRestoreBlocked && legacy.searchStorageError != null) item { Panel {
+            Text(l10n.message(legacy.searchStorageError), color = MaterialTheme.colorScheme.error)
+            OutlinedButton(onClick = model.discovery::retrySavedSearch, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(l10n("Retry opening saved search data"))
+            }
+        } }
+    }
+}
+
+@Composable
 private fun DiscoveryInput(label: String, value: String, changed: (String) -> Unit, search: () -> Unit) {
     val l10n = rememberCareerStrings()
     OutlinedTextField(value, changed, label = { Text(l10n(label)) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
@@ -368,7 +428,7 @@ private fun DiscoveryJobCard(job: DiscoveredJob, saved: Boolean, busy: Boolean, 
     val context = LocalContext.current
     var expanded by rememberSaveable(job.id) { mutableStateOf(false) }
     Panel {
-        Text(job.company, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Text(job.company.ifBlank { l10n("Employer details are on the posting page.") }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         Text(job.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
         Text(job.location.ifBlank { l10n("Location not specified") }, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (job.remote == true) StatusPill("Remote label · check location limits", false)
@@ -381,11 +441,13 @@ private fun DiscoveryJobCard(job: DiscoveredJob, saved: Boolean, busy: Boolean, 
                 .semantics { contentDescription = l10n.format(if (expanded) "Hide details for {0}" else "Read details for {0}", listOf(job.title))}) { Text(l10n(if (expanded) "Show less" else "Read details")) }
         }
         OutlinedButton(onClick = { openLink(context, job.url) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .semantics { contentDescription = l10n.format("Open {0} at {1} on the employer’s site", listOf((job.title).toString(), (job.company).toString()))}) { Text(l10n("Open employer posting")) }
+            .semantics { contentDescription = if (job.company.isBlank()) l10n.format("Open employer posting for {0}", listOf(job.title))
+                else l10n.format("Open {0} at {1} on the employer’s site", listOf(job.title, job.company)) }) { Text(l10n("Open employer posting")) }
         JobShareAction(job.title, job.company, job.sourceName, job.url)
         if (saved) OutlinedButton(onClick = openSaved, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(l10n("Saved · view in your shortlist")) }
         else Button(onClick = save, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-            .semantics { contentDescription = l10n.format("Save {0} at {1}", listOf((job.title).toString(), (job.company).toString()))}) { Text(l10n("Save opportunity")) }
+            .semantics { contentDescription = if (job.company.isBlank()) l10n.format("Save {0}", listOf(job.title))
+                else l10n.format("Save {0} at {1}", listOf(job.title, job.company)) }) { Text(l10n("Save opportunity")) }
         Text(l10n("Saving does not apply or verify that the vacancy is still open."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

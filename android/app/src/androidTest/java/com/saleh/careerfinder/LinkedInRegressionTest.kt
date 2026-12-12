@@ -83,7 +83,8 @@ class LinkedInRegressionTest {
     private fun model(store: MemoryStore, service: Service): CareerViewModel {
         lateinit var model: CareerViewModel
         main {
-            model = CareerViewModel(instrumentation.targetContext.applicationContext as Application, store, service)
+            model = CareerViewModel(instrumentation.targetContext.applicationContext as Application, store, service,
+                discoveryService = OfflineDiscoveryService)
             owners += ViewModelStore().apply { put("linkedin-model", model) }
         }
         await { model.state.value.loaded && !model.state.value.busy }

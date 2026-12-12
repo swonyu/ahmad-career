@@ -93,11 +93,18 @@ class DiscoveryRightsScopePhoneTest {
         }
         compose.waitUntil(5_000) { model.state.value.loaded && !model.discovery.state.value.restoringSearch }
         val list = compose.onNodeWithTag("discovery-list")
+        val cvHeading = hasText(strings("Find jobs from your CV"))
+        list.performScrollToNode(cvHeading)
+        compose.onNode(cvHeading).assertIsDisplayed()
+        val readPDF = hasText(strings("Read PDF and find jobs")) and hasClickAction()
+        list.performScrollToNode(readPDF)
+        assertFullyVisible(compose.onNode(readPDF).assertIsEnabled())
+        compose.onNodeWithTag("discovery.sourceScope").assertTextEquals(
+            strings("Matching reads the CV on this phone and sends job-title search terms through Career Finder to Headcount Labs."))
         val scope = hasText(strings("In-app employer-board search is unavailable while source display rights are reviewed."))
         list.performScrollToNode(scope)
         compose.onNode(scope).assertIsDisplayed()
-        compose.onNodeWithTag("discovery.sourceScope").assertTextEquals(
-            strings("CV matching is available only in the iPhone app. You can still save a job link yourself."))
+        compose.onNodeWithText(strings("CV matching is available only in the iPhone app. You can still save a job link yourself.")).assertDoesNotExist()
 
         val openSaved = hasText(strings("Open Saved")) and hasClickAction()
         list.performScrollToNode(openSaved)

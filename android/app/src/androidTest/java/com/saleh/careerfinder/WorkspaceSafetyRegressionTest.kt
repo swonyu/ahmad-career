@@ -58,7 +58,8 @@ class WorkspaceSafetyRegressionTest {
     private fun model(store: Store, service: Service = Service(connection)): CareerViewModel {
         lateinit var model: CareerViewModel
         main {
-            model = CareerViewModel(application, store, service, waitForPoll = { awaitCancellation() })
+            model = CareerViewModel(application, store, service, discoveryService = OfflineDiscoveryService,
+                waitForPoll = { awaitCancellation() })
             owners += ViewModelStore().apply { put("workspace-safety", model) }
         }
         await { model.state.value.loaded && !model.state.value.busy }

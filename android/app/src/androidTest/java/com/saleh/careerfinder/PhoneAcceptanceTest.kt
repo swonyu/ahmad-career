@@ -3,7 +3,9 @@ package com.saleh.careerfinder
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -40,9 +42,12 @@ class PhoneAcceptanceTest {
     }
 
     @Test fun blankWorkspace_hasHonestEmptyState_andConnectionRequirement() {
-        val searchHeading = hasText(strings("Job search options")) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+        val searchHeading = hasText(strings("Find jobs from your CV")) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
         compose.onNodeWithTag("discovery-list").performScrollToNode(searchHeading)
         compose.onNode(searchHeading).assertIsDisplayed()
+        val readPDF = hasText(strings("Read PDF and find jobs")) and hasClickAction()
+        compose.onNodeWithTag("discovery-list").performScrollToNode(readPDF)
+        assertFullyVisible(compose.onNode(readPDF).assertIsEnabled())
         compose.onNodeWithTag("jobs-saved-tab").performClick()
         compose.onNodeWithTag("jobs-list").performScrollToNode(hasText(strings("No saved jobs yet")))
         compose.onNodeWithText(strings("No saved jobs yet")).assertIsDisplayed()
