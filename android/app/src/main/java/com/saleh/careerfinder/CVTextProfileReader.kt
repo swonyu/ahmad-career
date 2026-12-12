@@ -16,7 +16,7 @@ internal object CVTextProfileReader {
     private val namePattern = Regex("""[\p{L}\p{M}]+(?:[ ’'‐-][\p{L}\p{M}]+)*""")
     private val phonePattern = Regex("""\+?[\p{Nd}][\p{Nd} ()–.-]*""")
     private val headerRoleCue = Regex("""(?iu)(?:\b(?:operations?|developers?|qa|training|evaluation)\b|مطور[ة]?|تطبيقات)""")
-    private val engineerCue = Regex("""(?iu)(?:\bengineers?\b|\b(?:ال)?مهندس[ة]?\b)""")
+    private val engineerCue = Regex("""(?iu)(?<![\p{L}\p{M}\p{N}\p{Pc}])(?:engineers?|(?:ال)?مهندس[ة]?)(?![\p{L}\p{M}\p{N}\p{Pc}])""")
     private val headerNoise = Regex("""(?iu)\b(?:open to work|find your next opportunity|case studies|project portfolio|contact details|references?|education|degree|employer|company|manager|supervisor)\b""")
     private val allOpeningModes = Regex("""(?i)^(?:on-site,\s*hybrid\s+or\s+remote|available full-time\s*\(on-site,\s*hybrid,\s*or\s*remote\))$""")
     private val remoteOpeningMode = Regex("""(?i)^(?:fully remote|remote only|100% remote)(?:\s*·\s*full-time or part-time)?$""")

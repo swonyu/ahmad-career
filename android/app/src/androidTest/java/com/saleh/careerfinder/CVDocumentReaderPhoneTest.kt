@@ -101,6 +101,23 @@ class CVDocumentReaderPhoneTest {
         assertTrue("Arabic city", normalized.contains("الرياض"))
     }
 
+    @Test fun arabicEngineeringHeadersKeepWholeWordBoundariesOnDevice() {
+        val contact = "\nJeddah, Saudi Arabia\nintake@example.test | +966 501234567"
+        for (headline in listOf("مهندسة برمجيات | Python · Kotlin", "مُهندسة برمجيات | Python · Kotlin")) {
+            val read = CVTextProfileReader.read("MIRA QUILL\n$headline$contact")
+            assertEquals(headline, "MIRA", read.facts["firstName"])
+            assertEquals(headline, read.facts["headline"])
+            assertEquals(listOf("Software Engineer", "مهندسة برمجيات"), read.queryTitles)
+        }
+        for (headline in listOf("غيرمهندسة برمجيات", "مهندسات برمجيات", "1مهندسة برمجيات",
+            "مهندسة_برمجيات", "مهندسة‿برمجيات", "engineeré", "éengineer")) {
+            val read = CVTextProfileReader.read("MIRA QUILL\n$headline$contact")
+            assertFalse(headline, read.facts.containsKey("firstName"))
+            assertFalse(headline, read.facts.containsKey("headline"))
+            assertTrue(headline, read.queryTitles.isEmpty())
+        }
+    }
+
     @Test fun englishAndArabicTextLayer() = runBlocking {
         val bytes = pdf { _, canvas -> lines(canvas, english, 40f); lines(canvas, arabic, 160f, true) }
         ReadablePDF.validate(context, bytes)

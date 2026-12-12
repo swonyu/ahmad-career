@@ -448,7 +448,9 @@ class CVTextProfileReaderTest {
         val preferred = CVTextProfileReader.read("MIRA QUILL\n$printed\n$contact\nTarget roles: Data Analyst")
         assertEquals(listOf("Data Analyst"), preferred.queryTitles)
         for (headline in listOf("Degree in Software and AI Engineer", "Software Engineer | Contact Details",
-            "Employer Software Engineer", "Software Engineer — Open to Work", "تطبيقات", "Operations")) {
+            "Employer Software Engineer", "Software Engineer — Open to Work", "تطبيقات", "Operations",
+            "غيرمهندسة برمجيات", "مهندسات برمجيات", "1مهندسة برمجيات", "مهندسة_برمجيات",
+            "مهندسة‿برمجيات", "engineeré", "éengineer")) {
             val read = CVTextProfileReader.read("MIRA QUILL\n$headline\n$contact")
             assertNull(headline, read.facts["firstName"])
             assertNull(headline, read.facts["headline"])
