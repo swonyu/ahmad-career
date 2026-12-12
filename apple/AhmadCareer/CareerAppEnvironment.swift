@@ -18,6 +18,11 @@ enum CareerAppEnvironment {
         #endif
     }
     static var isUIAcceptance: Bool { acceptanceRoot != nil }
+    #if DEBUG && os(iOS)
+    static let planningTextMetricsRoot: URL? =
+        ProcessInfo.processInfo.environment["CAREER_UI_PLANNING_METRICS"] == "testPlanningNotesRemainVisibleWhileTyping"
+        ? acceptanceRoot : nil
+    #endif
     #if os(iOS)
     static var isAdMobUIAcceptance: Bool {
         #if DEBUG

@@ -2737,6 +2737,69 @@ private struct NativeProfileEditor: View {
     private func planningPreference(_ error: String) -> Bool {
         error == "Choose a planning currency from the list." || error == "Choose monthly or annual planning amounts." || error == "Choose a recognized display time zone."
     }
+    #if DEBUG
+    private func observePlanningEdit(_ note: Notification) {
+        guard let root = CareerAppEnvironment.planningTextMetricsRoot, let field = textEditorFocus,
+              let expected = ["planning.skills": 732, "planning.achievements": 534][field],
+              let view = note.object as? UITextView, view.isFirstResponder, let window = view.window,
+              view.offset(from: view.beginningOfDocument, to: view.endOfDocument) == expected else { return }
+        let file = root.appendingPathComponent("planning-text-metrics-" + field + ".json")
+        guard !FileManager.default.fileExists(atPath: file.path) else { return }
+
+        func sample(_ view: UITextView, in window: UIWindow) -> [String: Double] {
+            let rect = view.convert(view.bounds, to: window)
+            let selection = view.selectedRange
+            let inset = view.adjustedContentInset
+            var values: [String: Double] = [
+                "uptime": ProcessInfo.processInfo.systemUptime,
+                "sameFieldAndWindow": 1, "firstResponder": view.isFirstResponder ? 1 : 0,
+                "rightToLeft": view.effectiveUserInterfaceLayoutDirection == .rightToLeft ? 1 : 0,
+                "largestText": view.traitCollection.preferredContentSizeCategory == .accessibilityExtraExtraExtraLarge ? 1 : 0,
+                "documentLength": Double(view.offset(from: view.beginningOfDocument, to: view.endOfDocument)),
+                "selectionAtEnd": selection.location == expected && selection.length == 0 ? 1 : 0,
+                "windowMinY": Double(rect.minY), "windowMaxY": Double(rect.maxY),
+                "boundsMinY": Double(view.bounds.minY), "boundsHeight": Double(view.bounds.height),
+                "contentHeight": Double(view.contentSize.height), "offsetY": Double(view.contentOffset.y),
+                "adjustedTop": Double(inset.top), "adjustedBottom": Double(inset.bottom),
+                "textInsetTop": Double(view.textContainerInset.top), "textInsetBottom": Double(view.textContainerInset.bottom),
+                "maximumOffsetY": Double(max(-inset.top, view.contentSize.height - view.bounds.height + inset.bottom)),
+                "preferredLineHeight": Double(UIFont.preferredFont(forTextStyle: .body, compatibleWith: view.traitCollection).lineHeight)
+            ]
+            values["fontLineHeight"] = view.font.map { Double($0.lineHeight) }
+            var visible = rect.intersection(window.bounds)
+            var parent = view.superview
+            while let ancestor = parent {
+                let frame = ancestor.convert(ancestor.bounds, to: window)
+                if values["cellMinY"] == nil, ancestor is UICollectionViewCell || ancestor is UITableViewCell {
+                    values["cellMinY"] = Double(frame.minY)
+                    values["cellMaxY"] = Double(frame.maxY)
+                }
+                if ancestor.clipsToBounds { visible = visible.intersection(frame) }
+                parent = ancestor.superview
+            }
+            values["ancestorClippedHeight"] = visible.isNull ? 0 : Double(visible.height)
+            if !visible.isNull { values["ancestorClippedMinY"] = Double(visible.minY) }
+            return values
+        }
+
+        let immediate = sample(view, in: window)
+        DispatchQueue.main.async { [weak view, weak window] in
+            let next: [String: Double]
+            if let view, let window, view.window === window, textEditorFocus == field {
+                next = sample(view, in: window)
+            } else {
+                next = ["uptime": ProcessInfo.processInfo.systemUptime, "sameFieldAndWindow": 0]
+            }
+            guard !FileManager.default.fileExists(atPath: file.path),
+                  let bytes = try? JSONSerialization.data(withJSONObject: [immediate, next], options: [.sortedKeys]),
+                  bytes.count <= 8192 else { return }
+            do {
+                try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+                try bytes.write(to: file, options: .atomic)
+            } catch { return }
+        }
+    }
+    #endif
     var body: some View {
         NavigationStack { ScrollViewReader { scroll in
             NativeForm {
@@ -2840,6 +2903,9 @@ private struct NativeProfileEditor: View {
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
                 if let target = textEditorFocus { scroll.scrollTo(target, anchor: .center) }
             }
+            #if DEBUG
+            .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidChangeNotification)) { observePlanningEdit($0) }
+            #endif
             .navigationTitle(l10n("Edit profile")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(l10n("Cancel")) { if dirty { confirmDiscard = true } else { dismiss() } } }

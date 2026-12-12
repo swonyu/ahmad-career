@@ -32,6 +32,7 @@ on:
           - android
           - android-picker
           - android-connected-picker
+          - iphone-planning-metrics
           - iphone-connection
           - iphone-regressions
           - iphone-saved-actions
@@ -336,7 +337,7 @@ jobs:
           retention-days: 7
 
   iphone-ui:
-    name: ${{ github.event_name == 'workflow_dispatch' && inputs.acceptance_scope == 'iphone-connection' && 'PARTIAL iPhone connection regression' || inputs.acceptance_scope == 'iphone-regressions' && 'PARTIAL iPhone history and keyboard regressions' || inputs.acceptance_scope == 'iphone-saved-actions' && 'PARTIAL iPhone Saved actions' || inputs.acceptance_scope == 'iphone-saved-removal' && 'PARTIAL iPhone Saved removal' || inputs.acceptance_scope == 'iphone-search-history' && 'LEGACY iPhone manual board search history' || inputs.acceptance_scope == 'iphone-arabic-profile' && 'PARTIAL iPhone Arabic profile' || inputs.acceptance_scope == 'iphone-ui' && 'PARTIAL iPhone UI acceptance' || startsWith(inputs.acceptance_scope, 'iphone-documents-') && format('LEGACY iPhone documents and manual board search ({0})', inputs.acceptance_scope) || 'iPhone native interface acceptance' }} (${{ matrix.shard }})
+    name: ${{ inputs.acceptance_scope == 'iphone-planning-metrics' && 'PARTIAL iPhone planning editor diagnostic' || github.event_name == 'workflow_dispatch' && inputs.acceptance_scope == 'iphone-connection' && 'PARTIAL iPhone connection regression' || inputs.acceptance_scope == 'iphone-regressions' && 'PARTIAL iPhone history and keyboard regressions' || inputs.acceptance_scope == 'iphone-saved-actions' && 'PARTIAL iPhone Saved actions' || inputs.acceptance_scope == 'iphone-saved-removal' && 'PARTIAL iPhone Saved removal' || inputs.acceptance_scope == 'iphone-search-history' && 'LEGACY iPhone manual board search history' || inputs.acceptance_scope == 'iphone-arabic-profile' && 'PARTIAL iPhone Arabic profile' || inputs.acceptance_scope == 'iphone-ui' && 'PARTIAL iPhone UI acceptance' || startsWith(inputs.acceptance_scope, 'iphone-documents-') && format('LEGACY iPhone documents and manual board search ({0})', inputs.acceptance_scope) || 'iPhone native interface acceptance' }} (${{ matrix.shard }})
     if: ${{ github.event_name != 'workflow_dispatch' || (!startsWith(inputs.acceptance_scope, 'android') && inputs.acceptance_scope != 'iphone-release-build') }}
     strategy:
       fail-fast: false
@@ -519,6 +520,9 @@ jobs:
                 --report "$RUNNER_TEMP/career-ui-policy.json"
               selection+=("-only-testing:@$RUNNER_TEMP/career-ui-selected.txt")
               ;;
+            iphone-planning-metrics)
+              cases=(CareerFinderUITests/testPlanningNotesRemainVisibleWhileTyping)
+              ;;
             iphone-connection)
               cases=(CareerFinderUITests/testProfileReadinessAndSimpleConnectionSetup)
               echo 'PARTIAL regression: this one journey cannot establish the full release gate.'
@@ -554,6 +558,32 @@ jobs:
             printf 'CareerFinderUITests/%s\n' "${cases[@]}" > "$RUNNER_TEMP/career-ui-selected.txt"
             for chosen in "${cases[@]}"; do selection+=("-only-testing:CareerFinderUITests/$chosen"); done
           fi
+          if [[ "$CAREER_UI_ACCEPTANCE_SCOPE" == iphone-planning-metrics ]]; then
+            destination="platform=iOS Simulator,id=$CAREER_UI_DEVICE,arch=$CAREER_UI_ARCH"
+            derived="$RUNNER_TEMP/career-ui-derived"
+            xcodebuild -project apple/AhmadCareer.xcodeproj -scheme CareerFinderAcceptance \
+              -configuration Debug -destination "$destination" -derivedDataPath "$derived" \
+              ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build-for-testing
+            python3 - <<'PY'
+          import os, plistlib
+          from pathlib import Path
+
+          products = Path(os.environ["RUNNER_TEMP"]) / "career-ui-derived/Build/Products"
+          original, = products.glob("CareerFinderAcceptance_iphonesimulator*.xctestrun")
+          spec = plistlib.loads(original.read_bytes())
+          target = spec["CareerFinderUITests"]
+          method = "testPlanningNotesRemainVisibleWhileTyping"
+          target["OnlyTestIdentifiers"] = ["CareerFinderUITests/" + method]
+          target.setdefault("UITargetAppEnvironmentVariables", {})["CAREER_UI_PLANNING_METRICS"] = method
+          with (products / "PlanningMetrics.xctestrun").open("xb") as file:
+              plistlib.dump(spec, file)
+          PY
+            xcodebuild test-without-building -xctestrun "$derived/Build/Products/PlanningMetrics.xctestrun" \
+              -destination "$destination" -resultBundlePath "$RUNNER_TEMP/CareerFinderUI.xcresult" \
+              -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 \
+              "${selection[@]}" 2>&1 | tee "$RUNNER_TEMP/career-iphone-ui.log"
+            exit 0
+          fi
           xcodebuild -project apple/AhmadCareer.xcodeproj -scheme CareerFinderAcceptance \
             -configuration Debug -destination "platform=iOS Simulator,id=$CAREER_UI_DEVICE,arch=$CAREER_UI_ARCH" \
             -derivedDataPath "$RUNNER_TEMP/career-ui-derived" \
@@ -583,6 +613,60 @@ jobs:
             --selection "$RUNNER_TEMP/career-iphone-selection.json" \
             --device "$CAREER_UI_DEVICE" \
             --output "$RUNNER_TEMP/career-focus-lifecycle"
+      - name: Retain numeric planning metrics from the owned diagnostic simulator
+        if: ${{ always() && env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-planning-metrics' && env.CAREER_UI_DEVICE != '' }}
+        shell: python
+        env:
+          PLANNING_TEST_OUTCOME: ${{ steps.native-ui-run.outcome }}
+        run: |
+          import hashlib, json, math, os, runpy, subprocess, uuid
+          from pathlib import Path
+
+          existing = runpy.run_path("apple/Checks/collect-browser-lifecycle.py")
+          artifact = Path(os.environ["RUNNER_TEMP"])
+          device = os.environ["CAREER_UI_DEVICE"]
+          selection = json.loads((artifact / "career-iphone-selection.json").read_bytes())
+          existing["validate_selection"](selection, device, os.environ["GITHUB_SHA"])
+          container = subprocess.check_output(["xcrun", "simctl", "get_app_container", device,
+              "com.ahmadalayed.career", "data"], text=True, timeout=30).strip()
+          root = Path(container) / "Library/Application Support/CareerFinderUIAcceptance"
+          assert root.is_absolute() and root.resolve(strict=True) == root and root.is_dir()
+          fields = {"planning.skills": 732, "planning.achievements": 534}
+          flags = {"rightToLeft", "largestText", "selectionAtEnd", "firstResponder", "sameFieldAndWindow"}
+          geometry = set("uptime documentLength windowMinY windowMaxY boundsMinY boundsHeight contentHeight "
+                         "offsetY adjustedTop adjustedBottom textInsetTop textInsetBottom maximumOffsetY "
+                         "preferredLineHeight ancestorClippedHeight".split())
+          optional = {"fontLineHeight", "ancestorClippedMinY", "cellMinY", "cellMaxY"}
+          allowed = flags | geometry | optional
+          records = []
+          scopes = list(root.iterdir())
+          assert len(scopes) <= 4
+          for scope in scopes:
+              assert scope.name.upper() == str(uuid.UUID(scope.name)).upper() and not scope.is_symlink() and scope.is_dir()
+              for field, length in fields.items():
+                  file = scope / ("planning-text-metrics-" + field + ".json")
+                  if not file.exists() and not file.is_symlink():
+                      continue
+                  data = existing["bounded_read"](file)
+                  assert len(data) <= 8192
+                  rows = json.loads(data, object_pairs_hook=existing["unique_object"])
+                  assert isinstance(rows, list) and len(rows) == 2
+                  for i, row in enumerate(rows):
+                      assert isinstance(row, dict) and row.keys() <= allowed
+                      assert all(type(v) in (float, int) and math.isfinite(v) for v in row.values())
+                      assert all(row[k] in (0, 1) for k in flags & row.keys())
+                      if i == 1 and row.get("sameFieldAndWindow") == 0:
+                          assert set(row) == {"uptime", "sameFieldAndWindow"}
+                      else:
+                          assert flags | geometry <= row.keys() and row["sameFieldAndWindow"] == 1
+                  assert rows[0]["documentLength"] == length and rows[1]["uptime"] >= rows[0]["uptime"]
+                  records.append({"scope": scope.name, "field": field, "sha256": hashlib.sha256(data).hexdigest(),
+                                  "samples": rows})
+          with (artifact / "career-planning-metrics.json").open("x") as file:
+              json.dump({"checkout": os.environ["GITHUB_SHA"], "device": device, "records": records}, file)
+          if os.environ["PLANNING_TEST_OUTCOME"] == "success":
+              modes = {(r["field"], r["samples"][0]["rightToLeft"], r["samples"][0]["largestText"]) for r in records}
+              assert len(records) == len(modes) == 8
       - name: Export native interface evidence
         if: always()
         shell: bash
@@ -605,7 +689,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: ${{ env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-connection' && 'PARTIAL-iphone-connection-regression' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-regressions' && 'PARTIAL-iphone-history-keyboard' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-saved-actions' && 'PARTIAL-iphone-saved-actions' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-saved-removal' && 'PARTIAL-iphone-saved-removal' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-search-history' && 'LEGACY-iphone-search-history' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-arabic-profile' && 'PARTIAL-iphone-arabic-profile' || startsWith(env.CAREER_UI_ACCEPTANCE_SCOPE, 'iphone-documents-') && env.CAREER_UI_ACCEPTANCE_SCOPE || 'iphone-ui-acceptance' }}-${{ github.run_id }}-${{ matrix.shard }}
+          name: ${{ env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-planning-metrics' && 'PARTIAL-iphone-planning-metrics' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-connection' && 'PARTIAL-iphone-connection-regression' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-regressions' && 'PARTIAL-iphone-history-keyboard' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-saved-actions' && 'PARTIAL-iphone-saved-actions' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-saved-removal' && 'PARTIAL-iphone-saved-removal' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-search-history' && 'LEGACY-iphone-search-history' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-arabic-profile' && 'PARTIAL-iphone-arabic-profile' || startsWith(env.CAREER_UI_ACCEPTANCE_SCOPE, 'iphone-documents-') && env.CAREER_UI_ACCEPTANCE_SCOPE || 'iphone-ui-acceptance' }}-${{ github.run_id }}-${{ matrix.shard }}
           path: |
             ${{ runner.temp }}/career-iphone-selection.json
             ${{ runner.temp }}/career-iphone-input-configuration.json
@@ -615,6 +699,7 @@ jobs:
             ${{ runner.temp }}/career-iphone-boot-verification.json
             ${{ runner.temp }}/career-iphone-ui.log
             ${{ runner.temp }}/career-iphone-ui-inventory.log
+            ${{ runner.temp }}/career-planning-metrics.json
             ${{ runner.temp }}/career-ui-selected.txt
             ${{ runner.temp }}/career-ui-policy.json
             ${{ runner.temp }}/career-unit-inventory.log
