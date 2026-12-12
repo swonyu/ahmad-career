@@ -1851,17 +1851,30 @@ class CareerViewModel internal constructor(application: Application, private val
                 val parser = org.json.JSONTokener(text)
                 val value = parser.nextValue()
                 require(value is JSONObject && parser.nextClean() == '\u0000') { "Choose a complete JSON phone workspace backup." }
-                val decoded = WorkspaceTransfer.decode(value, expectedScope)
-                val pdfIssue = decoded.snapshot.profile.resume?.dataBase64?.let { encoded ->
-                    val pdf = Base64.decode(encoded, Base64.NO_WRAP)
-                    try { runCatching { ReadablePDF.validate(getApplication(), pdf) }.exceptionOrNull()?.message }
-                    finally { pdf.fill(0) }
-                }
-                decoded.copy(pdfProblem = pdfIssue)
+                WorkspaceTransfer.decode(value, expectedScope)
             } finally { bytes.fill(0) }
         }
-        require(state.value.privateScope == expectedScope) { "The destination workspace changed. Review the backup again." }
-        mutable.update { it.copy(workspaceImport = preview) }
+        showWorkspaceImport(preview)
+    }
+
+    private suspend fun showWorkspaceImport(preview: WorkspaceImportPreview) {
+        val problem = preview.snapshot.profile.resume?.dataBase64?.let { encoded ->
+            withContext(Dispatchers.IO) {
+                val bytes = Base64.decode(encoded, Base64.NO_WRAP)
+                try {
+                    ReadablePDF.validate(getApplication(), bytes)
+                    null
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (error: Exception) {
+                    error.message?.takeIf(String::isNotBlank) ?: "Choose a readable PDF before replacing your current résumé."
+                } finally {
+                    bytes.fill(0)
+                }
+            }
+        }
+        require(state.value.privateScope == preview.expectedScope) { "The destination workspace changed. Review the backup again." }
+        mutable.update { it.copy(workspaceImport = preview.copy(pdfProblem = problem)) }
     }
 
     fun inspectPreservedWorkspace(name: String, expectedScope: String) = action {
@@ -1870,7 +1883,7 @@ class CareerViewModel internal constructor(application: Application, private val
         val source = WorkspaceStorage.decode(value, state.value.connection)
         val search = readPrivate("search-" + name.removePrefix("workspace-"))
         val preview = WorkspaceTransfer.decode(WorkspaceTransfer.export(source, search, true), expectedScope)
-        mutable.update { it.copy(workspaceImport = preview) }
+        showWorkspaceImport(preview)
     }
 
     fun inspectRecoveryWorkspace(copy: PreservedWorkspace, expectedScope: String) = action {
@@ -1888,7 +1901,7 @@ class CareerViewModel internal constructor(application: Application, private val
             val transfer = WorkspaceTransfer.export(source.copy(continuationHolds = source.continuationHolds + held), search, true)
             WorkspaceTransfer.decode(transfer, expectedScope)
         }
-        mutable.update { it.copy(workspaceImport = preview) }
+        showWorkspaceImport(preview)
     }
 
     fun exportPreservedHistoricalRecovery(uri: Uri, copy: PreservedWorkspace, expectedScope: String) = action {

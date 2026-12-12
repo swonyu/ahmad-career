@@ -28,13 +28,15 @@ class WorkspaceSafetyRegressionTest {
     private val job = Opportunity("local-fixture", "https://jobs.example.org/role?id=7", "Fixture role", "Fixture employer", "", "", true)
     private val connection = Connection("https://fixture.example.org", "workspace-one", "never-export-this-token", Instant.now().plusSeconds(3600).toString())
 
-    private class Store : PrivateStore {
+    private class Store(private val earlier: Map<PreservedWorkspace, String> = emptyMap()) : PrivateStore {
         val values = ConcurrentHashMap<String, String>()
         val writes = AtomicInteger()
         override fun read(name: String) = values[name]?.let(::JSONObject)
         override fun write(name: String, value: JSONObject) { requirePrivateCapacity(value); values[name] = value.toString(); writes.incrementAndGet() }
         override fun remove(name: String) { values.remove(name) }
         override fun names() = values.keys.toSet()
+        override fun preservedWorkspaces() = earlier.keys.toList()
+        override fun readPreserved(area: String, name: String) = earlier[PreservedWorkspace(area, name)]?.let(::JSONObject)
         override fun startFreshPreservingExisting() { error("Not used by these fixtures") }
     }
     private class Service(var connection: Connection) : CareerService {
@@ -276,6 +278,55 @@ class WorkspaceSafetyRegressionTest {
         val answer = model.state.value.answers.getValue(model.state.value.jobs.single().id)
         assertEquals("Personal draft answer", answer.comments); assertNull(answer.consentStore); assertNull(answer.consentMarketing)
         assertTrue(model.state.value.continuationHolds.isEmpty()); assertEquals(0, service.writes.get())
+    }
+
+    @Test fun malformedBackupPDFCannotReplaceTheReadableCVFromAnyPreview() {
+        val kept = resume(pdf(), "Kept.pdf")
+        val malformed = resume("%PDF-1.7\nno pages".toByteArray(), "Earlier.pdf")
+        val source = CareerUiState(profile = ProfileDraft(firstName = "Recovered", resume = malformed))
+        val encoded = WorkspaceStorage.encode(source).toString()
+        val backup = file(WorkspaceTransfer.export(source, null, true).toString().toByteArray())
+        val earlier = PreservedWorkspace("old-area", "workspace-unpaired")
+        val rawOrigin = "https://fixture.example.org:00443"
+        val legacy = "workspace-" + BoundaryPolicy.legacyWorkspaceKey(rawOrigin, connection.workspaceId)
+        val current = CareerUiState(connection = connection, profileDirty = true, profile = ProfileDraft(firstName = "Current", resume = kept))
+        val original = WorkspaceStorage.encode(current).toString()
+        val failures = mutableListOf<String>()
+        for (route in listOf("external", "legacy", "recovery")) {
+            val store = Store(mapOf(earlier to encoded)).apply {
+                values["connection"] = connection.toJson().put("origin", rawOrigin).toString()
+                values[current.privateScope] = original
+                values[legacy] = encoded
+            }
+            val model = model(store)
+            assertEquals(kept, model.state.value.profile.resume)
+            val beforeReview = checkNotNull(store.values[current.privateScope])
+            main {
+                when (route) {
+                    "external" -> model.inspectWorkspaceImport(Uri.fromFile(backup), current.privateScope)
+                    "legacy" -> model.inspectPreservedWorkspace(legacy, current.privateScope)
+                    else -> model.inspectRecoveryWorkspace(earlier, current.privateScope)
+                }
+            }
+            await { !model.state.value.busy }
+            val preview = checkNotNull(model.state.value.workspaceImport) { "$route preview was unavailable" }
+            assertEquals(malformed, preview.snapshot.profile.resume)
+            if (preview.pdfProblem.isNullOrBlank()) failures += "$route omitted the PDF problem"
+            main { model.importWorkspace(preview.token, true, true, false, false) }
+            await { !model.state.value.busy }
+            if (model.state.value.error.isNullOrBlank() || model.state.value.profile.resume != kept ||
+                store.values[current.privateScope] != beforeReview) {
+                failures += "$route allowed the malformed replacement or changed the current workspace"
+                continue
+            }
+            main { model.importWorkspace(preview.token, true, false, false, false) }
+            await { !model.state.value.busy }
+            val saved = WorkspaceStorage.decode(checkNotNull(store.read(current.privateScope)), connection)
+            assertNull("$route profile-only recovery", model.state.value.error)
+            assertEquals("Recovered", saved.profile.firstName)
+            assertEquals(kept, saved.profile.resume)
+        }
+        assertEquals(emptyList<String>(), failures)
     }
 
     @Test fun malformedBackupAndStalePickerScope_doNotMutateTheCurrentWorkspace() {
