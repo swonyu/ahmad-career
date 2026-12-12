@@ -20,6 +20,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -146,7 +147,7 @@ class NativeHttpsAcceptanceTest {
                 }
                 try {
                     step("pdf-picker-launch") {
-                        val choice = hasText(strings("Choose PDF résumé"), substring = false) and hasClickAction()
+                        val choice = hasText(strings("Read PDF and find jobs"), substring = false) and hasClickAction()
                         compose.onNodeWithTag("profile-list").performScrollToNode(choice)
                         assertEquals("Exactly one live PDF action must match", 1,
                             compose.onAllNodes(choice).fetchSemanticsNodes().size)
@@ -171,6 +172,15 @@ class NativeHttpsAcceptanceTest {
                 val selected = Base64.decode(checkNotNull(resume.dataBase64), Base64.DEFAULT)
                 try { assertArrayEquals(bytes, selected) } finally { selected.fill(0) }
                 instrumentation.sendStatus(2, Bundle().apply { putString("connectedPdfPickerEvidence", "selected") })
+            }
+            step("return-from-cv-jobs") {
+                compose.onNodeWithTag("navigation-jobs").assertIsSelected()
+                val review = hasText(strings("Review filled profile"), substring = false) and hasClickAction()
+                compose.onNodeWithTag("discovery-list").performScrollToNode(review)
+                val button = compose.onNode(review)
+                assertFullyVisible(button)
+                button.assertIsEnabled().performTouchInput { click() }
+                compose.onNodeWithTag("navigation-profile").assertIsSelected()
             }
             step("profile-content-reachable") {
                 compose.onNodeWithTag("profile-list").assertHeightIsAtLeast(120.dp).assertIsDisplayed()

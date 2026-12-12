@@ -29,13 +29,14 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     }
 
     private func launchIsolatedGuest(connectedReview: Bool = false, cvCoverage: String? = nil,
-                                     licensedRows: [[String: Any]]? = nil,
+                                     licensedRows: [[String: Any]]? = nil, observeProfileCity: Bool = false,
                                      contentSize: String = "UICTContentSizeCategoryL") throws -> XCUIApplication {
         modalNavigationTitle = nil
         let app = XCUIApplication()
         let locale = language == "ar" ? ("ar", "ar_JO") : ("en", "en_US")
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(\(locale.0))", "-AppleLocale", locale.1,
             "-UIPreferredContentSizeCategoryName", contentSize]
+        if observeProfileCity { app.launchArguments.append("-career-observe-profile-city") }
         app.launchEnvironment["CAREER_UI_TEST_ID"] = fixtureID
         if connectedReview { app.launchEnvironment["CAREER_UI_CURRENT_SEARCH_APPLY"] = "cv-file-verification" }
         if let cvCoverage { app.launchEnvironment["CAREER_UI_CV_COVERAGE"] = cvCoverage }
@@ -1687,9 +1688,10 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         for selectedLanguage in ["en", "ar"] {
             try configure(selectedLanguage)
             let profileTitle = localized("Application profile", "ملف التقديم")
-            var app = try launchIsolatedGuest(cvCoverage: "result-return-redacted")
+            var app = try launchIsolatedGuest(cvCoverage: "result-return-redacted", observeProfileCity: true)
             defer { app.terminate() }
             try openProfile(app, fromHome: true)
+            print("Profile city entry clock uptime=\(ProcessInfo.processInfo.systemUptime) unix=\(Date().timeIntervalSince1970)")
             try enter("application.city", value: "Jeddah", app: app)
             try nav(localized("Save", "حفظ"), app: app)
             try wait("The existing profile field is saved", app: app) { self.modalIsClosed(profileTitle, app: app) }
@@ -2148,7 +2150,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try reveal(metadata, app: app)
         try require(metadata.label.contains("Choose the PDF again"), "Cloud-only saved CV gives a truthful reselect path", app: app)
         captureCV("saved-metadata", app: app)
-        try enter("application.city", value: "Jeddah", app: app)
+        let manualCity = "RIYADH" // Same city as PDF A, with a distinct spelling the editor must preserve.
+        try enter("application.city", value: manualCity, app: app)
         try selectPDF("CV-Reader-Realistic.pdf", app: app)
         let phone = item("application.phone", app: app)
         try reveal(phone, app: app, forward: false)
@@ -2167,7 +2170,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         let keptCity = try profileValue("application.city", app: app, forward: true)
         let countryA = try profileValue("application.country", app: app, forward: true)
         try require(countryA.contains("Saudi"), "PDF A fills the empty country", app: app)
-        try require(keptFirst == "Synthetic" && keptEmail == "synthetic@example.invalid" && keptCity == "Jeddah",
+        try require(keptFirst == "Synthetic" && keptEmail == "synthetic@example.invalid" && keptCity == manualCity,
                     "Existing and manually entered fields are preserved", app: app)
         let linkedInA = try profileValue("application.linkedin", app: app, forward: true)
         try require(linkedInA.hasPrefix("https://www.linkedin.com/in/ada-noor"),
@@ -2186,10 +2189,10 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         let cityB = try profileValue("application.city", app: app, forward: true)
         let countryB = try profileValue("application.country", app: app, forward: true)
         let linkedInB = try profileValue("application.linkedin", app: app, forward: true)
-        try require(nameB == "Synthetic" && cityB == "Jeddah" && emailB == "synthetic@example.invalid",
+        try require(nameB == "Synthetic" && cityB == manualCity && emailB == "synthetic@example.invalid",
                     "PDF B keeps the original and typed profile values", app: app)
         try require(phoneB == editedPhone, "PDF B keeps the manually edited imported phone", app: app)
-        try require(countryB != countryA, "PDF B clears the untouched imported country", app: app)
+        try require(countryB != countryA && countryB.contains("Choose (optional)"), "PDF B clears the untouched imported country", app: app)
         try require(linkedInB.isEmpty || linkedInB == "LinkedIn profile (optional)",
                     "PDF B clears the untouched imported LinkedIn field", app: app)
         captureCV("text-replaced-b", app: app)
@@ -2315,6 +2318,12 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try require(try profileValue("application.city", app: app, forward: true) == "Tabuk",
                     "The manually entered city remains saved", app: app)
         captureCV("legacy-clear-preserved", app: app)
+        try selectPDF("CV-Reader-Realistic.pdf", app: app)
+        let review = item("profile.cvReview.expand", app: app)
+        try reveal(review, app: app)
+        try wait("The reselected PDF finished reading", app: app) { review.exists && review.isEnabled }
+        try reveal(first, app: app, forward: false)
+        try require(nameIsBlank(first), "Reselecting the same PDF keeps the saved name clear", app: app)
     }
 
     func testWrappedExpertisePDFSkillsSurvivePrimarySave() throws {

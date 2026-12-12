@@ -1,6 +1,10 @@
 package com.saleh.careerfinder
 
+import android.Manifest
 import android.graphics.Bitmap
+import android.net.ConnectivityManager
+import android.os.Build
+import android.provider.Settings
 import android.net.Uri
 import android.os.Bundle
 import android.util.Base64
@@ -12,12 +16,39 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.rules.TestRule
+import org.junit.runners.model.Statement
 import java.io.File
 import java.util.UUID
 
 /** Explicitly scoped Preview smoke: local synthetic bytes, real DocumentsUI and a new process. */
 class PreviewPdfPickerSmokeTest {
-    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    private val compose = createAndroidComposeRule<MainActivity>()
+    private val offlineBeforeActivity = TestRule { base, _ ->
+        object : Statement() {
+            override fun evaluate() {
+                check(Build.VERSION.SDK_INT >= 29) { "The offline picker needs the owned modern emulator" }
+                check(Build.HARDWARE in setOf("ranchu", "goldfish")) { "The picker fixture is scoped to an emulator" }
+                val context = instrumentation.targetContext
+                check(context.packageName == "com.saleh.careerfinder.preview")
+                check(Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1)
+                val automation = instrumentation.uiAutomation
+                automation.adoptShellPermissionIdentity(Manifest.permission.ACCESS_NETWORK_STATE)
+                try {
+                    val manager = checkNotNull(context.getSystemService(ConnectivityManager::class.java))
+                    @Suppress("DEPRECATION")
+                    check(manager.activeNetwork == null && manager.allNetworks.isEmpty()) {
+                        "The preview picker requires a disconnected emulator before Activity launch"
+                    }
+                } finally {
+                    automation.dropShellPermissionIdentity()
+                }
+                base.evaluate()
+            }
+        }
+    }
+    @get:Rule val rules: TestRule = RuleChain.outerRule(offlineBeforeActivity).around(compose)
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val inserted = mutableListOf<Uri>()
 
@@ -60,7 +91,7 @@ class PreviewPdfPickerSmokeTest {
     }
 
     private fun openPicker(strings: CareerStrings, model: CareerViewModel, picker: SystemPdfPicker) {
-        action(strings, if (model.state.value.profile.resume == null) "Choose PDF résumé" else "Replace PDF résumé")
+        action(strings, if (model.state.value.profile.resume == null) "Read PDF and find jobs" else "Replace PDF and find jobs")
         picker.waitForDocumentPicker()
     }
 
@@ -84,6 +115,13 @@ class PreviewPdfPickerSmokeTest {
     }
 
     private fun savePrivate(strings: CareerStrings, model: CareerViewModel, name: String, hash: String, bytes: ByteArray) {
+        compose.onNodeWithTag("navigation-jobs").assertIsSelected()
+        val review = hasText(strings("Review filled profile"), substring = false) and hasClickAction()
+        compose.onNodeWithTag("discovery-list").performScrollToNode(review)
+        val reviewButton = compose.onNode(review)
+        assertFullyVisible(reviewButton)
+        reviewButton.assertIsEnabled().performTouchInput { click() }
+        compose.onNodeWithTag("navigation-profile").assertIsSelected()
         action(strings, "Save profile on this phone")
         compose.waitUntil(5_000) { !model.state.value.busy && !model.state.value.profileDirty }
         assertNull(model.state.value.connection)

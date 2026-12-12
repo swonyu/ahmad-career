@@ -52,7 +52,8 @@ CV_CASES = ("testTextPDFAutoFillReplaceCancelAndSavedMetadata",
             *HOME_IMPORT_CASES,
             NESTED_RASTER_CASE,
             "testCVDetailSaveFirstFoldEnglishAndArabic",
-            "testCVDetailSaveAtLargestTextEnglishAndArabic")
+            "testCVDetailSaveAtLargestTextEnglishAndArabic",
+            "testLegacySavedPDFReadsOnOpenOnceAndRespectsUndoAndClear")
 
 
 def selected_cases(args):

@@ -179,6 +179,21 @@ class FocusLifecycleCollectionTests(unittest.TestCase):
             self.assertEqual(module.main(), 0)
         self.assertEqual((self.output / (SCOPE + ".jsonl")).read_bytes(), original)
         self.assertEqual(json.loads((self.output / "manifest.json").read_text())["files"][0]["bytes"], len(original))
+    def test_profile_focus_records_use_only_the_profile_schema(self):
+        value = {"event": "profile_editing_began", "field": "city", "uptime": 12.0,
+                 "flags": dict.fromkeys(module.PROFILE_FOCUS_FLAGS, False)}
+        self.assertEqual(module.validate_log(encoded(value), "focus"), [value])
+        for change in ({"field": "unreviewed"}, {"text": "synthetic value"},
+                       {"flags": {**value["flags"], "occupied": "false"}},
+                       {"flags": {**value["flags"], "rawIdentifier": True}},
+                       {"event": "text_editing_began"}):
+            with self.subTest(change=change), self.assertRaises(module.CollectionFailure):
+                module.validate_log(encoded({**value, **change}), "focus")
+
+        swift = (HERE.parent / "AhmadCareer/CareerAppEnvironment.swift").read_text()
+        events = re.search(r"enum ProfileFocusEvent: String \{(.*?)\n    \}", swift, re.S).group(1)
+        self.assertEqual(set(re.findall(r'= "([a-z_]+)"', events)), module.PROFILE_FOCUS_EVENTS)
+
     def test_swift_focus_allowlists_match_export_schema(self):
         swift = (HERE.parent / "AhmadCareer/CareerAppEnvironment.swift").read_text()
         events = re.search(r"enum OpportunityFocusEvent: String \{(.*?)\n    \}", swift, re.S).group(1)

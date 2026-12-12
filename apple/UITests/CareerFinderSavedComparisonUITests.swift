@@ -136,6 +136,9 @@ class SavedComparisonUITestCase: XCTestCase {
         let started = ProcessInfo.processInfo.systemUptime, deadline = started + timeout
         while ProcessInfo.processInfo.systemUptime < deadline {
             let matched = condition(), finished = ProcessInfo.processInfo.systemUptime
+            if finished > deadline + inFlightGrace {
+                print("Saved-comparison observation finished after its deadline in \(finished - started)s: matched=\(matched), grace=\(inFlightGrace)s: \(message)")
+            }
             // An AX snapshot started within the observation window may finish
             // just after it. Only call sites that opt in accept that result.
             if matched && finished <= deadline + inFlightGrace {

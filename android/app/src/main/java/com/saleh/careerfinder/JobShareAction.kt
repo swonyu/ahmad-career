@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -48,11 +49,13 @@ internal fun JobShareAction(title: String, employer: String, board: String?, url
         onDismissRequest = { preview = false },
         title = { Text(l10n("Share job with a friend")) },
         text = {
-            Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
-                Text(l10n("Review the job details and link below before sharing. Only share public posting links, not personal invitations. Your application record and CV are not included."),
-                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 12.dp))
-                Text(l10n("Job share preview"), style = MaterialTheme.typography.labelMedium)
-                SelectionContainer {
+            SelectionContainer(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
+                Column {
+                    DisableSelection {
+                        Text(l10n("Review the job details and link below before sharing. Only share public posting links, not personal invitations. Your application record and CV are not included."),
+                            style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 12.dp))
+                        Text(l10n("Job share preview"), style = MaterialTheme.typography.labelMedium)
+                    }
                     Text(shareText, modifier = Modifier.fillMaxWidth().testTag("job-share-preview"),
                         style = MaterialTheme.typography.bodyMedium.merge(TextStyle(textDirection = TextDirection.Content)))
                 }

@@ -101,7 +101,8 @@ class ContinuationRegressionTest {
         lateinit var model: CareerViewModel
         val manualTicks = Channel<Unit>(Channel.RENDEZVOUS)
         main {
-            model = CareerViewModel(instrumentation.targetContext.applicationContext as Application, store, service) { manualTicks.receive() }
+            model = CareerViewModel(instrumentation.targetContext.applicationContext as Application, store, service,
+                discoveryService = OfflineDiscoveryService) { manualTicks.receive() }
             owners += ViewModelStore().apply { put("fixture-model", model) }
         }
         await { model.state.value.loaded && !model.state.value.busy }

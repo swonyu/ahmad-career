@@ -242,7 +242,8 @@ data class StorageProblem(val record: String, val writing: Boolean)
 data class PhoneImport(val profile: ProfileDraft, val jobs: List<Opportunity>, val manualApplied: Set<String>,
     val applicationRecords: Map<String, ApplicationRecordBundle> = emptyMap(),
     val opportunityDraft: OpportunityDraft = OpportunityDraft(),
-    val recoveredOpportunityDrafts: List<OpportunityDraft> = emptyList())
+    val recoveredOpportunityDrafts: List<OpportunityDraft> = emptyList(),
+    val cvProfile: CVProfileState = CVProfileState())
 
 data class CareerUiState(
     val loaded: Boolean = false, val connection: Connection? = null, val requiresPairing: Boolean = false,
@@ -281,7 +282,11 @@ data class CareerUiState(
     // Public availability is memory only; no account or profile value enters the private draft.
     val linkedInAvailability: LinkedInAvailability = LinkedInAvailability.Unchecked,
     val linkedInForegroundRevision: Long = 0,
-    val linkedInAutoCheckSuppressed: Boolean = false
+    val linkedInAutoCheckSuppressed: Boolean = false,
+    val cvProfile: CVProfileState = CVProfileState(),
+    // Results and navigation are transient; only the screened source-bound projection is saved.
+    val cvSearch: CVSearchState = CVSearchState(),
+    val cvImportEvent: String? = null
 ) {
     val profileConflict: ProfileDraft? get() = serverProfile?.takeIf { profileDirty && it.revision != profile.revision }
     val privateScope: String get() = connection?.let { "workspace-" + BoundaryPolicy.workspaceKey(it.origin, it.workspaceId) } ?: "workspace-unpaired"

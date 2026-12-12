@@ -13,9 +13,10 @@ internal object NativeHttpTransport {
     private val allowed = setOf(
         "GET /api/apply/status", "GET /api/apply/workspace", "GET /api/apply/receipts",
         "PUT /api/apply/profile", "POST /api/apply/jobs", "POST /api/apply/prepare",
-        "GET /api/discovery/sources", "GET /api/discovery/search")
+        "GET /api/discovery/sources", "GET /api/discovery/search", "GET /api/discovery/saudi-cv")
 
-    val discoveryOrigin: String get() = binding?.origin ?: ServicePages.DEFAULT_ORIGIN
+    val discoveryOrigin: String get() = binding?.origin
+        ?: error("The owned discovery fixture is not bound.")
 
     /** The opt-in participant installs one private, source-bound fixture lease per process. */
     @Synchronized fun install(origin: String, testID: String, workspaceID: String,
@@ -43,8 +44,15 @@ internal object NativeHttpTransport {
             "The native journey request left its owned HTTPS origin."
         }
         require(connection.requestMethod + " " + uri.path in allowed &&
-            (uri.rawQuery == null || uri.path == "/api/discovery/search")) {
+            (uri.rawQuery == null || uri.path in setOf("/api/discovery/search", "/api/discovery/saudi-cv"))) {
             "This operation is outside the native journey."
+        }
+        if (uri.path == "/api/discovery/saudi-cv" && uri.rawQuery != null) {
+            val titles = uri.rawQuery.split('&').map { pair ->
+                require(pair.startsWith("title=")) { "Only reviewed job titles may enter CV discovery." }
+                java.net.URLDecoder.decode(pair.removePrefix("title="), "UTF-8")
+            }
+            require(titles.size <= 6 && titles.distinct() == titles && titles.all { it in CVTextProfileReader.reviewedTitles })
         }
         val authorization = connection.getRequestProperty("Authorization")
         if (uri.path.startsWith("/api/apply/")) {

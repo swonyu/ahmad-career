@@ -48,6 +48,12 @@ FOCUS_NORMAL_EVENTS = {
 }
 FOCUS_EVENT_FLAGS = {event: FOCUS_NORMAL_FLAGS for event in FOCUS_NORMAL_EVENTS}
 FOCUS_EVENT_FLAGS["capacity_reached"] = {"capacityReached"}
+PROFILE_FOCUS_EVENTS = {
+    "profile_city_row_appeared", "profile_city_row_disappeared", "profile_focus_changed",
+    "profile_occupied_changed", "profile_editing_began", "profile_editing_ended",
+    "profile_keyboard_will_show", "profile_keyboard_did_show", "profile_keyboard_will_hide", "profile_keyboard_did_hide",
+}
+PROFILE_FOCUS_FLAGS = {"occupied", "sceneActive", "nativeCity", "nativeHasIdentifier", "nativeFirstResponder"}
 BOUNDARY = "Original diagnostic bytes only. Missing callbacks may reflect logging failure or capacity; these logs do not establish UI, timing, visual, or release acceptance."
 
 class CollectionFailure(Exception):
@@ -65,7 +71,7 @@ def trace_schema(kind):
     if kind == "browser":
         return LOG_NAME, EVENT_FLAGS
     if kind == "focus":
-        return FOCUS_LOG_NAME, FOCUS_EVENT_FLAGS
+        return FOCUS_LOG_NAME, {**FOCUS_EVENT_FLAGS, **dict.fromkeys(PROFILE_FOCUS_EVENTS, PROFILE_FOCUS_FLAGS)}
     raise CollectionFailure("unknown_trace_kind")
 
 def validate_log(data, kind="browser"):
@@ -86,8 +92,10 @@ def validate_log(data, kind="browser"):
         event, uptime, flags = record["event"], record["uptime"], record["flags"]
         if not isinstance(event, str) or event not in event_flags:
             raise CollectionFailure("unknown_event")
-        if kind == "focus" and (not isinstance(record["field"], str) or record["field"] not in FOCUS_FIELDS):
-            raise CollectionFailure("unknown_field")
+        if kind == "focus":
+            fields = {"none", "city", "other"} if event in PROFILE_FOCUS_EVENTS else FOCUS_FIELDS
+            if not isinstance(record["field"], str) or record["field"] not in fields:
+                raise CollectionFailure("unknown_field")
         try:
             valid_uptime = type(uptime) in (int, float) and math.isfinite(uptime) and uptime >= 0
         except OverflowError:

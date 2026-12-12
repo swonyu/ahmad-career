@@ -38,6 +38,43 @@ class NativeDocumentJourneyTest {
     private lateinit var model: CareerViewModel
     private var step = "start"
 
+    /** Standalone wire smoke with a fresh first-phase lease. It claims no historical checkpoint. */
+    @Test fun scopedCVFeedUsesOwnedHttps() = guarded("first") {
+        ready()
+        assertNull(model.state.value.profile.resume)
+        ui.tab("profile")
+        val uri = runtime.provisionDocument("CV-A.pdf")
+        try {
+            ui.click(ui.button("Read PDF and find jobs"), "profile-list")
+            ui.waitForDocumentPicker()
+            ui.selectDocument("CV-A.pdf")
+            ui.waitStrict("The roleless fixture should automatically receive the owned licensed listing") {
+                val state = model.state.value
+                !state.busy && state.profile.resume?.sha256 == NativeJourneyRuntime.PDF_SHA &&
+                    state.cvProfile.queryTitles.isEmpty() && state.cvSearch.jobs.singleOrNull()?.title == "Fixture broad Saudi role" &&
+                    !state.cvSearch.loading && state.cvSearch.error == null
+            }
+            ui.wholeText("discovery-list", hasText("Fixture broad Saudi role", substring = false), "cv-wire-broad")
+            // The pinned picker fixture is roleless. Exercise a separate actual client call for encoded title transport.
+            val job = kotlinx.coroutines.runBlocking {
+                checkNotNull(PublicDiscoveryService.saudiCV(listOf("مهندس برمجيات"))).jobs.single()
+            }
+            assertEquals("مهندس برمجيات", job.title)
+            assertEquals("headcount:sa", job.sourceId)
+            assertEquals("Headcount Labs", job.sourceName)
+            assertEquals("SA", job.country)
+            assertEquals("", job.company)
+            assertEquals("", job.summary)
+            assertFalse(job.autoApplySupported)
+            assertEquals("https://careers.example.org/jobs/cv-91", job.url)
+            assertTrue(model.state.value.profileDirty)
+            assertEquals(0, model.state.value.profile.revision)
+            assertTrue(model.state.value.jobs.isEmpty())
+        } finally {
+            assertEquals(1, runtime.context.contentResolver.delete(uri, null, null))
+        }
+    }
+
     @Test fun nativeDocumentJourneyFirstProcess_usesActualPickerAndPersistsPreparedA() = guarded("first") {
         step("blank") {
             ready()

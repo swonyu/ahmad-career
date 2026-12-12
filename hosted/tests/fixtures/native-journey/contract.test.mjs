@@ -84,6 +84,34 @@ test('initial fixture cannot pre-seed a contact, PDF, saved job, prepared review
     rejected(() => assertBlankWorkspace(value), 'fixture_initial_workspace_not_blank');
   }
 });
+test('CV fixture admits only reviewed title queries and a credential-free two-page GET', () => {
+  const route = '/api/discovery/saudi-cv';
+  const origin = 'https://fixture.invalid';
+  const h = {'x-career-saudi-cv-pages':'2'};
+  for (const suffix of ['', '?title=Software+Engineer', '?title=' + encodeURIComponent('مهندس برمجيات'),
+    '?title=Software+Engineer&title=' + encodeURIComponent('مهندس برمجيات')]) {
+    assert.equal(nativeRoute(route + suffix, 'GET').maximumBodyBytes, 0);
+  }
+  for (const suffix of ['?', '?title=', '?title=Software+Engineer&title=Software+Engineer',
+    '?title=Software+Engineer&', '?q=Engineer', '?title=Software+Engineer&name=Someone',
+    '?title=Ada+Example', '?title=Software+Engineer+Ada']) {
+    rejected(() => nativeRoute(route + suffix, 'GET'), 'fixture_route_denied');
+  }
+  rejected(() => nativeRoute(route, 'POST'), 'fixture_route_denied');
+  const forwarded = nativeHeaders({...h,cookie:''}, origin, route);
+  assert.equal(forwarded.get('x-career-saudi-cv-pages'), '2');
+  assert.equal(forwarded.has('authorization') || forwarded.has('cookie'), false);
+  for (const credentials of [{authorization:''},{authorization:'Bearer fictional'},{cookie:'fixture=x'},
+    {'proxy-authorization':'Basic fictional'},{'x-career-read-version':'2'}]) {
+    rejected(() => nativeHeaders({...h,...credentials}, origin, route), 'fixture_identity_header_denied');
+  }
+  for (const value of [null,'1','2, 2']) {
+    rejected(() => nativeHeaders(value == null ? {} : {'x-career-saudi-cv-pages':value}, origin, route),
+      'fixture_cv_pages_denied');
+  }
+  rejected(() => nativeHeaders(h, origin, '/api/discovery/search'), 'fixture_identity_header_denied');
+});
+
 const proof = () => ({providerPostAttempts: 0, forbiddenDispatchAttempts: 0, outboundAttempts: 0,
   plans: [{approvalGeneration: 0, approvedAt: null, lastApprovedAt: null, stopped: 0}],
   attempts: [{state: 'ready', mode: 'test', dispatchCount: 0, approvalGeneration: 0,

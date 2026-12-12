@@ -290,6 +290,24 @@ enum CVProfileReader {
     }
     #endif
 
+    static func performTextRecognition(_ request: VNRecognizeTextRequest, with handler: VNImageRequestHandler) throws {
+        try Task.checkCancellation()
+        do {
+            try handler.perform([request])
+        } catch {
+            try Task.checkCancellation()
+            guard #available(iOS 17, macOS 14, *),
+                  let stages = try? request.supportedComputeStageDevices, !stages.isEmpty else { throw error }
+            for (stage, devices) in stages {
+                guard let cpu = devices.first(where: { if case .cpu = $0 { return true }; return false }) else { throw error }
+                request.setComputeDevice(cpu, for: stage)
+            }
+            try Task.checkCancellation()
+            try handler.perform([request])
+        }
+        try Task.checkCancellation()
+    }
+
     static func photoText(_ bytes: Data) -> (text: String, isPartial: Bool)? {
         guard !bytes.isEmpty else { return nil }
         let probe = VNRecognizeTextRequest()
@@ -304,7 +322,7 @@ enum CVProfileReader {
             if !languages.isEmpty { request.recognitionLanguages = languages }
             request.automaticallyDetectsLanguage = languages.count > 1
             do {
-                try VNImageRequestHandler(cgImage: image).perform([request])
+                try performTextRecognition(request, with: VNImageRequestHandler(cgImage: image))
                 return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
             } catch { return nil }
         }
@@ -395,7 +413,7 @@ enum CVProfileReader {
                     ? languages.filter { $0.hasPrefix("ar") } : languages
                 request.automaticallyDetectsLanguage = !corruptArabicLayer && languages.count > 1
                 do {
-                    try VNImageRequestHandler(cgImage: image).perform([request])
+                    try performTextRecognition(request, with: VNImageRequestHandler(cgImage: image))
                     let textKey = comparisonKey(trustedText)
                     var seen: Set<String> = []
                     let novel = (request.results ?? []).compactMap { observation -> String? in
@@ -419,6 +437,7 @@ enum CVProfileReader {
                     if !ocr.value.isEmpty { pageLines.append(ocr.value); scanned = true }
                     if textLetters < 20 { scanned = true }
                 } catch {
+                    if Task.isCancelled { limitations.insert(.cancelled); break }
                     limitations.insert(.ocrFailed)
                     if ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" {
                         let failure = error as NSError
@@ -689,78 +708,7 @@ private final class CVWordTextReader: NSObject, XMLParserDelegate {
 #endif
 
 struct CVProfileSuggestions {
-    enum Field: String, CaseIterable, Hashable {
-        case firstName, lastName, email, phone, city, country, headline, skills, website, linkedin
-        case targetRoles, targetCountries, experienceLevel, workModes
-        var label: String {
-            switch self {
-            case .firstName: return "First or single name"
-            case .lastName: return "Last name (optional)"
-            case .email: return "Email"
-            case .phone: return "Phone (optional)"
-            case .city: return "City (optional)"
-            case .country: return "Country or region"
-            case .headline: return "Professional headline (optional)"
-            case .skills: return "Skills, separated by commas"
-            case .website: return "Portfolio HTTPS link (optional)"
-            case .linkedin: return "LinkedIn profile (optional)"
-            case .targetRoles: return "Target roles, separated by commas"
-            case .targetCountries: return "Target country codes (optional)"
-            case .experienceLevel: return "Career stage"
-            case .workModes: return "Work preferences"
-            }
-        }
-        func current(in profile: PhoneApplicationProfile) -> String {
-            switch self {
-            case .firstName: return profile.firstName
-            case .lastName: return profile.lastName
-            case .email: return profile.email
-            case .phone: return profile.phone
-            case .city: return profile.city
-            case .country: return profile.country
-            case .headline: return profile.headline
-            case .skills: return profile.skills
-            case .website: return profile.website
-            case .linkedin: return profile.linkedin
-            case .targetRoles: return profile.targetRoles
-            case .targetCountries: return profile.targetCountries
-            case .experienceLevel: return profile.experienceLevel
-            case .workModes:
-                return [profile.onsite ? "on-site" : nil, profile.hybrid ? "hybrid" : nil,
-                        profile.remote ? "remote" : nil].compactMap { $0 }.joined(separator: ", ")
-            }
-        }
-        func canFill(in profile: PhoneApplicationProfile, allowDefaultPreferences: Bool) -> Bool {
-            switch self {
-            case .experienceLevel: return allowDefaultPreferences && profile.experienceLevel == "any"
-            case .workModes: return allowDefaultPreferences && profile.onsite && profile.hybrid && profile.remote
-            default: return current(in: profile).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            }
-        }
-
-        func assign(_ value: String, to profile: inout PhoneApplicationProfile) {
-            switch self {
-            case .firstName: profile.firstName = value
-            case .lastName: profile.lastName = value
-            case .email: profile.email = value
-            case .phone: profile.phone = value
-            case .city: profile.city = value
-            case .country: profile.country = value
-            case .headline: profile.headline = value
-            case .skills: profile.skills = value
-            case .website: profile.website = value
-            case .linkedin: profile.linkedin = value
-            case .targetRoles: profile.targetRoles = value
-            case .targetCountries: profile.targetCountries = value
-            case .experienceLevel: profile.experienceLevel = value
-            case .workModes:
-                let modes = Set(MobileApplicationPolicy.profileListItems(value))
-                profile.onsite = modes.contains("on-site")
-                profile.hybrid = modes.contains("hybrid")
-                profile.remote = modes.contains("remote")
-            }
-        }
-    }
+    typealias Field = CVProfileField
 
     let fingerprint: String
     let values: [Field: String]
@@ -911,26 +859,62 @@ struct CVProfileSuggestions {
         let locationHeader = openingHeader.compactMap { index, line in roleLine == index || wrappedHeadlineLine == index ? nil : line }
         let headerLocationSegments = Self.contactSegments(locationHeader)
         let locationContact = headerLocationSegments + laterContact
-        let locationValues = Self.labeledValues(locationContact, labels: ["Location", "الموقع"])
+        let locationLabels = Self.labeledValues(locationContact, labels: ["Location", "الموقع"])
+        let locationValues = locationLabels
             + Array(locationHeader.prefix(8)) + Array(headerLocationSegments.prefix(8)) + Array(laterContact.prefix(8))
         let locations = locationValues.compactMap { Self.headerLocation([$0]) }
         let cities = Self.labeledValues(locationContact, labels: ["City", "المدينة"]).filter { city in
             (2...60).contains(city.count) && city.rangeOfCharacter(from: .decimalDigits) == nil
         } + locations.map(\.city)
-        let countries = Self.labeledValues(locationContact, labels: ["Country", "Country of residence", "الدولة", "بلد الإقامة"])
-            .compactMap { Self.countryCodes[$0.lowercased()] } + locations.map(\.country)
+        let countryLabels = Self.labeledValues(locationContact, labels: ["Country", "Country of residence", "الدولة", "بلد الإقامة"])
+        let countries = countryLabels.compactMap { Self.countryCodes[$0.lowercased()] } + locations.map(\.country)
         let conflictingLocation = Set(cities.map { $0.lowercased() }).count > 1 || Set(countries).count > 1
         if !conflictingLocation {
             found[.city] = cities.first
             found[.country] = countries.first
         }
         appleLocationLines = conflictingLocation ? [] : Set(locationHeader + locationContact)
+        // A third-party heading ends the applicant's compact contact rows, even when it has an inline value.
+        let otherContactHeadings: Set<String> = [
+            "reference", "referee", "employer", "employer contact", "former employer", "company",
+            "manager", "supervisor", "recruiter", "recruiter contact", "emergency contact", "contact person",
+            "مرجع", "المرجع", "صاحب العمل", "صاحب العمل السابق", "جهة العمل", "جهة العمل السابقة", "شركة", "الشركة",
+            "مدير", "المدير", "المدير المباشر", "مشرف", "المشرف", "مسؤول التوظيف", "جهة اتصال صاحب العمل",
+            "جهة اتصال مسؤول التوظيف", "جهة اتصال الطوارئ", "جهة اتصال للطوارئ", "جهة الاتصال في حالات الطوارئ", "شخص الاتصال"
+        ]
+        let roleDashHeadings: Set<String> = ["manager", "supervisor", "مدير", "المدير", "المدير المباشر", "مشرف", "المشرف"]
+        let dashContactHeadings = otherContactHeadings.subtracting(roleDashHeadings)
+        let isApplicantPhoneContact: (String) -> Bool = { line in
+            let label = line.prefix { $0 != ":" && $0 != "：" }
+            if otherContactHeadings.contains(Self.heading(String(label))) { return false }
+            let dashLabel = line.prefix { $0 != "-" && $0 != "–" && $0 != "—" }
+            return !dashContactHeadings.contains(Self.heading(String(dashLabel)))
+        }
+        let compactContactRows = openingHeader.prefix { _, line in isApplicantPhoneContact(line) }
+        let applicantPhoneContact = Array(Self.contactSegments(compactContactRows.map(\.element)).prefix(while: isApplicantPhoneContact))
+            + Array(laterContact.prefix(while: isApplicantPhoneContact))
         let phoneLabels = ["Phone", "Mobile", "Telephone", "Tel", "Contact number", "Contact", "الجوال", "الهاتف", "رقم الهاتف", "رقم التواصل"]
-        let labeledPhones = Set(labeledContact.compactMap { Self.labeled([$0], labels: phoneLabels) }.compactMap(Self.normalizedPhone))
+        let labeledPhones = Set(applicantPhoneContact.compactMap { Self.labeled([$0], labels: phoneLabels) }.compactMap(Self.normalizedPhone))
         if labeledPhones.count == 1 { found[.phone] = labeledPhones.first }
         else if labeledPhones.isEmpty {
-            let saudi = found[.country] == "SA"
-            found[.phone] = Self.unlabeledPhone(in: contactHeader, saudi: saudi)
+            let phoneLocationLabels = Self.labeledValues(applicantPhoneContact, labels: ["Location", "الموقع"])
+            let phoneLocations = (phoneLocationLabels + applicantPhoneContact).compactMap { Self.headerLocation([$0]) }
+            let phoneCities = Self.labeledValues(applicantPhoneContact, labels: ["City", "المدينة"]) + phoneLocations.map(\.city)
+            let knownCities = Set(phoneCities.map { $0.lowercased() })
+            let validLocationLabels = phoneLocationLabels.allSatisfy { value in
+                if let location = Self.headerLocation([value]) { return location.country == "SA" }
+                let countrySeparator = value.rangeOfCharacter(from: CharacterSet(charactersIn: ",،;/")) != nil
+                    || [" - ", " – ", " — "].contains { value.contains($0) }
+                return !countrySeparator && (knownCities.isEmpty || knownCities.contains(value.lowercased()))
+            }
+            let phoneCountryLabels = Self.labeledValues(applicantPhoneContact, labels: ["Country", "Country of residence", "الدولة", "بلد الإقامة"])
+            let phoneCountries = phoneCountryLabels.compactMap { Self.countryCodes[$0.lowercased()] } + phoneLocations.map(\.country)
+            let trustedSaudiPhone = Set(phoneCountries) == Set(["SA"]) && knownCities.count <= 1 && validLocationLabels
+                && phoneCountryLabels.allSatisfy { Self.countryCodes[$0.lowercased()] == "SA" }
+            let mixed = found[.email] == nil ? [] : applicantPhoneContact.compactMap {
+                Self.phoneInEmailPair($0, includeCompactPairs: true, allowLocalCommaPair: trustedSaudiPhone)
+            }
+            found[.phone] = Self.unlabeledPhone(in: applicantPhoneContact + mixed, saudi: trustedSaudiPhone)
         }
         let headline = Self.labeled(header, labels: Self.headlineLabels)
             ?? wrappedHeadlineLine.map { header[$0] }
@@ -969,9 +953,14 @@ struct CVProfileSuggestions {
         let labeledSite = Self.labeled(contactHeader, labels: siteLabels)
             .flatMap { $0.contains("://") ? $0 : "https://" + $0 }
         let laterSite = Self.labeled(laterContact, labels: ["Portfolio", "معرض الأعمال"]).flatMap(Self.candidateContactWebsite)
-        let github = Self.matches(in: headerText, pattern: #"(?i)(?<![A-Z0-9./-])(?:www\.)?github\.com/[A-Z0-9-]+/?(?=\s|$|[·|])"#)
-            .map { "https://" + $0 }
-        let websites = Set((links + github + [labeledSite, laterSite].compactMap { $0 }).filter { !($0.lowercased().contains("linkedin.com")) }
+        let bareGitHub = #"(?:www\.)?github\.com/[A-Z0-9-]+/?"#
+        let github = Self.matches(in: headerText, pattern: #"(?i)(?<![A-Z0-9./-])"# + bareGitHub + #"(?=\s|$|[·|])"#)
+        let peerProfile = #"(?:https://)?(?:"# + bareGitHub + #"|(?:www\.)?linkedin\.com/in/[A-Z0-9%+._~-]+/?)"#
+        let commaGitHub = compactContactRows.flatMap {
+            Self.matches(in: $0.element, pattern: #"(?i)^"# + bareGitHub + #"(?=[,،]\s*"# + peerProfile + #"$)"#)
+        }
+        let githubSites = (github + commaGitHub).map { "https://" + $0 }
+        let websites = Set((links + githubSites + [labeledSite, laterSite].compactMap { $0 }).filter { !($0.lowercased().contains("linkedin.com")) }
             .compactMap { MobileApplicationPolicy.newProfileWebsiteURL($0)?.absoluteString })
         if websites.count == 1 { found[.website] = websites.first }
         values = found
@@ -1090,6 +1079,53 @@ struct CVProfileSuggestions {
         return result
     }
 
+    /// Merge into the application profile only. Search projections derive solely from the selected document.
+    func fillingApplicationProfile(_ profile: PhoneApplicationProfile, identityProfile: PhoneApplicationProfile, explicitReview: Bool = false,
+                                  sameSavedSearchFile: Bool = false) -> PhoneApplicationProfile {
+        var next = profile
+        next.reconcileCVFieldOwnership()
+        let previousSource = next.cvFieldOwnership.sourceSHA256
+        let sameSource = previousSource == fingerprint || (previousSource == nil &&
+            (sameSavedSearchFile || profile.cvAutofillMarker?.hasSuffix(":" + fingerprint) == true))
+        // A completed legacy read cannot distinguish an intentional clear from a field it never supplied.
+        if previousSource == nil && sameSource {
+            for field in Field.allCases where next.cvFieldOwnership.fields[field.rawValue] == nil {
+                if field.canFill(in: profile, allowDefaultPreferences: true) {
+                    next.cvFieldOwnership.fields[field.rawValue] = .legacyBlank
+                }
+            }
+        }
+        // The editor can review a different person's PDF. Keep the preexisting fill-only behavior there.
+        let matchesOriginal = matchesSavedIdentity(in: identityProfile)
+        let replaceOwned = previousSource != nil && !sameSource && matchesOriginal
+        if replaceOwned {
+            let defaults = PhoneApplicationProfile()
+            for field in Field.allCases {
+                if case .imported = next.cvFieldOwnership.fields[field.rawValue] {
+                    field.assign(field.current(in: defaults), to: &next)
+                    next.cvFieldOwnership.fields[field.rawValue] = nil
+                }
+            }
+        }
+        if explicitReview || !sameSource {
+            var available = availableFields(in: next, allowDefaultPreferences: matchesOriginal)
+            let retainedCity = next.city.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !retainedCity.isEmpty, let country = values[.country],
+               retainedCity.caseInsensitiveCompare(values[.city] ?? "") != .orderedSame,
+               profile.country.caseInsensitiveCompare(country) != .orderedSame {
+                available.remove(.country)
+            }
+            for field in available {
+                guard let value = values[field], next.cvFieldOwnership.permitsFill(field, explicitReview: explicitReview) else { continue }
+                field.assign(value, to: &next)
+                let assigned = field.current(in: next)
+                if !assigned.isEmpty { next.cvFieldOwnership.fields[field.rawValue] = .imported(assigned) }
+            }
+        }
+        next.cvFieldOwnership.sourceSHA256 = fingerprint
+        return next
+    }
+
     /// Missing fields are compatible. Matching evidence is required only when both sides name a value.
     func matchesSavedIdentity(in profile: PhoneApplicationProfile) -> Bool {
         for field in [Field.firstName, .lastName, .email] {
@@ -1101,7 +1137,8 @@ struct CVProfileSuggestions {
 
     func fillingFromLinkedInExport(into profile: PhoneApplicationProfile) -> PhoneApplicationProfile? {
         guard matchesSavedIdentity(in: profile) else { return nil }
-        var result = applying(availableFields(in: profile), to: profile)
+        let missing = availableFields(in: profile).filter { profile.cvFieldOwnership.permitsFill($0) }
+        var result = applying(missing, to: profile)
         var existing = Set(profile.linkedInSections.map { Self.heading($0.title) })
         let relevant = sections.prefix { !Self.referenceSectionHeadings.contains(Self.heading($0.title)) }
             .filter { section in
@@ -1499,19 +1536,29 @@ struct CVProfileSuggestions {
                                                      options: .regularExpression) != nil
                 if international || domestic { return whole }
             }
-            return emailAndInternationalPhone(segment)
+            return phoneInEmailPair(segment)
         }
         return Set(plausible.map { $0.filter(\.isNumber) }).count == 1 ? plausible.first : nil
     }
-    private static func emailAndInternationalPhone(_ segment: String) -> String? {
-        let email = #"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}"#
-        let phone = #"\+[0-9٠-٩۰-۹][0-9٠-٩۰-۹ ()-]{6,22}[0-9٠-٩۰-۹]"#
-        let pattern = #"(?i)^(?:(?:e-?mail|البريد(?: الإلكتروني)?)\s*[:：]\s*|✉\s*)?"#
-            + email + #"\s+(?:[☎📞📱]\s*)?("# + phone + #")$"#
-        guard let regex = try? NSRegularExpression(pattern: pattern),
-              let match = regex.firstMatch(in: segment, range: NSRange(segment.startIndex..<segment.endIndex, in: segment)),
-              let range = Range(match.range(at: 1), in: segment) else { return nil }
-        return normalizedPhone(String(segment[range]))
+    private static func phoneInEmailPair(_ segment: String, includeCompactPairs: Bool = false,
+                                         allowLocalCommaPair: Bool = false) -> String? {
+        let localCommaPair = includeCompactPairs && allowLocalCommaPair && (segment.contains(",") || segment.contains("،"))
+        guard segment.contains("@"), localCommaPair || segment.contains("+") else { return nil }
+        let email = #"(?:(?:e-?mail|البريد(?: الإلكتروني)?)\s*[:：]\s*|✉\s*)?[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}"#
+        let plus = localCommaPair ? #"\+?"# : #"\+"#
+        let phone = #"(?:[☎📞📱]\s*|(?:phone|mobile|telephone|tel|contact number|contact|الجوال|الهاتف|رقم الهاتف|رقم التواصل)\s*[:：]\s*)?("#
+            + plus + #"[0-9٠-٩۰-۹][0-9٠-٩۰-۹ ()-]{6,22}[0-9٠-٩۰-۹])"#
+        let separator = includeCompactPairs ? #"(?:\s*[,،]\s*|\s+)"# : #"\s+"#
+        let emailFirst = email + separator + phone
+        let pairs = includeCompactPairs ? [emailFirst, phone + separator + email] : [emailFirst]
+        for pair in pairs {
+            guard let regex = try? NSRegularExpression(pattern: "(?i)^" + pair + "$"),
+                  let match = regex.firstMatch(in: segment, range: NSRange(segment.startIndex..<segment.endIndex, in: segment)),
+                  let range = Range(match.range(at: 1), in: segment),
+                  let number = normalizedPhone(String(segment[range])), number.filter(\.isNumber).count >= 8 else { continue }
+            return number
+        }
+        return nil
     }
     // Whole titles avoid turning a surname such as Trainer or a mention of legal counsel into a role.
     private static let completeOccupationTitles = [

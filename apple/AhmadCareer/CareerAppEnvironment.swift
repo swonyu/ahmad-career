@@ -189,22 +189,49 @@ enum CareerAppEnvironment {
         case busy, sceneActive, hasNativeField, nativeIsFirstResponder, nativeHasWindow
         case nativeEnabled, nativeUserInteractionEnabled, nativeIdentifierKnown, capacityReached
     }
-    private static var opportunityFocusLoggingStopped = false
+    enum ProfileFocusEvent: String {
+        case rowAppeared = "profile_city_row_appeared"
+        case rowDisappeared = "profile_city_row_disappeared"
+        case bindingChanged = "profile_focus_changed"
+        case occupiedChanged = "profile_occupied_changed"
+        case editingBegan = "profile_editing_began"
+        case editingEnded = "profile_editing_ended"
+        case keyboardWillShow = "profile_keyboard_will_show"
+        case keyboardDidShow = "profile_keyboard_did_show"
+        case keyboardWillHide = "profile_keyboard_will_hide"
+        case keyboardDidHide = "profile_keyboard_did_hide"
+    }
+    static let observesProfileFocus = isUIAcceptance && ProcessInfo.processInfo.arguments.contains("-career-observe-profile-city")
+
+    static func recordProfileFocus(_ event: ProfileFocusEvent, binding: String?, occupied: Bool,
+                                   sceneActive: Bool, nativeCity: Bool = false,
+                                   nativeHasIdentifier: Bool = false, nativeFirstResponder: Bool = false) {
+        guard observesProfileFocus else { return }
+        let field = binding.map { $0 == "city" ? "city" : "other" } ?? "none"
+        appendFocusRecord(event.rawValue, field: field, flags: [
+            "occupied": occupied, "sceneActive": sceneActive, "nativeCity": nativeCity,
+            "nativeHasIdentifier": nativeHasIdentifier, "nativeFirstResponder": nativeFirstResponder
+        ])
+    }
+    private static var focusLoggingStopped = false
 
     /// Passive, bounded observations for the existing UUID-scoped offline UI
     /// fixture only. No text/value, notification userInfo or raw identifier is
     /// serialized. Diagnostics failure never changes focus or an editor action.
     static func recordOpportunityFocus(_ event: OpportunityFocusEvent, field: OpportunityFocusField,
                                        flags: [OpportunityFocusFlag: Bool]) {
-        guard !opportunityFocusLoggingStopped, let root = acceptanceRoot else { return }
+        appendFocusRecord(event.rawValue, field: field.rawValue,
+                          flags: Dictionary(uniqueKeysWithValues: flags.map { ($0.key.rawValue, $0.value) }))
+    }
+
+    private static func appendFocusRecord(_ event: String, field: String, flags: [String: Bool]) {
+        guard !focusLoggingStopped, let root = acceptanceRoot else { return }
         let observedAt = ProcessInfo.processInfo.systemUptime
-        guard observedAt.isFinite, observedAt >= 0 else { opportunityFocusLoggingStopped = true; return }
+        guard observedAt.isFinite, observedAt >= 0 else { focusLoggingStopped = true; return }
         let maximumBytes: UInt64 = 64 * 1024
-        func encoded(_ event: OpportunityFocusEvent, field: OpportunityFocusField,
-                     flags: [OpportunityFocusFlag: Bool]) throws -> Data {
-            let state = Dictionary(uniqueKeysWithValues: flags.map { ($0.key.rawValue, $0.value) })
+        func encoded(_ event: String, field: String, flags: [String: Bool]) throws -> Data {
             var bytes = try JSONSerialization.data(withJSONObject: [
-                "event": event.rawValue, "field": field.rawValue, "uptime": observedAt, "flags": state
+                "event": event, "field": field, "uptime": observedAt, "flags": flags
             ], options: [.sortedKeys])
             bytes.append(0x0A)
             return bytes
@@ -215,27 +242,27 @@ enum CareerAppEnvironment {
             try manager.createDirectory(at: root, withIntermediateDirectories: true)
             if !manager.fileExists(atPath: file.path) {
                 guard manager.createFile(atPath: file.path, contents: Data(), attributes: [.posixPermissions: 0o600]) else {
-                    opportunityFocusLoggingStopped = true; return
+                    focusLoggingStopped = true; return
                 }
             }
             let attributes = try manager.attributesOfItem(atPath: file.path)
             guard let kind = attributes[.type] as? FileAttributeType, kind == .typeRegular else {
-                opportunityFocusLoggingStopped = true; return
+                focusLoggingStopped = true; return
             }
             let handle = try FileHandle(forWritingTo: file)
             defer { try? handle.close() }
             let size = try handle.seekToEnd()
-            guard size <= maximumBytes else { opportunityFocusLoggingStopped = true; return }
+            guard size <= maximumBytes else { focusLoggingStopped = true; return }
             let bytes = try encoded(event, field: field, flags: flags)
             if size + UInt64(bytes.count) > maximumBytes - 512 {
-                let marker = try encoded(.capacityReached, field: .none, flags: [.capacityReached: true])
+                let marker = try encoded("capacity_reached", field: "none", flags: ["capacityReached": true])
                 if size + UInt64(marker.count) <= maximumBytes { try handle.write(contentsOf: marker) }
-                opportunityFocusLoggingStopped = true
+                focusLoggingStopped = true
                 return
             }
             try handle.write(contentsOf: bytes)
         } catch {
-            opportunityFocusLoggingStopped = true
+            focusLoggingStopped = true
         }
     }
     #endif

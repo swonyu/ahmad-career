@@ -3,7 +3,9 @@ package com.saleh.careerfinder
 import android.app.Instrumentation
 import android.content.Intent
 import android.os.SystemClock
+import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -127,6 +129,55 @@ class NavigationPhoneAcceptanceTest {
         compose.waitUntil(5_000) { !model.state.value.busy }
     }
 
+    @Test fun selectingTheCurrentExperienceChipRecordsTheManualChoice() {
+        compose.onNodeWithTag("navigation-profile").revealNavigationTab().performClick()
+        val list = compose.onNodeWithTag("profile-list")
+        list.performScrollToNode(hasText(strings("Add experience and preferences")))
+        compose.onNodeWithText(strings("Add experience and preferences")).performClick()
+        val any = hasContentDescription(strings.format("Experience level: {0}", listOf(strings("Any"))))
+        list.performScrollToNode(any)
+        compose.onNode(any).performScrollTo().assertIsSelected().performTouchInput { click() }
+        compose.runOnIdle {
+            assertEquals("any", model.state.value.profile.experienceLevel)
+            assertTrue("A same-value tap is an explicit choice", "experienceLevel" in model.state.value.cvProfile.manualFields)
+        }
+        capture("manual-any-experience-choice")
+    }
+
+    @Test fun typingTheFirstContactAndClearingItKeepsProfileFieldFocus() {
+        compose.onNodeWithTag("navigation-profile").revealNavigationTab().performClick()
+        val list = compose.onNodeWithTag("profile-list")
+        list.performScrollToNode(hasText(strings("Add experience and preferences")))
+        compose.onNodeWithText(strings("Add experience and preferences")).performClick()
+        val phone = hasText(strings("Phone (optional)")) and hasSetTextAction()
+        list.performScrollToNode(phone)
+        val phoneField = compose.onNode(phone)
+        phoneField.performClick().assertIsFocused()
+        // The first character inserts the reusable-contact card above this row.
+        phoneField.performTextInput("+")
+        compose.waitForIdle()
+        phoneField.assertIsFocused()
+        phoneField.performTextInput("966500000999")
+        compose.runOnIdle { assertEquals("+966500000999", model.state.value.profile.phone) }
+        phoneField.performTextClearance()
+        compose.waitForIdle()
+        phoneField.assertIsFocused()
+
+        val city = hasText(strings("City (optional)")) and hasSetTextAction()
+        list.performScrollToNode(city)
+        val cityField = compose.onNode(city)
+        cityField.performClick().performTextInput("J")
+        compose.waitForIdle()
+        cityField.assertIsFocused()
+        cityField.performTextInput("eddah")
+        compose.runOnIdle {
+            assertEquals("Jeddah", model.state.value.profile.city)
+            assertEquals("", model.state.value.profile.phone)
+            assertTrue(service.routes.isEmpty())
+            assertTrue(service.pairs.isEmpty())
+        }
+    }
+
     @Test fun privateRecord_datesNotesAndFollowUp_areUsableAtLargeText_withoutCreatingAReceipt() {
         val job = addJob(); openRecord(job); stage("Applied")
         compose.runOnIdle { model.editApplicationRecordDraft({ it.copy(appliedDate = "2024-02-29", followUpDate = "2000-01-01") }) }
@@ -174,7 +225,11 @@ class NavigationPhoneAcceptanceTest {
         assertTrue(model.state.value.receipts.isEmpty()); assertTrue(service.routes.isEmpty())
     }
 
-    @Test fun savedPublicJob_sharePreviewOpensSystemChooser_andCancelKeepsPrivateDetails() {
+    @Test fun savedPublicJob_sharePreviewOpensSystemChooser_andCancelKeepsPrivateDetails() = sharePublicJob(false)
+
+    @Test fun keyboardSharePreviewKeepsWarningAndPublicTextReachable() = sharePublicJob(true)
+
+    private fun sharePublicJob(hardwareKeyboard: Boolean) {
         val posting = page.jobs.first()
         compose.runOnIdle { model.addDiscoveredOpportunity(posting) {} }
         compose.waitUntil(5_000) { !model.state.value.busy && model.state.value.jobs.size == 1 }
@@ -191,16 +246,37 @@ class NavigationPhoneAcceptanceTest {
         val storedBeforeShare = store.records.getValue("workspace-unpaired")
 
         compose.onNodeWithTag("jobs-list").performScrollToNode(hasTestTag("job-share-open"))
-        compose.onNodeWithTag("job-share-open").performClick()
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        if (hardwareKeyboard) {
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+            compose.onNodeWithTag("jobs-list").performScrollToNode(hasTestTag("job-share-open"))
+            compose.onNodeWithTag("job-share-open").performClick()
+        } else {
+            // A real touchscreen event sets the system input mode; View.performClick does not.
+            val center = compose.onNodeWithTag("job-share-open").fetchSemanticsNode().boundsInWindow.center
+            val down = SystemClock.uptimeMillis()
+            for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, center.x, center.y, 0)
+                    .apply { source = InputDevice.SOURCE_TOUCHSCREEN }
+                try { instrumentation.sendPointerSync(event) } finally { event.recycle() }
+            }
+        }
+        compose.runOnIdle {
+            assertEquals("The share preview must retain the requested input mode", !hardwareKeyboard,
+                compose.activity.window.decorView.isInTouchMode)
+        }
         val expected = BoundaryPolicy.jobShareText(job.title, job.company, job.sourceName, job.url)
         compose.onNodeWithTag("job-share-preview").assertTextEquals(expected)
         assertEquals(listOf(job.title, job.company, posting.sourceName, job.url), expected.lines())
         assertFalse(expected.contains(privateNote))
         assertFalse(expected.contains(privateCv))
         compose.onNodeWithText(strings("Review the job details and link below before sharing. Only share public posting links, not personal invitations. Your application record and CV are not included.")).assertIsDisplayed()
-        capture("saved-job-share-preview")
+        if (hardwareKeyboard) {
+            capture("saved-job-share-preview-keyboard")
+        } else {
+            capture("saved-job-share-preview")
+        }
 
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
         val ownPackage = instrumentation.targetContext.packageName
         val chooserMonitor = object : Instrumentation.ActivityMonitor() {
             @Volatile var startedChooser: Intent? = null
@@ -406,9 +482,18 @@ class NavigationPhoneAcceptanceTest {
         assertTrue(model.discovery.state.value.jobs.isEmpty())
         assertEquals(snapshot.toString(), store.read("search-unpaired")?.toString())
         val list = compose.onNodeWithTag("discovery-list")
+        val cvHeading = hasText(strings("Find jobs from your CV"))
+        list.performScrollToNode(cvHeading)
+        compose.onNode(cvHeading).assertIsDisplayed()
+        val readPDF = hasText(strings("Read PDF and find jobs")) and hasClickAction()
+        list.performScrollToNode(readPDF)
+        assertFullyVisible(compose.onNode(readPDF).assertIsEnabled())
+        compose.onNodeWithTag("discovery.sourceScope").assertTextEquals(
+            strings("Matching reads the CV on this phone and sends job-title search terms through Career Finder to Headcount Labs."))
         val scope = hasText(strings("In-app employer-board search is unavailable while source display rights are reviewed."))
         list.performScrollToNode(scope)
         compose.onNode(scope).assertIsDisplayed()
+        compose.onNodeWithText(strings("CV matching is available only in the iPhone app. You can still save a job link yourself.")).assertDoesNotExist()
         compose.onNodeWithText(strings("Previous results")).assertDoesNotExist()
         compose.onNodeWithText(strings("Search again")).assertDoesNotExist()
         for (posting in page.jobs) compose.onNodeWithText(posting.title).assertDoesNotExist()

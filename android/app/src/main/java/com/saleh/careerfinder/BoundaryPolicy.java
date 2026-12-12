@@ -104,6 +104,8 @@ public final class BoundaryPolicy {
 
     /** Only the public posting fields may cross the Android share sheet boundary. */
     public static String jobShareText(String title, String employer, String board, String link) {
+        if ("Headcount Labs".equals(board))
+            return "Headcount Labs (https://headcountlabs.com), ODbL 1.0\n" + shareableJobURL(link);
         String role = shareLine(title), company = shareLine(employer), source = shareLine(board);
         if (role.isEmpty() || company.isEmpty()) throw new IllegalArgumentException("A public job title and employer are required.");
         return role + "\n" + company + (source.isEmpty() ? "" : "\n" + source) + "\n" + shareableJobURL(link);

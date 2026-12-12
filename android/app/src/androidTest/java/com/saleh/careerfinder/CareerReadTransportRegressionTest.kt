@@ -400,7 +400,8 @@ class CareerReadTransportRegressionTest {
             }
             lateinit var model: CareerViewModel
             instrumentation.runOnMainSync {
-                model = CareerViewModel(context.applicationContext as android.app.Application, vault, service)
+                model = CareerViewModel(context.applicationContext as android.app.Application, vault, service,
+                    discoveryService = OfflineDiscoveryService)
                 owner.put("pressure-fixture", model)
             }
             val readyBy = System.nanoTime() + 5_000_000_000
