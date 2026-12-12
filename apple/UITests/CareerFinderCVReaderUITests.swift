@@ -2150,7 +2150,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try reveal(metadata, app: app)
         try require(metadata.label.contains("Choose the PDF again"), "Cloud-only saved CV gives a truthful reselect path", app: app)
         captureCV("saved-metadata", app: app)
-        try enter("application.city", value: "Jeddah", app: app)
+        let manualCity = "RIYADH" // Same city as PDF A, with a distinct spelling the editor must preserve.
+        try enter("application.city", value: manualCity, app: app)
         try selectPDF("CV-Reader-Realistic.pdf", app: app)
         let phone = item("application.phone", app: app)
         try reveal(phone, app: app, forward: false)
@@ -2169,7 +2170,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         let keptCity = try profileValue("application.city", app: app, forward: true)
         let countryA = try profileValue("application.country", app: app, forward: true)
         try require(countryA.contains("Saudi"), "PDF A fills the empty country", app: app)
-        try require(keptFirst == "Synthetic" && keptEmail == "synthetic@example.invalid" && keptCity == "Jeddah",
+        try require(keptFirst == "Synthetic" && keptEmail == "synthetic@example.invalid" && keptCity == manualCity,
                     "Existing and manually entered fields are preserved", app: app)
         let linkedInA = try profileValue("application.linkedin", app: app, forward: true)
         try require(linkedInA.hasPrefix("https://www.linkedin.com/in/ada-noor"),
@@ -2188,10 +2189,10 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         let cityB = try profileValue("application.city", app: app, forward: true)
         let countryB = try profileValue("application.country", app: app, forward: true)
         let linkedInB = try profileValue("application.linkedin", app: app, forward: true)
-        try require(nameB == "Synthetic" && cityB == "Jeddah" && emailB == "synthetic@example.invalid",
+        try require(nameB == "Synthetic" && cityB == manualCity && emailB == "synthetic@example.invalid",
                     "PDF B keeps the original and typed profile values", app: app)
         try require(phoneB == editedPhone, "PDF B keeps the manually edited imported phone", app: app)
-        try require(countryB != countryA, "PDF B clears the untouched imported country", app: app)
+        try require(countryB != countryA && countryB.contains("Choose (optional)"), "PDF B clears the untouched imported country", app: app)
         try require(linkedInB.isEmpty || linkedInB == "LinkedIn profile (optional)",
                     "PDF B clears the untouched imported LinkedIn field", app: app)
         captureCV("text-replaced-b", app: app)
