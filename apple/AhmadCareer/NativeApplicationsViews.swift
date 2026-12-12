@@ -909,6 +909,10 @@ struct NativeApplicationProfileEditor: View {
                             NativeLabeledInput(l10n("City (optional)"), fieldID: "application.city") {
                                 TextField(l10n("City (optional)"), text: $draft.city).textContentType(.addressCity)
                                     .focused($focusedField, equals: "city").accessibilityIdentifier("application.city")
+                                    #if DEBUG
+                                    .onAppear { recordProfileFocus(.rowAppeared) }
+                                    .onDisappear { recordProfileFocus(.rowDisappeared) }
+                                    #endif
                             }
                             Picker(l10n("Country or region"), selection: $draft.country) {
                                 Text(l10n("Choose (optional)")).tag("")
@@ -1280,6 +1284,9 @@ struct NativeApplicationProfileEditor: View {
         }
         .environment(\.layoutDirection, layoutDirection)
         .tint(ApplyDesign.accent).interactiveDismissDisabled(occupied || changed)
+        #if DEBUG
+        .modifier(ProfileCityFocusObservation(binding: focusedField, occupied: occupied, record: recordProfileFocus))
+        #endif
         .onAppear {
             model.profileEditing = true
             startSavedCVReadIfNeeded()
@@ -1555,6 +1562,15 @@ struct NativeApplicationProfileEditor: View {
         savedCVReadRequested = false
         startSavedCVReadIfNeeded()
     }
+    #if DEBUG
+    private func recordProfileFocus(_ event: CareerAppEnvironment.ProfileFocusEvent, native: UITextField? = nil) {
+        CareerAppEnvironment.recordProfileFocus(event, binding: focusedField, occupied: occupied,
+            sceneActive: scenePhase == .active, nativeCity: native?.accessibilityIdentifier == "application.city",
+            nativeHasIdentifier: native?.accessibilityIdentifier?.isEmpty == false,
+            nativeFirstResponder: native?.isFirstResponder == true)
+    }
+    #endif
+
     @ViewBuilder private var profileKeyboardActions: some View {
         if let focusedField {
             HStack(spacing: 12) {
@@ -1815,6 +1831,33 @@ struct NativeApplicationProfileEditor: View {
 }
 
 #if DEBUG
+@MainActor
+private struct ProfileCityFocusObservation: ViewModifier {
+    let binding: String?
+    let occupied: Bool
+    let record: (CareerAppEnvironment.ProfileFocusEvent, UITextField?) -> Void
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if CareerAppEnvironment.observesProfileFocus {
+            content
+                .onChange(of: binding) { _ in record(.bindingChanged, nil) }
+                .onChange(of: occupied) { _ in record(.occupiedChanged, nil) }
+                .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) {
+                    if let field = $0.object as? UITextField { record(.editingBegan, field) }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidEndEditingNotification)) {
+                    if let field = $0.object as? UITextField { record(.editingEnded, field) }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in record(.keyboardWillShow, nil) }
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in record(.keyboardDidShow, nil) }
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in record(.keyboardWillHide, nil) }
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in record(.keyboardDidHide, nil) }
+        } else {
+            content
+        }
+    }
+}
+
 /// These subscriptions observe only while this editor is mounted. Native field
 /// identity is classified from its exact allowlisted identifier, never inferred
 /// from the binding or a text value. Separate observations are not atomic.

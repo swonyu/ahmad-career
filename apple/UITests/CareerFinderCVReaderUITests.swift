@@ -29,13 +29,14 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     }
 
     private func launchIsolatedGuest(connectedReview: Bool = false, cvCoverage: String? = nil,
-                                     licensedRows: [[String: Any]]? = nil,
+                                     licensedRows: [[String: Any]]? = nil, observeProfileCity: Bool = false,
                                      contentSize: String = "UICTContentSizeCategoryL") throws -> XCUIApplication {
         modalNavigationTitle = nil
         let app = XCUIApplication()
         let locale = language == "ar" ? ("ar", "ar_JO") : ("en", "en_US")
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(\(locale.0))", "-AppleLocale", locale.1,
             "-UIPreferredContentSizeCategoryName", contentSize]
+        if observeProfileCity { app.launchArguments.append("-career-observe-profile-city") }
         app.launchEnvironment["CAREER_UI_TEST_ID"] = fixtureID
         if connectedReview { app.launchEnvironment["CAREER_UI_CURRENT_SEARCH_APPLY"] = "cv-file-verification" }
         if let cvCoverage { app.launchEnvironment["CAREER_UI_CV_COVERAGE"] = cvCoverage }
@@ -1687,9 +1688,10 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         for selectedLanguage in ["en", "ar"] {
             try configure(selectedLanguage)
             let profileTitle = localized("Application profile", "ملف التقديم")
-            var app = try launchIsolatedGuest(cvCoverage: "result-return-redacted")
+            var app = try launchIsolatedGuest(cvCoverage: "result-return-redacted", observeProfileCity: true)
             defer { app.terminate() }
             try openProfile(app, fromHome: true)
+            print("Profile city entry clock uptime=\(ProcessInfo.processInfo.systemUptime) unix=\(Date().timeIntervalSince1970)")
             try enter("application.city", value: "Jeddah", app: app)
             try nav(localized("Save", "حفظ"), app: app)
             try wait("The existing profile field is saved", app: app) { self.modalIsClosed(profileTitle, app: app) }
