@@ -3,7 +3,8 @@ package com.saleh.careerfinder
 import java.text.Normalizer
 import java.util.Locale
 
-internal data class CVTextProfile(val facts: Map<String, String>, val queryTitles: List<String>)
+internal data class CVTextProfile(val facts: Map<String, String>, val queryTitles: List<String>,
+    val openingTitle: String? = null)
 
 /** Reads supported facts locally. Every outgoing string is selected from the reviewed catalog. */
 internal object CVTextProfileReader {
@@ -15,6 +16,7 @@ internal object CVTextProfileReader {
     private val namePattern = Regex("""[\p{L}\p{M}]+(?:[ ’'‐-][\p{L}\p{M}]+)*""")
     private val phonePattern = Regex("""\+?[\p{Nd}][\p{Nd} ()–.-]*""")
     private val headerRoleCue = Regex("""(?iu)(?:\b(?:operations?|developers?|qa|training|evaluation)\b|مطور[ة]?|تطبيقات)""")
+    private val engineerCue = Regex("""(?iu)(?:\bengineers?\b|\b(?:ال)?مهندس[ة]?\b)""")
     private val headerNoise = Regex("""(?iu)\b(?:open to work|find your next opportunity|case studies|project portfolio|contact details|references?|education|degree|employer|company|manager|supervisor)\b""")
     private val allOpeningModes = Regex("""(?i)^(?:on-site,\s*hybrid\s+or\s+remote|available full-time\s*\(on-site,\s*hybrid,\s*or\s*remote\))$""")
     private val remoteOpeningMode = Regex("""(?i)^(?:fully remote|remote only|100% remote)(?:\s*·\s*full-time or part-time)?$""")
@@ -162,9 +164,22 @@ internal object CVTextProfileReader {
 
     fun referenceHeading(line: String) = line.split('|').any { referenceStart.matches(heading(plain(it))) }
 
-    private fun pairedSpecialty(parts: List<String>): Boolean = parts.size == 2 && parts.all(String::isNotBlank) &&
-        headerRoleCue.containsMatchIn(parts.first()) &&
-        (parts.last().any { it in "&·,+" } || parts.last().matches(Regex("""[\p{L}+#.]{2,30}"""))) &&
+    // Same printed tool names as the iPhone header reader. Tools never become query terms.
+    private val headerTools = setOf("python", "swift", "swiftui", "sql", "typescript", "javascript", "kotlin", "java",
+        "rust", "go", "git", "aws", "figma", "xcode", "c++", "c#", ".net", "react", "node.js", "docker",
+        "kubernetes", "ruby", "lua")
+
+    private fun openingTitleWithTools(headline: String): String? {
+        val columns = headline.split('|')
+        if (columns.size != 2) return null
+        val tools = columns[1].split('·', '•', ',', '،', '/', '&')
+        if (tools.any { it.trim().lowercase(Locale.ROOT) !in headerTools }) return null
+        return titleByKey[key(columns[0])]
+    }
+
+    private fun openingSpecialty(parts: List<String>): Boolean = parts.size in 1..2 && parts.all(String::isNotBlank) &&
+        (engineerCue.containsMatchIn(key(parts.first())) || parts.size == 2 && headerRoleCue.containsMatchIn(parts.first())) &&
+        (parts.size == 1 || parts.last().any { it in "&·,+" } || parts.last().matches(Regex("""[\p{L}+#.]{2,30}"""))) &&
         parts.none { item ->
             val label = heading(item)
             headerNoise.containsMatchIn(key(item)) || label in sections || label in fields ||
@@ -270,8 +285,8 @@ internal object CVTextProfileReader {
             }
             if (section == Section.OPENING && ++openingLines > 12) section = Section.BODY
             if (section == Section.THIRD_PARTY || section == Section.SUMMARY) continue
-            if (section == Section.OPENING && openingLines == 2 && headerName != null && pairedSpecialty(parts))
-                headerRole = line
+            if (section == Section.OPENING && openingLines == 2 && headerName != null)
+                headerRole = line.takeIf { validText(it, 500) != null && (key(it) in titleByKey || openingSpecialty(parts)) }
             if (headingField in preferences && (pair == null || pair.second.isEmpty()) && line.indexOf('|') < 0 &&
                 (section != Section.WORK || raw.trimStart().startsWith("#"))) {
                 section = Section.PREFERENCES
@@ -319,7 +334,6 @@ internal object CVTextProfileReader {
                     }
                 }
                 if (section == Section.OPENING && openingLines == 1 && name(line) != null && line.contains(' ')) headerName = line
-                if (section == Section.OPENING && openingLines == 2) headerRole = line.takeIf { key(it) in titleByKey }
                 if (section == Section.OPENING && openingLines in 3..4 && headerRole != null)
                     headerContact.addAll(values.keys.intersect(setOf("email", "phone", "city", "country")))
             }
@@ -348,17 +362,20 @@ internal object CVTextProfileReader {
             val joined = ordered.joinToString(", ")
             if (joined.isNotEmpty() && ProfileContract.listError(joined, field, field == "targetCountries") == null) facts[field] = joined
         }
-        return CVTextProfile(facts, queryTitles(facts, history))
+        val openingTitle = headerRole?.takeIf {
+            anchoredSpecialty && headerName != null && facts["headline"] == it && facts.keys.containsAll(headerContact)
+        }?.let(::openingTitleWithTools)
+        return CVTextProfile(facts, queryTitles(facts, history, openingTitle), openingTitle)
     }
 
-    fun queryTitles(facts: Map<String, String>, fallback: List<String>): List<String> {
+    fun queryTitles(facts: Map<String, String>, fallback: List<String>, openingTitle: String? = null): List<String> {
         fun allowed(raw: List<String>): List<String> {
             val matched = raw.mapNotNull { titleByKey[key(it)] }.distinct()
             // The Saudi feed also publishes English titles. Keep distinct occupations before spelling variants.
             return (matched.mapNotNull(canonicalTitle::get) + matched).distinct().take(6)
         }
         return allowed(ProfileContract.listItems(facts["targetRoles"].orEmpty()))
-            .ifEmpty { allowed(listOfNotNull(facts["headline"])) }
+            .ifEmpty { allowed(listOfNotNull(openingTitle ?: facts["headline"])) }
             .ifEmpty { allowed(fallback) }
     }
 }

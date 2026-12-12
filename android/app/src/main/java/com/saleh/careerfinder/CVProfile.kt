@@ -155,9 +155,12 @@ internal fun CVDocumentText.profile(): CVTextProfile {
     val native = read(streams[0])
     val scanned = read(streams[1])
     val facts = scanned.facts + native.facts
-    fun history(read: CVTextProfile) = if (CVTextProfileReader.queryTitles(read.facts, emptyList()).isEmpty())
+    // Choose evidence from the same source that supplied the final printed headline.
+    val openingTitle = if ("headline" in native.facts) native.openingTitle else scanned.openingTitle
+    fun history(read: CVTextProfile) = if (CVTextProfileReader.queryTitles(read.facts, emptyList(), read.openingTitle).isEmpty())
         read.queryTitles else emptyList()
-    return CVTextProfile(facts, CVTextProfileReader.queryTitles(facts, history(native) + history(scanned)))
+    return CVTextProfile(facts, CVTextProfileReader.queryTitles(facts, history(native) + history(scanned), openingTitle),
+        openingTitle)
 }
 
 internal fun recentCVPosting(publishedAt: String?, checkedAt: String, now: Instant = Instant.now()): Boolean =

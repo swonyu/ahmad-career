@@ -151,6 +151,24 @@ class CVProfileStateTest {
         rejects(ownership.json().put("manualFields", JSONArray(listOf("firstName"))))
     }
 
+    @Test fun reviewedOpeningTitleStaysWithItsAcceptedSourceAndBeforeReferences() {
+        val printed = "Software Engineer | Python · Kotlin"
+        val header = "MIRA QUILL\n$printed\nJeddah, Saudi Arabia\nintake@example.test | +966 501234567"
+        fun merged(native: String, scanned: String) = CVDocumentText(native + "\n" + scanned, false, native, scanned).profile()
+
+        assertEquals(listOf("Software Engineer"), merged("", header).queryTitles)
+        val overridden = merged("Professional headline: Software and AI Engineer", header)
+        assertEquals("Software and AI Engineer", overridden.facts["headline"])
+        assertTrue(overridden.queryTitles.isEmpty())
+        val labeled = merged("Professional headline: $printed", header)
+        assertEquals(printed, labeled.facts["headline"])
+        assertTrue(labeled.queryTitles.isEmpty())
+        val prior = "Full name: Aya Vale\n\u000c\n"
+        val afterReference = merged(prior + "References", prior + header)
+        assertFalse("headline" in afterReference.facts)
+        assertTrue(afterReference.queryTitles.isEmpty())
+    }
+
     @Test fun nativeFactsOverrideOcrWhileOcrFillsGapsAndSupersededTargetStaysOutOfSearch() {
         val native = """
             Full name: Noura Vale

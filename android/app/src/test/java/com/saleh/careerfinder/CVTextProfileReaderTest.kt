@@ -415,4 +415,44 @@ class CVTextProfileReaderTest {
             "Jeddah, Saudi Arabia · Remote only\nintake@example.test")
         assertNull(employer.facts["workModes"])
     }
+
+    @Test fun anchoredEngineeringHeadersKeepFullHeadlineAndSearchOnlyReviewedRoleColumns() {
+        val contact = "Jeddah, Saudi Arabia\nintake@example.test | +966 501234567"
+        val arabicTitles = listOf("Software Engineer", "مهندسة برمجيات")
+        for ((headline, expectedTitles) in listOf(
+            "Software Engineer | Python · Kotlin" to listOf("Software Engineer"),
+            "Software and AI Engineer" to emptyList(),
+            "مهندسة برمجيات | Python · Kotlin" to arabicTitles,
+            "مهندسة برمجيات وذكاء اصطناعي" to emptyList(),
+            "مُهندسة برمجيات | Python · Kotlin" to arabicTitles,
+            "Software Engineer | Python · Quill" to emptyList()
+        )) {
+            val read = CVTextProfileReader.read("MIRA QUILL\n$headline\n$contact")
+            assertEquals(headline, "MIRA", read.facts["firstName"])
+            assertEquals(headline, "QUILL", read.facts["lastName"])
+            assertEquals(headline, headline, read.facts["headline"])
+            assertEquals("Jeddah", read.facts["city"])
+            assertEquals("SA", read.facts["country"])
+            assertEquals("intake@example.test", read.facts["email"])
+            assertEquals("+966 501234567", read.facts["phone"])
+            assertEquals(headline, expectedTitles, read.queryTitles)
+            val incomplete = CVTextProfileReader.read("MIRA QUILL\n$headline\nJeddah, Saudi Arabia\nintake@example.test")
+            assertNull(incomplete.facts["firstName"])
+            assertNull(incomplete.facts["headline"])
+            assertTrue(incomplete.queryTitles.isEmpty())
+        }
+        val printed = "Software Engineer | Python · Kotlin"
+        val labeled = CVTextProfileReader.read("Full name: Mira Quill\nProfessional headline: $printed\n$contact")
+        assertEquals(printed, labeled.facts["headline"])
+        assertTrue(labeled.queryTitles.isEmpty())
+        val preferred = CVTextProfileReader.read("MIRA QUILL\n$printed\n$contact\nTarget roles: Data Analyst")
+        assertEquals(listOf("Data Analyst"), preferred.queryTitles)
+        for (headline in listOf("Degree in Software and AI Engineer", "Software Engineer | Contact Details",
+            "Employer Software Engineer", "Software Engineer — Open to Work", "تطبيقات", "Operations")) {
+            val read = CVTextProfileReader.read("MIRA QUILL\n$headline\n$contact")
+            assertNull(headline, read.facts["firstName"])
+            assertNull(headline, read.facts["headline"])
+            assertTrue(read.queryTitles.isEmpty())
+        }
+    }
 }
