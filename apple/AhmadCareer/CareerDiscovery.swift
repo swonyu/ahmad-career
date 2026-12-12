@@ -1499,28 +1499,7 @@ final class CVJobSearch: ObservableObject {
 
     // The first two entries are the reviewed English and Arabic search phrases.
     // Unlisted or specialized roles retain literal matching.
-    private static let occupationalTitles = [
-        ["Software Engineer", "مهندس برمجيات", "مهندسة برمجيات"],
-        ["Software Developer", "مطور برمجيات", "مطورة برمجيات"],
-        ["Business Developer", "مطور أعمال", "مطورة أعمال"],
-        ["Business Development Specialist", "أخصائي تطوير أعمال", "أخصائية تطوير أعمال"],
-        ["Data Analyst", "محلل بيانات", "محللة بيانات"],
-        ["Accountant", "محاسب", "محاسبة"],
-        ["Financial Analyst", "محلل مالي", "محللة مالية"],
-        ["Cybersecurity Analyst", "محلل أمن سيبراني", "محللة أمن سيبراني", "Cyber Security Analyst"],
-        ["Civil Engineer", "مهندس مدني", "مهندسة مدنية"],
-        ["Mechanical Engineer", "مهندس ميكانيكي", "مهندسة ميكانيكية"],
-        ["Electrical Engineer", "مهندس كهربائي", "مهندسة كهربائية"],
-        ["Registered Nurse", "ممرض مسجل", "ممرضة مسجلة"],
-        ["Pharmacist", "صيدلي", "صيدلاني", "صيدلانية"],
-        ["Dentist", "طبيب أسنان", "طبيبة أسنان"],
-        ["Human Resources Specialist", "أخصائي موارد بشرية", "أخصائية موارد بشرية", "HR Specialist"],
-        ["Customer Service Representative", "ممثل خدمة عملاء", "ممثلة خدمة عملاء"],
-        ["Procurement Specialist", "أخصائي مشتريات", "أخصائية مشتريات"],
-        ["Project Manager", "مدير مشروع", "مديرة مشروع", "مدير مشاريع", "مديرة مشاريع"],
-        ["Receptionist", "موظف استقبال", "موظفة استقبال"],
-        ["Systems Analyst", "محلل نظم", "محللة نظم", "System Analyst", "محلل أنظمة", "محللة أنظمة"]
-    ].map { group in group.map { (label: $0, words: aliasWords(words($0))) } }
+    private static let occupationalTitles = CVSearchOccupations.labels.map { group in group.map { (label: $0, words: aliasWords(words($0))) } }
 
     private static let titleQualifiers: Set<String> = [
         "assistant", "manager", "director", "head", "supervisor", "trainee", "apprentice",

@@ -54,6 +54,7 @@ application_store_sources=(
   -o "$check_dir/cv-profile-reader-corrupt-arabic-check"
 "$check_dir/cv-profile-reader-corrupt-arabic-check"
 bash "$task_root/Checks/check-cv-import-recovery.sh"
+python3 "$task_root/Checks/check-cv-search-replacement.py"
 "$compiler" "${common[@]}" "${application_store_sources[@]}" \
   "$task_root/Checks/SyntheticPDF.swift" \
   "$task_root/AhmadCareer/FollowUpReminders.swift" "$task_root/Checks/MobileLifecycleCheck.swift" -o "$check_dir/lifecycle-check"

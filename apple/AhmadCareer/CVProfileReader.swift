@@ -159,9 +159,9 @@ enum CVProfileReader {
 
     static func jobSearchProfile(from details: CVProfileSuggestions) -> PhoneApplicationProfile {
         var profile = details.applying([.targetRoles, .city, .country], to: PhoneApplicationProfile())
-        profile.targetRoles = profile.targetRoleShortcuts.compactMap(CVProfileSuggestions.cleanSearchPhrase)
+        profile.targetRoles = profile.targetRoleShortcuts.compactMap(details.cleanJobSearchPhrase)
             .joined(separator: ", ")
-        profile.headline = details.values[.headline].flatMap(CVProfileSuggestions.cleanSearchPhrase)
+        profile.headline = details.values[.headline].flatMap(details.cleanJobSearchPhrase)
             ?? details.suggestedJobSearchTerms ?? ""
         return profile
     }
@@ -182,12 +182,26 @@ enum CVProfileReader {
             let bytes = try MobileApplicationPolicy.readResume(at: url)
             return await importForJobSearch(pdfBytes: bytes, locale: locale, useAppleIntelligence: useAppleIntelligence)
         }
-        let unreadable = MobileApplicationError(message: "We couldn’t read this CV. Try a text-based PDF, a DOCX file, or a clearer photo.")
-        let limit = MobileApplicationPolicy.maximumSearchCVBytes
-        let bytes = try MobileApplicationPolicy.readCVBytes(at: url, limit: limit,
+        let bytes = try MobileApplicationPolicy.readCVBytes(at: url, limit: MobileApplicationPolicy.maximumSearchCVBytes,
             unavailableMessage: "This document could not be opened. Choose it again from Files.")
+        return try await importForJobSearch(bytes: bytes, filename: url.lastPathComponent, type: type,
+            locale: locale, useAppleIntelligence: useAppleIntelligence)
+    }
+
+    static func importForJobSearch(bytes: Data, filename: String, type: UTType? = nil,
+                                   locale: Locale, useAppleIntelligence: Bool) async throws -> SearchImport {
+        let type = type ?? UTType(filenameExtension: URL(fileURLWithPath: filename).pathExtension)
+        if type?.conforms(to: .pdf) == true {
+            if let error = MobileApplicationPolicy.resumeError(bytes, filename: filename) {
+                throw MobileApplicationError(message: error)
+            }
+            return await importForJobSearch(pdfBytes: bytes, locale: locale, useAppleIntelligence: useAppleIntelligence)
+        }
+        let unreadable = MobileApplicationError(message: "We couldn’t read this CV. Try a text-based PDF, a DOCX file, or a clearer photo.")
         guard !bytes.isEmpty else { throw unreadable }
-        guard bytes.count <= limit else { throw MobileApplicationError(message: "This CV is too large to read.") }
+        guard bytes.count <= MobileApplicationPolicy.maximumSearchCVBytes else {
+            throw MobileApplicationError(message: "This CV is too large to read.")
+        }
 
         let text: String?
         var imagePartial = false
@@ -195,7 +209,7 @@ enum CVProfileReader {
             guard let recognized = photoText(bytes) else { throw unreadable }
             text = recognized.text
             imagePartial = recognized.isPartial
-        } else if type == wordDocument || url.pathExtension.lowercased() == "docx" {
+        } else if type == wordDocument || URL(fileURLWithPath: filename).pathExtension.lowercased() == "docx" {
             text = wordText(bytes)
         } else if type?.conforms(to: .plainText) == true {
             text = String(data: bytes, encoding: .utf8) ?? String(data: bytes, encoding: .utf16)
@@ -210,6 +224,18 @@ enum CVProfileReader {
         let suggestions = details.values.isEmpty && details.sections.isEmpty ? nil : details
         return SearchImport(searchProfile: jobSearchProfile(from: details), suggestions: suggestions,
                             isPartial: bounded.clipped || imagePartial, sourceBytes: bytes, isPDF: false)
+    }
+
+    static func retainedJobSearchProjection(bytes: Data, filename: String, locale: Locale) async throws
+        -> (profile: PhoneApplicationProfile, isPartial: Bool) {
+        let imported = try await importForJobSearch(bytes: bytes, filename: filename,
+            locale: locale, useAppleIntelligence: false)
+        guard let details = imported.suggestions,
+              !imported.searchProfile.headline.isEmpty || !imported.searchProfile.targetRoleShortcuts.isEmpty
+                || details.supportsBroadJobSearch else {
+            throw MobileApplicationError(message: "We couldn’t read this CV. Try a text-based PDF, a DOCX file, or a clearer photo.")
+        }
+        return (imported.searchProfile, imported.isPartial)
     }
 
     // A Word CV needs only its main text part. Never expand the archive to disk.
@@ -1088,6 +1114,41 @@ struct CVProfileSuggestions {
         return result
     }
 
+    fileprivate func cleanJobSearchPhrase(_ value: String) -> String? {
+        // ponytail: checks known parsed identifiers; broader free text needs a separately reviewed extractor.
+        guard let phrase = Self.cleanSearchPhrase(value) else { return nil }
+        func words(_ text: String) -> String {
+            text.precomposedStringWithCompatibilityMapping
+                .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+                .replacingOccurrences(of: "\u{0640}", with: "")
+                .replacingOccurrences(of: #"\p{M}+"#, with: "", options: .regularExpression)
+                .components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }.joined(separator: " ")
+        }
+        let candidate = words(phrase)
+        func containsIdentifier(_ value: String) -> Bool {
+            let identifier = words(value)
+            guard !identifier.isEmpty else { return false }
+            return candidate.range(of: #"(?w)\b"# + NSRegularExpression.escapedPattern(for: identifier) + #"\b"#,
+                                   options: .regularExpression) != nil
+        }
+        guard !containsIdentifier(applicantName) else { return nil }
+        let emailHandle = values[.email]?.split(separator: "@", maxSplits: 1).first.map(String.init)
+        let linkedInHandle = values[.linkedin].flatMap { URL(string: $0)?.lastPathComponent }
+        let githubHandle = values[.website].flatMap { URL(string: $0) }.flatMap { url -> String? in
+            let parts = url.pathComponents.filter { $0 != "/" }
+            guard ["github.com", "www.github.com"].contains(url.host?.lowercased() ?? ""), parts.count == 1,
+                  parts[0].range(of: "^[A-Za-z0-9-]+$", options: .regularExpression) != nil else { return nil }
+            return parts[0]
+        }
+        let identifiers = [values[.firstName], values[.lastName], emailHandle, linkedInHandle, githubHandle].compactMap { $0 }
+        if identifiers.contains(where: containsIdentifier) {
+            // A coinciding name or handle may also be an occupation. Emit only its reviewed spelling.
+            return (CVSearchOccupations.labels.flatMap { $0 } + Self.completeOccupationTitles)
+                .first { words($0) == words(phrase) }
+        }
+        return phrase
+    }
+
     // Search can use work and education evidence without treating past jobs as stated preferences.
     fileprivate var suggestedJobSearchTerms: String? {
         let applicantSections = sections.prefix { !Self.referenceSectionHeadings.contains(Self.heading($0.title)) }
@@ -1112,7 +1173,8 @@ struct CVProfileSuggestions {
                     && section.lines[next].range(of: #"(?i)^\#(openEndedDates)$"#, options: .regularExpression) != nil
                     && line.range(of: #"\d{4}"#, options: .regularExpression) == nil
                 guard firstWorkRole == nil || current || following,
-                      let role = Self.jobTitleFromExperience(line, inWorkHistory: true) else { continue }
+                      let candidate = Self.jobTitleFromExperience(line, inWorkHistory: true),
+                      let role = cleanJobSearchPhrase(candidate) else { continue }
                 if current { return role }
                 if following { roleWithFollowingDates = role }
                 if firstWorkRole == nil { firstWorkRole = role }
@@ -1122,12 +1184,12 @@ struct CVProfileSuggestions {
         for section in applicantSections {
             let lines = [section.title] + section.lines
             for (index, line) in lines.enumerated() {
-                if let field = Self.jobFieldFromDegree(line) { return field }
+                if let field = Self.jobFieldFromDegree(line).flatMap(cleanJobSearchPhrase) { return field }
                 if Self.educationHeadings.contains(Self.heading(section.title)), index + 1 < lines.count,
                    line.range(of: #"(?i)\s(?:in|في)$"#, options: .regularExpression) != nil,
                    !Self.contactHeadings.contains(Self.heading(lines[index + 1])),
                    Self.cleanSearchPhrase(lines[index + 1]) == lines[index + 1],
-                   let field = Self.jobFieldFromDegree(line + " " + lines[index + 1]) { return field }
+                   let field = Self.jobFieldFromDegree(line + " " + lines[index + 1]).flatMap(cleanJobSearchPhrase) { return field }
             }
         }
         // An unlabelled headline belongs in the opening block. A name field or an
@@ -1137,7 +1199,7 @@ struct CVProfileSuggestions {
             for line in opening.lines.prefix(12) {
                 guard let first = Self.searchLinePieces(line).first,
                       first.caseInsensitiveCompare(name) != .orderedSame,
-                      let role = Self.jobTitleFromExperience(line), role == first else { continue }
+                      let role = Self.jobTitleFromExperience(line).flatMap(cleanJobSearchPhrase), role == first else { continue }
                 return role
             }
         }
@@ -1452,12 +1514,13 @@ struct CVProfileSuggestions {
         return normalizedPhone(String(segment[range]))
     }
     // Whole titles avoid turning a surname such as Trainer or a mention of legal counsel into a role.
-    private static let completeOccupationNames: Set<String> = [
+    private static let completeOccupationTitles = [
         "legal counsel", "fitness trainer", "customer service representative", "chef",
         "مستشار قانوني", "مستشارة قانونية", "مستشار إداري", "مستشارة إدارية",
         "مدرب لياقة بدنية", "مدربة لياقة بدنية",
-        "ممثل خدمة العملاء", "ممثلة خدمة العملاء", "طاه"
+        "ممثل خدمة العملاء", "ممثلة خدمة العملاء", "طاه", "Rust Developer"
     ]
+    private static let completeOccupationNames = Set(completeOccupationTitles.map(heading))
 
     private static func isProfessionalTitle(_ line: String) -> Bool {
         guard (3...160).contains(line.count), line.split(separator: " ").count <= 15,

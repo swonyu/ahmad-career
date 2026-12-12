@@ -536,14 +536,16 @@ struct PhoneReviewAnswerDraft: Codable, Equatable {
 
 /// The selected search file stays in local workspace persistence and out of portable backups.
 struct PhoneSearchCV: Codable, Equatable {
+    static let currentQueryPrivacyRevision = 1
     let id: UUID
     let filename: String
     let bytes: Data
-    let targetRoles: String
-    let headline: String
-    let city: String
-    let country: String
-    let isPartial: Bool
+    private(set) var targetRoles: String
+    private(set) var headline: String
+    private(set) var city: String
+    private(set) var country: String
+    private(set) var isPartial: Bool
+    private(set) var queryPrivacyRevision: Int?
 
     init(filename: String, bytes: Data, profile: PhoneApplicationProfile, isPartial: Bool) {
         id = UUID()
@@ -554,6 +556,18 @@ struct PhoneSearchCV: Codable, Equatable {
         city = profile.city
         country = profile.country
         self.isPartial = isPartial
+        queryPrivacyRevision = Self.currentQueryPrivacyRevision
+    }
+
+    func replacingSearchProjection(_ profile: PhoneApplicationProfile, isPartial: Bool) -> Self {
+        var next = self
+        next.targetRoles = profile.targetRoles
+        next.headline = profile.headline
+        next.city = profile.city
+        next.country = profile.country
+        next.isPartial = isPartial
+        next.queryPrivacyRevision = Self.currentQueryPrivacyRevision
+        return next
     }
 
     var searchProfile: PhoneApplicationProfile {
@@ -566,7 +580,8 @@ struct PhoneSearchCV: Codable, Equatable {
     }
 
     var valid: Bool {
-        !bytes.isEmpty && bytes.count <= MobileApplicationPolicy.maximumSearchCVBytes
+        (queryPrivacyRevision.map { $0 > 0 } ?? true)
+            && !bytes.isEmpty && bytes.count <= MobileApplicationPolicy.maximumSearchCVBytes
             && !filename.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && filename.utf16.count <= 255
             && filename != "." && filename != ".."

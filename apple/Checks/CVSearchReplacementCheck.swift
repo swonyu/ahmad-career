@@ -8,13 +8,14 @@ import CoreText
 actor CVReadGate {
     static let shared = CVReadGate()
     private var held = Set<String>()
-    private var entered = Set<String>()
+    private var entered: [String: Int] = [:]
     private var continuations: [String: CheckedContinuation<Bool, Never>] = [:]
     private var cancelled: [String: Bool] = [:]
     func hold(_ name: String) { held.insert(name) }
-    func didEnter(_ name: String) -> Bool { entered.contains(name) }
+    func didEnter(_ name: String) -> Bool { count(name) > 0 }
+    func count(_ name: String) -> Int { entered[name, default: 0] }
     func enter(_ name: String) async -> Bool {
-        entered.insert(name)
+        entered[name, default: 0] += 1
         guard held.remove(name) != nil else { return false }
         return await withCheckedContinuation { continuations[name] = $0 }
     }
@@ -24,6 +25,13 @@ actor CVReadGate {
 }
 
 enum GatedCVReader {
+    static func retainedJobSearchProjection(bytes: Data, filename: String, locale: Locale) async throws -> NativeApplicationsStore.SavedCVSearchProjection {
+        let name = "retained-" + filename
+        let fail = await CVReadGate.shared.enter(name)
+        await CVReadGate.shared.recordCancellation(name, value: Task.isCancelled)
+        if fail { throw MobileApplicationError(message: "Fictional retained read failed") }
+        return try await CVProfileReader.retainedJobSearchProjection(bytes: bytes, filename: filename, locale: locale)
+    }
     static func importForJobSearch(at url: URL, locale: Locale, useAppleIntelligence: Bool) async throws -> CVProfileReader.SearchImport {
         let fail = await CVReadGate.shared.enter(url.lastPathComponent)
         await CVReadGate.shared.recordCancellation(url.lastPathComponent, value: Task.isCancelled)
@@ -410,7 +418,7 @@ enum GatedCVReader {
         try await requireBroadOpenings(screen)
         let reopened = HostStartScreen(applications: store(folder),
                                        discovery: CareerDiscoveryStore(file: discoveryFile, service: service))
-        reopened.coldStart()
+        await reopened.coldStart()
         try await requireBroadOpenings(reopened)
         try check(reopened.navigation.selectedTab == 0 && reopened.navigation.cvSource?.id == screen.navigation.cvSource?.id
                   && reopened.navigation.cvJobSearch?.previewResults.isEmpty == false
@@ -432,7 +440,7 @@ enum GatedCVReader {
         service.feedUnavailable = true
         let offline = HostStartScreen(applications: store(folder),
                                       discovery: CareerDiscoveryStore(file: discoveryFile, service: service))
-        offline.coldStart()
+        await offline.coldStart()
         try await waitUntil { offline.navigation.cvJobSearch?.lastFinishedAt != nil }
         let failedSearch = offline.navigation.cvJobSearch!
         try check(failedSearch.incomplete && failedSearch.coverageWarning == "No job source could be checked."
@@ -461,7 +469,7 @@ enum GatedCVReader {
             try await waitUntil { opened.paginationRevision > 0 && !opened.isLoading }
             let requests = service.feedTitles.count
             identifierChanged()
-            screen.coldStart()
+            await screen.coldStart()
             guard let current = screen.navigation.cvJobSearch else {
                 throw MobileApplicationError(message: "Missing current CV search")
             }
@@ -484,7 +492,184 @@ enum GatedCVReader {
         }
     }
 
+    func legacyFixture(_ name: String, pdfSource: Bool = false, revision: Int? = nil) async throws -> (HostStartScreen, FixtureDiscovery, URL, PhoneRecordScope) {
+        let (_, service, folder, _, _, scopeB) = try await fixture(name)
+        let text = """
+        Full name: Mira Quill
+        Email: mira.quill@example.test
+        Professional headline: Software Engineer Mira Quill
+        Work Experience
+        Accountant | Fictional Studio | 2021–Present
+        """
+        let bytes = pdfSource ? pdf(text: text) : Data(text.utf8)
+        var value = try state(folder)
+        var unsafe = PhoneApplicationProfile()
+        unsafe.headline = "Software Engineer Mira Quill"
+        value.searchCV = PhoneSearchCV(filename: name + (pdfSource ? ".pdf" : ".txt"), bytes: bytes,
+                                      profile: unsafe, isPartial: true)
+        var encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(value)) as! [String: Any]
+        var saved = encoded["searchCV"] as! [String: Any]
+        saved["queryPrivacyRevision"] = revision
+        encoded["searchCV"] = saved
+        try JSONSerialization.data(withJSONObject: encoded).write(to: folder.appendingPathComponent("phone-draft.json"))
+        let screen = HostStartScreen(applications: store(folder),
+            discovery: CareerDiscoveryStore(file: folder.appendingPathComponent("discovery-v1.json"), service: service))
+        try check(screen.applications.searchCVIdentifier == value.searchCV?.id && screen.applications.savedCVSearch == nil,
+                  "An old or unknown query projection is retained but cannot be used directly")
+        return (screen, service, folder, scopeB)
+    }
+
+    func legacySharedRead() async throws {
+        for pdfSource in [false, true] {
+            let name = pdfSource ? "legacy-pdf" : "legacy-text"
+            let (screen, service, folder, _) = try await legacyFixture(name, pdfSource: pdfSource)
+            let original = try state(folder), identity = screen.cvReadIdentity
+            let gate = "retained-" + screen.applications.searchCVFilename!
+            await CVReadGate.shared.hold(gate)
+            let cold = Task { await screen.coldStart() }
+            try await waitUntil { await CVReadGate.shared.didEnter(gate) }
+            screen.findJobsFromCV() // The Start action joins the foreground reader.
+            await Task.yield()
+            let joined = await CVReadGate.shared.count(gate)
+            try check(joined == 1 && screen.applications.readingSavedCV && !screen.choosingCV,
+                      "Foreground and Start share one retained read without reopening Files")
+            var manual = screen.applications.profile
+            manual.city = "Jeddah"
+            let context = screen.applications.workspaceActionContext
+            try check(screen.applications.keepProfileDraft(manual, context: screen.applications.editContext),
+                      "A real manual profile edit can be saved while the old CV is reread")
+            try check(screen.cvReadIdentity == identity && screen.applications.workspaceActionContext != context,
+                      "The actual foreground task key ignores unrelated profile edits")
+            if pdfSource { cold.cancel() } // One cancelled waiter cannot cancel the store-owned shared read.
+            await CVReadGate.shared.finish(gate)
+            await cold.value
+            await screen.pendingRead?.value
+            try await waitUntil { screen.navigation.cvJobSearch?.lastFinishedAt != nil }
+            let saved = try state(folder)
+            try check(saved.searchCV?.id == original.searchCV?.id && saved.searchCV?.bytes == original.searchCV?.bytes
+                      && saved.searchCV?.filename == original.searchCV?.filename
+                      && saved.searchCV?.queryPrivacyRevision == PhoneSearchCV.currentQueryPrivacyRevision
+                      && saved.searchCV?.isPartial == true,
+                      "Repair only replaces the query projection and preserves the source and partial-read warning")
+            try check(saved.profile.city == "Jeddah" && saved.profile.resumeData == original.profile.resumeData,
+                      "A late reread preserves the current manual profile and application PDF")
+            try check(service.feedTitles.count == 1 && service.feedTitles[0].contains("Accountant")
+                      && service.feedTitles[0].allSatisfy { !$0.localizedCaseInsensitiveContains("Mira") && !$0.localizedCaseInsensitiveContains("Quill") },
+                      "The old identity-bearing cached title never reaches the captured feed")
+            let reopened = HostStartScreen(applications: store(folder),
+                discovery: CareerDiscoveryStore(file: folder.appendingPathComponent("cold-discovery.json"), service: service))
+            await reopened.coldStart()
+            try await waitUntil { reopened.navigation.cvJobSearch?.lastFinishedAt != nil }
+            let reads = await CVReadGate.shared.count(gate)
+            try check(reads == 1 && service.feedTitles.count == 2 && reopened.navigation.selectedTab == 0,
+                      "A repaired cold launch uses the screened projection without another parse or tap")
+            scenarios += 1
+            print("PASS \(name): one shared read, safe egress, manual edit preservation and durable cold reopen")
+        }
+    }
+
+    func legacyObsoleteReads() async throws {
+        for change in ["remove", "replace", "workspace", "connection"] {
+            let (current, feed, directory, scopeB) = try await legacyFixture("legacy-obsolete-" + change)
+            let oldID = current.applications.searchCVIdentifier, identity = current.cvReadIdentity
+            let gate = "retained-" + current.applications.searchCVFilename!
+            await CVReadGate.shared.hold(gate)
+            let old = Task { await current.coldStart() }
+            try await waitUntil { await CVReadGate.shared.didEnter(gate) }
+            switch change {
+            case "remove":
+                try check(current.applications.removeSearchCV(context: current.applications.editContext), "Remove the old source during its read")
+                current.cvIdentifierObserver()()
+            case "replace":
+                let bURL = directory.appendingPathComponent("Replacement-B.txt")
+                try cv("Accountant", city: "Jeddah").write(to: bURL)
+                let imported = try await CVProfileReader.importForJobSearch(at: bURL, locale: Locale(identifier: "en"), useAppleIntelligence: false)
+                let profile = current.applications.profile
+                try check(current.applications.keepCVImport(profile, sourceName: bURL.lastPathComponent, sourceBytes: imported.sourceBytes,
+                    searchProfile: imported.searchProfile, isPartial: imported.isPartial,
+                    context: current.applications.editContext, originalProfile: profile), "Replace the source while its old read is blocked")
+                current.cvIdentifierObserver()()
+                await current.coldStart()
+            case "workspace":
+                try check(current.applications.openPhoneWorkspace(scopeB, context: current.applications.workspaceActionContext), "Switch workspace while rereading")
+                current.workspaceChanged()
+            default:
+                await current.applications.disconnect()
+                try check(current.cvReadIdentity != identity && current.applications.searchCVIdentifier == oldID,
+                          "The actual task key restarts for a same-scope connection generation")
+                await current.coldStart()
+            }
+            try check(!current.applications.readingSavedCV, "The obsolete read cannot keep a new context busy")
+            await CVReadGate.shared.finish(gate, fail: change == "workspace")
+            await old.value
+            let cancelled = await CVReadGate.shared.wasCancelled(gate)
+            try check(cancelled && current.applications.savedCVSearchIssue == nil,
+                      "Cancellation reaches the detached reader and its late completion cannot publish an issue")
+            if change == "connection" || change == "replace" {
+                try await waitUntil { current.navigation.cvJobSearch?.lastFinishedAt != nil }
+                try check(feed.feedTitles.count == 1 && current.applications.savedCVSearch?.profile.headline != "Software Engineer Mira Quill",
+                          "The new context can search once without waiting for the obsolete reader")
+            } else {
+                try check(feed.feedTitles.isEmpty && current.navigation.cvJobSearch == nil,
+                          "Removing the source or leaving its workspace withholds all outgoing titles")
+            }
+            let saved = try state(directory)
+            try check(change == "connection" ? saved.searchCV?.id == oldID : saved.searchCV?.id != oldID,
+                      "The obsolete read cannot restore or replace the current saved source")
+            scenarios += 1
+            print("PASS legacy-\(change): cancellation, context generation and stale completion isolation")
+        }
+    }
+
+    func legacyFailuresAndRetry() async throws {
+        for failure in ["decode", "persist", "future"] {
+            let (screen, service, folder, _) = try await legacyFixture("legacy-failure-" + failure,
+                revision: failure == "future" ? PhoneSearchCV.currentQueryPrivacyRevision + 1 : nil)
+            let original = try state(folder), filename = screen.applications.searchCVFilename!
+            let gate = "retained-" + filename, file = folder.appendingPathComponent("phone-draft.json")
+            if failure == "future" {
+                await screen.coldStart()
+                screen.findJobsFromCV(); await screen.pendingRead?.value
+                let count = await CVReadGate.shared.count(gate)
+                try check(count == 0 && service.feedTitles.isEmpty && !screen.choosingCV
+                          && screen.applications.savedCVSearchIssue != nil && (try state(folder)).searchCV == original.searchCV,
+                          "An unknown future projection stays intact and is neither read, sent, nor downgraded")
+            } else {
+                await CVReadGate.shared.hold(gate)
+                let task = Task { await screen.coldStart() }
+                try await waitUntil { await CVReadGate.shared.didEnter(gate) }
+                if failure == "persist" {
+                    try FileManager.default.moveItem(at: file, to: folder.appendingPathComponent("preserved-draft.json"))
+                    try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+                }
+                await CVReadGate.shared.finish(gate, fail: failure == "decode")
+                await task.value
+                try check(screen.applications.savedCVSearch == nil && screen.applications.savedCVSearchIssue != nil
+                          && screen.applications.searchCVIdentifier == original.searchCV?.id
+                          && !screen.applications.readingSavedCV && service.feedTitles.isEmpty,
+                          "A failed read or write retains the source and prevents a feed request")
+                if failure == "persist" {
+                    try FileManager.default.removeItem(at: file)
+                    try FileManager.default.moveItem(at: folder.appendingPathComponent("preserved-draft.json"), to: file)
+                }
+                try check((try state(folder)).searchCV == original.searchCV, "Failure leaves the durable old source unchanged")
+                screen.findJobsFromCV(); await screen.pendingRead?.value
+                try await waitUntil { screen.navigation.cvJobSearch?.lastFinishedAt != nil }
+                let count = await CVReadGate.shared.count(gate)
+                try check(count == 2 && service.feedTitles.count == 1 && !screen.choosingCV
+                          && screen.cvSearchIssue == nil && screen.applications.savedCVSearchIssue == nil,
+                          "An explicit Start retry repairs the retained CV without another Files selection")
+            }
+            scenarios += 1
+            print("PASS legacy-\(failure): source preservation, no unsafe egress and bounded retry")
+        }
+    }
+
     func run() async throws {
+        await CVQueryPrivacyCheck.run()
+        try await legacySharedRead()
+        try await legacyObsoleteReads()
+        try await legacyFailuresAndRetry()
         try await identifierChangeKeepsOpenedSearch()
         try await rolelessPDFStartsAndColdReopens()
         try await workspaceReplacement(lateFailure: false)

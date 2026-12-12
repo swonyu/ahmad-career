@@ -775,7 +775,13 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             defer { app.terminate() }
             try chooseHomeCV("CV-Reader-Realistic.pdf", app: app)
             let row = app.buttons["discovery.job.headcount:sa:fixture-return-01"]
-            try wait("The fictional CV opens a recent Saudi posting", app: app, timeout: 35) { row.exists }
+            try wait("The fictional CV opens a recent Saudi posting", app: app, timeout: 35) {
+                let started = ProcessInfo.processInfo.systemUptime
+                let exists = row.exists
+                let finished = ProcessInfo.processInfo.systemUptime
+                print("CV first-fold row observation \(locale): started=\(started), finished=\(finished), elapsed=\(finished - started), exists=\(exists)")
+                return exists
+            }
             try tap(row, app: app)
             let link = app.buttons["discovery.externalPosting"]
             let save = app.buttons["discovery.saveOpportunity"]
@@ -1717,6 +1723,23 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try requireHomeCVMatch(app)
             try require(!app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].exists,
                         "The saved search opens results without picking the PDF again", app: app)
+
+            app.terminate()
+            app.launchEnvironment["CAREER_UI_CV_QUERY_LEGACY_REOPEN"] = "1"
+            app.launch()
+            app.launchEnvironment.removeValue(forKey: "CAREER_UI_CV_QUERY_LEGACY_REOPEN")
+            let preview = app.staticTexts["home.cvTitle.0"]
+            try wait("A legacy saved query is reread locally and restores the source CV role on cold launch", app: app, timeout: 45) {
+                app.tabBars.buttons[self.localized("Start", "البداية")].isSelected
+                    && preview.exists && preview.label == "Software Engineer"
+                    && item("home.cvLoadedCount", app: app).exists
+            }
+            captureCV("home-legacy-query-repaired", app: app)
+            try showSavedHomeCV(filename, app: app)
+            try tap(app.buttons["home.addCV"], app: app, forward: false)
+            try requireHomeCVMatch(app)
+            try require(!app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].exists,
+                        "The repaired legacy query reopens the correct CV match without choosing a file", app: app)
         }
     }
 

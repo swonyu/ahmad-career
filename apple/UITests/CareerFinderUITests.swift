@@ -5217,6 +5217,73 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testPlanningNotesRemainVisibleWhileTyping() {
+        for (arabic, largeText) in [(false, false), (true, false), (false, true), (true, true)] {
+            func localized(_ english: String, _ translated: String) -> String { arabic ? translated : english }
+            let mode = "\(arabic ? "ar" : "en")-\(largeText ? "large" : "regular")"
+            let app = launch(largeText: largeText, languages: arabic ? "(ar)" : "(en)")
+            defer { app.terminate() }
+            tab(localized("Settings", "الإعدادات"), in: app)
+            let profile = app.buttons["settings.profile"]; reveal(profile, in: app); profile.tap()
+            XCTAssertTrue(app.navigationBars[localized("Your profile", "ملفك الشخصي")].waitForExistence(timeout: 5))
+            let planning = app.buttons[localized("Local planning notes and preferences", "ملاحظات التخطيط المحلية وتفضيلاته")]
+            reveal(planning, in: app); planning.tap()
+            let edit = app.buttons[localized("Edit planning notes and preferences", "تحرير ملاحظات التخطيط وتفضيلاته")]
+            reveal(edit, in: app); edit.tap()
+            XCTAssertTrue(app.navigationBars[localized("Edit profile", "تعديل الملف الشخصي")].waitForExistence(timeout: 5))
+            let fields: [(label: String, text: String, height: CGFloat)] = [
+                (localized("Tools and responsibilities", "الأدوات والمسؤوليات"), "Synthetic tools and responsibilities.", 120),
+                (localized("Achievements you can substantiate", "الإنجازات التي يمكنك إثباتها"), "Synthetic planning result.", 160)
+            ]
+            for (index, item) in fields.enumerated() {
+                let field = app.textViews[item.label]
+                reveal(field, in: app, swipes: 25)
+                let text = (1...18).map { "\(item.text) \($0)" }.joined(separator: "\n") + "\nEND"
+                replace(field, with: text, in: app)
+                let choices = app.buttons.matching(identifier: localized("Done", "تم")).allElementsBoundByAccessibilityElement
+                    .filter { $0.exists && $0.isHittable && app.frame.contains($0.frame) }
+                XCTAssertEqual(choices.count, 1, "One visible keyboard Done action is required")
+                guard let done = choices.first else { return }
+                var viewport = profileViewport(in: app)
+                viewport.size.height = max(0, min(viewport.maxY, done.frame.minY - 8) - viewport.minY)
+                let frame = field.frame
+                captureObservation("planning-\(mode)-\(index)-while-typing", app: app,
+                                   details: "\(item.label)=\(frame); unobscured viewport=\(viewport)")
+                XCTAssertTrue([frame.minX, frame.minY, frame.width, frame.height].allSatisfy(\.isFinite)
+                              && frame.width > 0 && viewport.contains(frame), "The editor must be wholly inside the clear typing area")
+                XCTAssertGreaterThanOrEqual(frame.intersection(viewport).height, item.height - 1,
+                                           "\(item.label) must remain readable above the keyboard")
+                var recognizedEnd: [String] = []
+                let endVisible = waitForObservation(timeout: 5) {
+                    guard let pixels = field.screenshot().image.cgImage else { return false }
+                    let request = VNRecognizeTextRequest()
+                    request.recognitionLevel = .accurate
+                    request.recognitionLanguages = ["en-US"]
+                    request.usesLanguageCorrection = false
+                    do { try VNImageRequestHandler(cgImage: pixels).perform([request]) }
+                    catch { recognizedEnd = ["Vision error: \(error.localizedDescription)"]; return false }
+                    recognizedEnd = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+                    return recognizedEnd.contains { $0.range(of: "END", options: .caseInsensitive) != nil }
+                }
+                if endVisible != .completed {
+                    captureObservation("planning-final-line-clipped", app: app,
+                                       details: "Expected visible END; pixels recognized: \(recognizedEnd)")
+                }
+                XCTAssertEqual(endVisible, .completed, "The final note line must be readable in the editor pixels while typing")
+                field.swipeDown()
+                XCTAssertEqual(field.value as? String, text, "Scrolling a long note must preserve every line")
+                capture("planning-\(mode)-\(index)-after-scroll", app: app)
+                if done.exists && done.isHittable { done.tap() }
+                else { XCTAssertFalse(app.keyboards.firstMatch.exists, "The scroll may dismiss the keyboard but cannot hide its Done action while it remains open") }
+            }
+            app.navigationBars.buttons[localized("Cancel", "إلغاء")].tap()
+            let discard = app.buttons[localized("Discard changes", "تجاهل التغييرات")]
+            XCTAssertTrue(discard.waitForExistence(timeout: 5)); discard.tap()
+            XCTAssertTrue(app.navigationBars[localized("Your profile", "ملفك الشخصي")].waitForExistence(timeout: 5))
+        }
+    }
+
+    @MainActor
     func testArabicLanguagePersistsAndKeepsSavedProfileValuesAtLargeText() {
         let id = UUID().uuidString
         var app = launch(id: id, largeText: true, availability: "disabled")

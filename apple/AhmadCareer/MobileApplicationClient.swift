@@ -68,6 +68,32 @@ enum PhoneLoginProvider: String, CaseIterable {
     }
 }
 
+/// Reviewed occupation spellings shared by CV privacy checks and job matching.
+enum CVSearchOccupations {
+    static let labels = [
+        ["Software Engineer", "مهندس برمجيات", "مهندسة برمجيات"],
+        ["Software Developer", "مطور برمجيات", "مطورة برمجيات"],
+        ["Business Developer", "مطور أعمال", "مطورة أعمال"],
+        ["Business Development Specialist", "أخصائي تطوير أعمال", "أخصائية تطوير أعمال"],
+        ["Data Analyst", "محلل بيانات", "محللة بيانات"],
+        ["Accountant", "محاسب", "محاسبة"],
+        ["Financial Analyst", "محلل مالي", "محللة مالية"],
+        ["Cybersecurity Analyst", "محلل أمن سيبراني", "محللة أمن سيبراني", "Cyber Security Analyst"],
+        ["Civil Engineer", "مهندس مدني", "مهندسة مدنية"],
+        ["Mechanical Engineer", "مهندس ميكانيكي", "مهندسة ميكانيكية"],
+        ["Electrical Engineer", "مهندس كهربائي", "مهندسة كهربائية"],
+        ["Registered Nurse", "ممرض مسجل", "ممرضة مسجلة"],
+        ["Pharmacist", "صيدلي", "صيدلاني", "صيدلانية"],
+        ["Dentist", "طبيب أسنان", "طبيبة أسنان"],
+        ["Human Resources Specialist", "أخصائي موارد بشرية", "أخصائية موارد بشرية", "HR Specialist"],
+        ["Customer Service Representative", "ممثل خدمة عملاء", "ممثلة خدمة عملاء"],
+        ["Procurement Specialist", "أخصائي مشتريات", "أخصائية مشتريات"],
+        ["Project Manager", "مدير مشروع", "مديرة مشروع", "مدير مشاريع", "مديرة مشاريع"],
+        ["Receptionist", "موظف استقبال", "موظفة استقبال"],
+        ["Systems Analyst", "محلل نظم", "محللة نظم", "System Analyst", "محلل أنظمة", "محللة أنظمة"]
+    ]
+}
+
 /// Phone clients never infer submission from an HTTP status, a tap, or a local note.
 enum MobileApplicationPolicy {
     // JavaScript String.trim() is used by the service for uploaded filenames and search keys.
