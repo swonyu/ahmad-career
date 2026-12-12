@@ -155,13 +155,16 @@ class CVImportPhoneTest {
         owners.remove(vm)?.clear()
     }
 
-    private fun document(role: String, person: String = "Ava Vale"): File {
+    private fun document(role: String, person: String = "Ava Vale") = documentLines(
+        listOf("Full name: $person", "Email: ava@example.test", "City: Riyadh", "Country: Saudi Arabia",
+            "Professional headline: $role", "Skills: Kotlin, SQL"))
+
+    private fun documentLines(lines: List<String>): File {
         val pdf = PdfDocument()
         val bytes = try {
             val page = pdf.startPage(PdfDocument.PageInfo.Builder(612, 792, 1).create())
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 20f }
-            listOf("Full name: $person", "Email: ava@example.test", "City: Riyadh", "Country: Saudi Arabia",
-                "Professional headline: $role", "Skills: Kotlin, SQL").forEachIndexed { i, line ->
+            lines.forEachIndexed { i, line ->
                 page.canvas.drawText(line, 30f, 58f + 43f * i, paint)
             }
             pdf.finishPage(page)
@@ -198,6 +201,31 @@ class CVImportPhoneTest {
         } finally { files.forEach(File::delete) }
         assertTrue("Unexpected service call: ${service.calls}", service.calls.all { it == "GET workspace" })
         assertEquals("Retired discovery routes", 0, feed.boardCalls.get())
+    }
+
+    @Test fun engineeringHeaderImportsNativeFactsAndAutomaticallySearchesWithoutOverwritingManualContacts() = runBlocking {
+        val vm = open()
+        main {
+            vm.setForeground(true)
+            vm.editProfile { it.copy(city = "Jeddah", phone = "+966 500000999") }
+            vm.editProfile { it.copy(phone = "") }
+        }
+        val role = "Software Engineer | Python / Kotlin"
+        val pdf = documentLines(listOf("Mira Quill", role, "Riyadh, Saudi Arabia", "mira@example.org",
+            "+966 500000222", "Skills: Python, Kotlin"))
+        val sha = BoundaryPolicy.sha256(pdf.readBytes())
+        choose(vm, pdf)
+        val state = completed(vm, sha)
+        assertEquals(listOf(listOf("Software Engineer")), feed.calls.toList())
+        assertEquals("Mira", state.profile.firstName); assertEquals("Quill", state.profile.lastName)
+        assertEquals(role, state.profile.headline); assertEquals("mira@example.org", state.profile.email)
+        assertEquals("Jeddah", state.profile.city); assertEquals("", state.profile.phone)
+        assertEquals("SA", state.profile.country); assertEquals("any", state.profile.experienceLevel)
+        assertTrue(state.cvProfile.manualFields.containsAll(setOf("city", "phone")))
+        assertEquals(listOf("Software Engineer"), state.cvProfile.queryTitles)
+        val saved = WorkspaceStorage.decode(disk.read(state.privateScope), null)
+        assertEquals(state.profile, saved.profile); assertEquals(state.cvProfile, saved.cvProfile)
+        assertTrue(service.calls.isEmpty())
     }
 
     @Test fun importFillsPrivateDraftStartsFeedAndRestoresSavedPosting() = runBlocking {

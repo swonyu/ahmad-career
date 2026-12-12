@@ -179,7 +179,7 @@ internal object CVTextProfileReader {
 
     private fun openingSpecialty(parts: List<String>): Boolean = parts.size in 1..2 && parts.all(String::isNotBlank) &&
         (engineerCue.containsMatchIn(key(parts.first())) || parts.size == 2 && headerRoleCue.containsMatchIn(parts.first())) &&
-        (parts.size == 1 || parts.last().any { it in "&·,+" } || parts.last().matches(Regex("""[\p{L}+#.]{2,30}"""))) &&
+        (parts.size == 1 || parts.last().any { it in "&·,+/" } || parts.last().matches(Regex("""[\p{L}+#.]{2,30}"""))) &&
         parts.none { item ->
             val label = heading(item)
             headerNoise.containsMatchIn(key(item)) || label in sections || label in fields ||
@@ -306,7 +306,7 @@ internal object CVTextProfileReader {
                 for ((field, v) in labelled) {
                     if (contact || field == "skills" || field in preferences && section in setOf(Section.PREFERENCES, Section.BODY, Section.SKILLS)) observe(field, v)
                 }
-                if (section == Section.OPENING && openingLines in 3..4 && headerRole != null)
+                if (section == Section.OPENING && openingLines in 3..6 && headerRole != null)
                     headerContact.addAll(values.keys.intersect(setOf("email", "phone", "city", "country")))
                 continue
             }
@@ -334,7 +334,7 @@ internal object CVTextProfileReader {
                     }
                 }
                 if (section == Section.OPENING && openingLines == 1 && name(line) != null && line.contains(' ')) headerName = line
-                if (section == Section.OPENING && openingLines in 3..4 && headerRole != null)
+                if (section == Section.OPENING && openingLines in 3..6 && headerRole != null)
                     headerContact.addAll(values.keys.intersect(setOf("email", "phone", "city", "country")))
             }
         }

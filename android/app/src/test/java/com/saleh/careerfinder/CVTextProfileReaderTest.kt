@@ -455,4 +455,37 @@ class CVTextProfileReaderTest {
             assertTrue(read.queryTitles.isEmpty())
         }
     }
+
+    @Test fun slashToolsAndFourOpeningContactLinesKeepOnlyReviewedHeaderTitle() {
+        val slash = "Software Engineer | Python / Kotlin"
+        val accepted = "Software Engineer | Python · Kotlin"
+        val packed = "Riyadh, Saudi Arabia | mira@example.org | +966 500000222"
+        val spread = "Riyadh, Saudi Arabia\nmira@example.org\n+966 500000222"
+        val fourLines = "City: Riyadh\nCountry: Saudi Arabia\nEmail: mira@example.org\nPhone: +966 500000222"
+        for ((case, role, contact) in listOf(
+            Triple("slash with packed anchors", slash, packed),
+            Triple("late phone with accepted separator", accepted, spread),
+            Triple("actual six printed lines", slash, spread),
+            Triple("four separate contact lines", accepted, fourLines)
+        )) {
+            val text = "Mira Quill\n$role\n$contact\nSkills: Python, Kotlin"
+            val read = CVTextProfileReader.read(text)
+            assertEquals(case, "Mira", read.facts["firstName"])
+            assertEquals(case, "Quill", read.facts["lastName"])
+            assertEquals(case, role, read.facts["headline"])
+            assertEquals(case, "Riyadh", read.facts["city"])
+            assertEquals(case, "SA", read.facts["country"])
+            assertEquals(case, "mira@example.org", read.facts["email"])
+            assertEquals(case, "+966 500000222", read.facts["phone"])
+            assertEquals(case, listOf("Software Engineer"), read.queryTitles)
+        }
+        for (section in listOf("Work Experience", "References")) {
+            val text = "Mira Quill\n$slash\nRiyadh, Saudi Arabia\nmira@example.org\n$section\n+966 500000222"
+            val read = CVTextProfileReader.read(text)
+            assertNull(section, read.facts["headline"])
+            assertTrue(section, read.queryTitles.isEmpty())
+        }
+        val unknownTool = CVTextProfileReader.read("Mira Quill\nSoftware Engineer | Python / Quill\n$packed")
+        assertTrue("Unreviewed tool cannot enter the query", unknownTool.queryTitles.isEmpty())
+    }
 }
