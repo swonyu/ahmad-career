@@ -45,6 +45,91 @@ struct CVProfileReaderCheck {
         return bytes
     }
 
+    private final class FailingOCRHandler: VNImageRequestHandler {
+        var attempts = 0
+        override func perform(_ requests: [VNRequest]) throws {
+            attempts += 1
+            if #available(macOS 14, *), attempts == 2 {
+                let request = requests[0]
+                let stages = try request.supportedComputeStageDevices
+                precondition(!stages.isEmpty && stages.keys.allSatisfy { stage in
+                    if case .cpu? = request.computeDevice(for: stage) { return true }
+                    return false
+                }, "A recovery attempt must use CPU on every stage")
+            }
+            throw NSError(domain: "FictionalOCRFailure", code: attempts)
+        }
+    }
+
+    static func checkTerminalOCRFailure() {
+        let image = scanImage(["Fictional"]).cgImage(forProposedRect: nil, context: nil, hints: nil)!
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        let handler = FailingOCRHandler(cgImage: image, options: [:])
+        var expectedAttempts = 1
+        if #available(macOS 14, *), let stages = try? request.supportedComputeStageDevices, !stages.isEmpty,
+           stages.values.allSatisfy({ devices in devices.contains { if case .cpu = $0 { return true }; return false } }) {
+            expectedAttempts = 2
+        }
+        do {
+            try CVProfileReader.performTextRecognition(request, with: handler)
+            preconditionFailure("A terminal OCR failure must reach the original coverage handler")
+        } catch {
+            let failure = error as NSError
+            check(handler.attempts == expectedAttempts && failure.domain == "FictionalOCRFailure" && failure.code == expectedAttempts,
+                  "Unsupported recovery keeps the original error; one supported CPU attempt surfaces its final error")
+        }
+    }
+
+    static func checkLegacyDirectPDFReplacement() throws {
+        let email = "fictional@example.test"
+        let a = textPDF("Full name: Lina Noor\nEmail: \(email)\nTarget roles: Software Engineer")
+        let b = textPDF("Full name: Lina Noor\nEmail: \(email)\nTarget roles: Accountant")
+        let digestB = ApplicationReadWire.sha256(b)
+        guard case .suggestions(let nextPDF, _) = CVProfileReader.read(b, fingerprint: digestB) else {
+            preconditionFailure("The replacement PDF must provide the candidate's email")
+        }
+
+        var prior = PhoneApplicationProfile()
+        prior.firstName = "Lina"
+        prior.phone = " "
+        try prior.selectResume(a, filename: "A.pdf")
+        prior.completeCVAutofill(for: ApplicationReadWire.sha256(a))
+        let encoded = try JSONEncoder().encode(prior)
+        let currentUndo = try JSONDecoder().decode(PhoneApplicationProfile.self, from: encoded)
+        var json = try JSONSerialization.jsonObject(with: encoded) as! [String: Any]
+        json.removeValue(forKey: "cvFieldOwnership")
+        func decode(_ object: [String: Any]) throws -> PhoneApplicationProfile {
+            try JSONDecoder().decode(PhoneApplicationProfile.self, from: JSONSerialization.data(withJSONObject: object))
+        }
+        let legacy = try decode(json)
+        check(legacy.cvFieldOwnership.fields["email"] == .legacyBlank && legacy.cvFieldOwnership.fields["phone"] == .legacyBlank
+              && legacy.cvFieldOwnership.fields["firstName"] == nil && legacy.cvFieldOwnership.sourceSHA256 == nil,
+              "A completed legacy PDF protects fillable blanks without claiming ownership of saved facts")
+        for (saved, expectedEmail) in [(legacy, ""), (currentUndo, email)] {
+            let home = nextPDF.fillingApplicationProfile(saved, identityProfile: saved)
+            var selected = saved
+            try selected.selectResume(b, filename: "B.pdf")
+            let editor = nextPDF.fillingApplicationProfile(selected, identityProfile: saved)
+            check(home.email == expectedEmail && editor.email == expectedEmail,
+                  "A direct replacement preserves the legacy clear and fills the current post-Undo unknown on both paths")
+        }
+        check(nextPDF.fillingApplicationProfile(legacy, identityProfile: legacy, explicitReview: true).email == email,
+              "Explicit reread may adopt an ambiguous legacy blank")
+
+        let incomplete: [[String: Any]] = [
+            ["resumeData": NSNull()], ["cvAutofillMarker": NSNull()], ["resumeRemoved": true],
+            ["cvAutofillMarker": "unknown:" + ApplicationReadWire.sha256(a)], ["resumeData": b.base64EncodedString()],
+            ["resumeSHA256": digestB]
+        ]
+        for overrides in incomplete {
+            let old = try decode(json.merging(overrides) { _, new in new })
+            check(old.cvFieldOwnership.fields["email"] == nil && old.cvFieldOwnership.fields["experienceLevel"] == .legacyBlank
+                  && nextPDF.fillingApplicationProfile(old, identityProfile: old).email == email,
+                  "Without the matching saved PDF and completion marker, only older neutral preferences are protected")
+        }
+    }
+
     static func renderedTextPDF(_ body: String) -> Data {
         let bytes = NSMutableData()
         let consumer = CGDataConsumer(data: bytes)!
@@ -666,6 +751,8 @@ struct CVProfileReaderCheck {
             print("Synthetic text and scan-only PDF fixtures created")
             return
         }
+        try checkLegacyDirectPDFReplacement()
+        checkTerminalOCRFailure()
         checkMarkdownCVs()
         await checkOrdinaryCVOccupations()
         check(PDFDocument(data: a)?.page(at: 0)?.string?.contains("ada@example.test") == true, "real PDFKit text document")
@@ -971,7 +1058,7 @@ struct CVProfileReaderCheck {
             Work preferences: Remote and hybrid
             References
             Email: reviewer@example.test
-            """, fingerprint: "public-synthetic")
+            """, fingerprint: String(repeating: "d", count: 64))
         let newProfile = complete.applying(Set(CVProfileSuggestions.Field.allCases), to: PhoneApplicationProfile(),
                                            allowDefaultPreferences: true)
         check(newProfile.firstName == "Lina" && newProfile.lastName == "Noor" && newProfile.headline == "Software Engineer", "name and title from CV layout")
@@ -981,6 +1068,101 @@ struct CVProfileReaderCheck {
         check(newProfile.skills == "Swift, SQL, Git, XCTest" && newProfile.targetRoles == "iOS Developer, QA Engineer"
             && newProfile.targetCountries == "SA, GB" && newProfile.experienceLevel == "mid"
             && newProfile.remote && newProfile.hybrid && !newProfile.onsite, "explicit skills and preferences across every supported profile field")
+        let defaults = PhoneApplicationProfile()
+        let owned = complete.fillingApplicationProfile(defaults, identityProfile: defaults)
+        check(owned.cvFieldOwnership.fields.count == CVProfileField.allCases.count, "Every supported field records its CV source")
+        let shorter = CVProfileSuggestions(text: "Full name: Lina Noor", fingerprint: "shorter")
+        let replaced = shorter.fillingApplicationProfile(owned, identityProfile: owned)
+        check(replaced.firstName == "Lina" && replaced.email.isEmpty && replaced.headline.isEmpty && replaced.city.isEmpty
+              && replaced.experienceLevel == "any" && replaced.remote && replaced.hybrid && replaced.onsite,
+              "A shorter matching CV clears prior CV-only facts and restores the neutral preference defaults")
+        let otherPreferences = CVProfileSuggestions(text: "Full name: Lina Noor\nExperience level: Senior\nWork preferences: Hybrid",
+                                                   fingerprint: "new-preferences")
+        let updated = otherPreferences.fillingApplicationProfile(owned, identityProfile: owned)
+        check(updated.experienceLevel == "senior" && updated.hybrid && !updated.remote && !updated.onsite,
+              "A replacement updates both previously imported preferences on a populated application profile")
+        let initiallySparse = shorter.fillingApplicationProfile(defaults, identityProfile: defaults)
+        let learned = otherPreferences.fillingApplicationProfile(initiallySparse, identityProfile: initiallySparse)
+        check(learned.experienceLevel == "senior" && learned.hybrid && !learned.remote && !learned.onsite,
+              "Previously unknown preferences can be learned from the next CV when neither default was chosen manually")
+        var enteredCity = defaults
+        enteredCity.city = "Jeddah"; enteredCity.recordManualCVChanges(from: defaults)
+        let currentBytes = try JSONEncoder().encode(enteredCity)
+        let currentDraft = try JSONDecoder().decode(PhoneApplicationProfile.self, from: currentBytes)
+        let firstUpload = otherPreferences.fillingApplicationProfile(currentDraft, identityProfile: currentDraft)
+        check(firstUpload.city == "Jeddah" && firstUpload.experienceLevel == "senior"
+              && firstUpload.hybrid && !firstUpload.remote && !firstUpload.onsite,
+              "Editing a city before the first CV does not make unknown preferences into manual choices after cold reopen")
+        var legacyJSON = try JSONSerialization.jsonObject(with: currentBytes) as! [String: Any]
+        legacyJSON.removeValue(forKey: "cvFieldOwnership")
+        let oldDraft = try JSONDecoder().decode(PhoneApplicationProfile.self, from: JSONSerialization.data(withJSONObject: legacyJSON))
+        let oldUpload = otherPreferences.fillingApplicationProfile(oldDraft, identityProfile: oldDraft)
+        check(oldUpload.experienceLevel == "any" && oldUpload.remote && oldUpload.hybrid && oldUpload.onsite,
+              "Only a genuinely missing ownership key protects ambiguous older neutral preferences")
+        legacyJSON["cvFieldOwnership"] = NSNull()
+        check((try? JSONDecoder().decode(PhoneApplicationProfile.self, from: JSONSerialization.data(withJSONObject: legacyJSON))) == nil,
+              "A present malformed ownership value is rejected rather than treated as an older draft")
+        var chosenDefaults = currentDraft
+        chosenDefaults.cvFieldOwnership.fields["experienceLevel"] = .manual
+        chosenDefaults.cvFieldOwnership.fields["workModes"] = .manual
+        let chosenUpload = otherPreferences.fillingApplicationProfile(chosenDefaults, identityProfile: chosenDefaults)
+        check(chosenUpload.experienceLevel == "any" && chosenUpload.remote && chosenUpload.hybrid && chosenUpload.onsite,
+              "Explicitly selected Any and all work modes remain unchanged on the first CV")
+        var differentName = defaults
+        differentName.firstName = "Another"
+        let differentFirstUpload = otherPreferences.fillingApplicationProfile(differentName, identityProfile: differentName)
+        check(differentFirstUpload.experienceLevel == "any" && differentFirstUpload.remote
+              && differentFirstUpload.hybrid && differentFirstUpload.onsite,
+              "A name entered into a new editor prevents automatic preferences from a different person's first CV")
+        var manualCity = owned
+        manualCity.city = "Tabuk"; manualCity.recordManualCVChanges(from: owned)
+        let abroad = CVProfileSuggestions(text: "Full name: Lina Noor\nCity: Dubai\nCountry: United Arab Emirates", fingerprint: "abroad")
+        let countryOnly = CVProfileSuggestions(text: "Full name: Lina Noor\nCountry: United Arab Emirates", fingerprint: "country-only")
+        for (city, expectedCountry) in [("Jeddah", ""), (" Dubai ", "AE")] {
+            var entered = defaults
+            entered.city = city; entered.recordManualCVChanges(from: defaults)
+            let first = abroad.fillingApplicationProfile(entered, identityProfile: entered)
+            let reread = abroad.fillingApplicationProfile(first, identityProfile: first, explicitReview: true)
+            check(first.city == city && first.country == expectedCountry && reread.city == city && reread.country == expectedCountry,
+                  "First import and reread keep a manual city coherent with the supplied country without rewriting its whitespace")
+        }
+        for replacement in [abroad, countryOnly] {
+            let heldLocation = replacement.fillingApplicationProfile(manualCity, identityProfile: manualCity)
+            check(heldLocation.city == "Tabuk" && heldLocation.country.isEmpty,
+                  "A retained manual city is never paired with a replacement country's conflicting or missing city")
+        }
+        var clearedCity = owned
+        clearedCity.city = "  "; clearedCity.recordManualCVChanges(from: owned)
+        let countryWithBlankCity = countryOnly.fillingApplicationProfile(clearedCity, identityProfile: clearedCity)
+        check(countryWithBlankCity.city == "  " && countryWithBlankCity.country == "AE",
+              "A deliberately blank city stays blank while a provided country can fill")
+        var manuallyCleared = owned
+        for field in CVProfileField.allCases { field.assign(field.current(in: defaults), to: &manuallyCleared) }
+        manuallyCleared.recordManualCVChanges(from: owned)
+        let restored = complete.fillingApplicationProfile(manuallyCleared,
+            identityProfile: manuallyCleared, explicitReview: true)
+        check(CVProfileField.allCases.allSatisfy { $0.current(in: restored) == $0.current(in: defaults) }
+              && restored.cvFieldOwnership.manualFields.count == CVProfileField.allCases.count,
+              "All explicit clears and neutral preferences stay protected")
+        let different = CVProfileSuggestions(text: "Full name: Another Candidate\nCity: London\nTarget roles: Accountant", fingerprint: "other")
+        let guarded = different.fillingApplicationProfile(owned, identityProfile: owned)
+        check(guarded.firstName == "Lina" && guarded.city == "Jeddah" && guarded.targetRoles == owned.targetRoles,
+              "The editor cannot replace existing automatic fields when the new document names another person")
+        var legacy = defaults
+        legacy.firstName = "Lina"
+        let repeated = complete.fillingApplicationProfile(legacy,
+            identityProfile: legacy, sameSavedSearchFile: true)
+        let reopenedLegacy = try JSONDecoder().decode(PhoneApplicationProfile.self, from: JSONEncoder().encode(repeated))
+        let later = CVProfileSuggestions(text: "Full name: Lina Noor\nEmail: tester@example.test\nExperience level: Senior\nWork preferences: Hybrid",
+                                         fingerprint: String(repeating: "b", count: 64))
+        let replacedLegacy = later.fillingApplicationProfile(reopenedLegacy, identityProfile: reopenedLegacy)
+        check(repeated.firstName == "Lina" && repeated.cvFieldOwnership.fields["firstName"] == nil
+              && replacedLegacy.email.isEmpty && replacedLegacy.experienceLevel == "any"
+              && replacedLegacy.remote && replacedLegacy.hybrid && replacedLegacy.onsite,
+              "Legacy blanks and neutral preferences stay protected across cold reopen and a different CV")
+        let chosen = later.fillingApplicationProfile(reopenedLegacy,
+            identityProfile: reopenedLegacy, explicitReview: true)
+        check(chosen.email == "tester@example.test", "An explicit reread may adopt a previously ambiguous legacy blank")
         let summaryIntent = CVProfileSuggestions(text: """
             Name: Layla Example
             Location: Jeddah, Saudi Arabia

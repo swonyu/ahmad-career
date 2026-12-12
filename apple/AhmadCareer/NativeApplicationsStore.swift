@@ -159,6 +159,7 @@ final class NativeApplicationsStore: ObservableObject {
     var workspaceScope: PhoneRecordScope { state.recordScope }
     var searchCVIdentifier: UUID? { state.searchCV?.id }
     var searchCVFilename: String? { state.searchCV?.filename }
+    func matchesSearchCVBytes(_ bytes: Data) -> Bool { state.searchCV?.bytes == bytes }
     var applicationPDFMatchesSearchCV: Bool {
         guard let searchCV = state.searchCV, searchCV.filename.lowercased().hasSuffix(".pdf"),
               !state.profile.resumeRemoved, let resume = state.profile.resumeData,
@@ -1417,7 +1418,7 @@ final class NativeApplicationsStore: ObservableObject {
             if draft != originalProfile { next.retainDraft(draft, basedOn: context.revision) }
             next.searchCV = source
             try persist(next)
-            if draft != originalProfile { plan = nil }
+            if draft.hasUserFacingChanges(comparedTo: originalProfile) { plan = nil }
             message = nil
             return true
         } catch { message = error.localizedDescription; return false }
@@ -1453,20 +1454,26 @@ final class NativeApplicationsStore: ObservableObject {
             message = "The workspace changed. Keep this editor open and reconnect to the original workspace before saving its draft."; return false
         }
         do {
+            var draft = draft
+            draft.recordUntrackedCVClears(from: state.profile)
+            let fieldsChanged = draft.hasUserFacingChanges(comparedTo: state.profile)
             var next = state; next.retainDraft(draft, basedOn: context.revision)
-            try persist(next); plan = nil
+            try persist(next)
+            if fieldsChanged { plan = nil }
             return true
         } catch { message = error.localizedDescription; return false }
     }
     /// A successful read with no field changes only records local work; it does not dirty or upload the profile.
     @discardableResult
-    func completeLocalCVAutofill(for fingerprint: String, context: ApplicationProfileEditContext) -> Bool {
-        guard context.matches(state), !busy, !hasConflict(for: context),
-              state.profile.resumeData != nil,
+    func completeLocalCVAutofill(for fingerprint: String, context: ApplicationProfileEditContext,
+                                 originalProfile: PhoneApplicationProfile, ownership: CVFieldOwnership? = nil) -> Bool {
+        guard context == editContext, !busy, !hasConflict(for: context),
+              state.profile == originalProfile, state.profile.resumeData != nil,
               state.profile.resumeSHA256?.lowercased() == fingerprint.lowercased() else { return false }
         do {
             var next = state
             next.profile.completeCVAutofill(for: fingerprint)
+            if let ownership { next.profile.cvFieldOwnership = ownership }
             try persist(next)
             return true
         } catch { message = error.localizedDescription; return false }
@@ -1509,6 +1516,7 @@ final class NativeApplicationsStore: ObservableObject {
             try requireReconciledWrite()
             guard !containsHistoricalProfileText(draft) else { throw MobileApplicationError(message: Self.historicalWriteMessage) }
             var draft = draft
+            draft.recordUntrackedCVClears(from: state.profile)
             if !draft.website.isEmpty {
                 guard let link = MobileApplicationPolicy.newProfileWebsiteURL(draft.website) else {
                     throw MobileApplicationError(message: "Use a shorter public HTTPS portfolio link. Your edits are kept in this editor.")
@@ -1525,8 +1533,12 @@ final class NativeApplicationsStore: ObservableObject {
                 guard let data = draft.resumeData else { throw MobileApplicationError(message: "Choose your PDF again before saving this draft.") }
                 if let error = MobileApplicationPolicy.resumeError(data, filename: draft.resumeName) { throw MobileApplicationError(message: error) }
             }
+            let localOnly = !state.profileNeedsSync && !draft.hasUserFacingChanges(comparedTo: state.profile)
+                && draft.cvFieldOwnership != state.profile.cvFieldOwnership
             var next = state; next.retainDraft(draft, basedOn: context.revision)
-            try persist(next); plan = nil
+            try persist(next)
+            if localOnly { message = "Your application draft is saved on this phone."; return true }
+            plan = nil
             guard let client else { message = "Your application draft is saved on this phone."; return true }
             guard linkedInProfileSupported == true || (draft.linkedin.isEmpty && (state.latestServerProfile?.linkedin.isEmpty ?? true)) else {
                 throw MobileApplicationError(message: "This service has not confirmed support for LinkedIn profile links. Your edits are kept on this phone. Refresh the connection or ask its operator to update the service.")
@@ -2491,7 +2503,12 @@ final class NativeApplicationsStore: ObservableObject {
     /// The confirmation explicitly replaces the local profile, merges links/history and uploads nothing.
     @discardableResult
     func mergeBackup(_ backup: PhoneWorkspaceBackup, context: PhoneWorkspaceActionContext, replaceProfile: Bool = true) -> Bool {
-        mergeBackup(backup, context: context, replaceProfile: replaceProfile, unpairedSearchCV: nil)
+        var backup = backup
+        // A file without local CV provenance restores the chosen snapshot, including blank values.
+        if replaceProfile, backup.draft.profile.cvFieldOwnership.sourceSHA256 == nil {
+            for field in CVProfileField.allCases { backup.draft.profile.cvFieldOwnership.fields[field.rawValue] = .manual }
+        }
+        return mergeBackup(backup, context: context, replaceProfile: replaceProfile, unpairedSearchCV: nil)
     }
     private func mergeBackup(_ backup: PhoneWorkspaceBackup, context: PhoneWorkspaceActionContext, replaceProfile: Bool,
                              unpairedSearchCV: PhoneSearchCV?) -> Bool {

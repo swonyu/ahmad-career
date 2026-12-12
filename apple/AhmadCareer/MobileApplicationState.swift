@@ -36,6 +36,13 @@ struct ApplicationServerProfile {
 struct LinkedInProfileSuggestion: Equatable {
     enum Field: String, CaseIterable, Hashable {
         case givenName, familyName, verifiedEmail
+        var profileField: CVProfileField {
+            switch self {
+            case .givenName: return .firstName
+            case .familyName: return .lastName
+            case .verifiedEmail: return .email
+            }
+        }
         var label: String {
             switch self {
             case .givenName: return "First or single name"
@@ -89,11 +96,15 @@ struct LinkedInProfileSuggestion: Equatable {
     func defaultFields(in draft: PhoneApplicationProfile) -> Set<Field> {
         Set(Field.allCases.filter { value(for: $0) != nil && current($0, in: draft).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
     }
-    func applying(_ selected: Set<Field>, to draft: PhoneApplicationProfile) -> PhoneApplicationProfile {
+    func applying(_ selected: Set<Field>, to draft: PhoneApplicationProfile, explicitChoice: Bool = true) -> PhoneApplicationProfile {
         var next = draft
-        if selected.contains(.givenName), let givenName { next.firstName = givenName }
-        if selected.contains(.familyName), let familyName { next.lastName = familyName }
-        if selected.contains(.verifiedEmail), let verifiedEmail { next.email = verifiedEmail }
+        for field in selected {
+            guard let value = value(for: field) else { continue }
+            let key = field.profileField.rawValue
+            if !explicitChoice && !next.cvFieldOwnership.permitsFill(field.profileField) { continue }
+            field.profileField.assign(value, to: &next)
+            if explicitChoice { next.cvFieldOwnership.fields[key] = .manual }
+        }
         return next
     }
 
@@ -102,7 +113,7 @@ struct LinkedInProfileSuggestion: Equatable {
             let saved = current(field, in: draft).trimmingCharacters(in: .whitespacesAndNewlines)
             if let value = value(for: field), !saved.isEmpty, saved.caseInsensitiveCompare(value) != .orderedSame { return draft }
         }
-        return applying(defaultFields(in: draft), to: draft)
+        return applying(defaultFields(in: draft), to: draft, explicitChoice: false)
     }
 }
 
@@ -697,6 +708,7 @@ struct PhoneWorkspaceBackup: Codable {
             p.targetCountries = targetCountries.joined(separator: ", "); p.remote = workModes.contains("remote")
             p.hybrid = workModes.contains("hybrid"); p.onsite = workModes.contains("on-site")
             p.experienceLevel = experienceLevel; p.website = website; p.linkedin = linkedin
+            p.protectUnattributedCVPreferences()
             if let resume {
                 guard resume.mime == "application/pdf", (8...MobileApplicationPolicy.maximumResumeBytes).contains(resume.size),
                       resume.sha256.range(of: #"^[a-f0-9]{64}$"#, options: .regularExpression) != nil else {
@@ -1423,7 +1435,14 @@ struct PhoneApplicationState: Codable, Equatable {
         for id in ids where !holdsSubmission(id) { submissionHolds.append(PhoneSubmissionHold(scope: recordScope, planID: id)) }
     }
     mutating func retainDraft(_ draft: PhoneApplicationProfile, basedOn revision: Int?) {
-        profile = draft; profileRevision = revision; profileNeedsSync = true
+        var next = draft
+        next.reconcileCVFieldOwnership()
+        if !next.hasUserFacingChanges(comparedTo: profile), next.cvFieldOwnership != profile.cvFieldOwnership,
+           revision == profileRevision {
+            profile = next
+            return
+        }
+        profile = next; profileRevision = revision; profileNeedsSync = true
     }
     mutating func receive(_ server: ApplicationServerProfile) {
         if let latestServerRevision, server.revision < latestServerRevision { return }

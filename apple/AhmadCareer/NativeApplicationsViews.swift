@@ -703,30 +703,49 @@ private struct CVImportPatch {
     private struct Entry {
         let previous: String
         let imported: String
+        let previousOrigin: CVFieldOwnership.Origin?
+        let importedOrigin: CVFieldOwnership.Origin?
     }
 
     let fingerprint: String
-    private var entries: [CVProfileSuggestions.Field: Entry]
+    private var entries: [CVProfileField: Entry]
     private var importedSections: [CVProfileSection]
+    private let previousSourceSHA256: String?
     private var appliedLocation: (city: String, country: String)?
 
     init(fingerprint: String, before: PhoneApplicationProfile, after: PhoneApplicationProfile,
-         fields: Set<CVProfileSuggestions.Field>) {
+         fields: Set<CVProfileField>) {
         self.fingerprint = fingerprint
+        previousSourceSHA256 = before.cvFieldOwnership.sourceSHA256
         importedSections = before.cvSections.isEmpty ? after.cvSections : []
         entries = Dictionary(uniqueKeysWithValues: fields.compactMap { field in
             let previous = field.current(in: before)
             let imported = field.current(in: after)
-            return previous == imported ? nil : (field, Entry(previous: previous, imported: imported))
+            let previousOrigin = before.cvFieldOwnership.fields[field.rawValue]
+            let importedOrigin = after.cvFieldOwnership.fields[field.rawValue]
+            guard previous != imported || (previousOrigin != importedOrigin && importedOrigin != .legacyBlank) else { return nil }
+            return (field, Entry(previous: previous, imported: imported, previousOrigin: previousOrigin, importedOrigin: importedOrigin))
         })
     }
 
     var hasChanges: Bool { !entries.isEmpty || !importedSections.isEmpty }
-    mutating func use(_ value: String, for field: CVProfileSuggestions.Field, in profile: inout PhoneApplicationProfile) {
+    mutating func forget(_ field: CVProfileField) {
+        entries[field] = nil
+        if appliedLocation != nil && (field == .city || field == .country) {
+            entries[.city] = nil
+            entries[.country] = nil
+            appliedLocation = nil
+        }
+    }
+    mutating func use(_ value: String, for field: CVProfileField, in profile: inout PhoneApplicationProfile) {
         let previous = field.current(in: profile)
-        guard previous != value else { return }
+        let previousOrigin = profile.cvFieldOwnership.fields[field.rawValue]
+        guard previous != value || previousOrigin != .manual else { return }
         field.assign(value, to: &profile)
-        entries[field] = Entry(previous: previous, imported: field.current(in: profile))
+        let imported = field.current(in: profile)
+        // An explicitly chosen field is a user override until this selection is undone.
+        profile.cvFieldOwnership.fields[field.rawValue] = .manual
+        entries[field] = Entry(previous: previous, imported: imported, previousOrigin: previousOrigin, importedOrigin: .manual)
     }
 
     mutating func useLocation(city: String, country: String, in profile: inout PhoneApplicationProfile) {
@@ -744,7 +763,9 @@ private struct CVImportPatch {
             entries[.country] = nil
             self.appliedLocation = nil
         }
-        entries = entries.filter { field, entry in field.current(in: profile) == entry.imported }
+        entries = entries.filter { field, entry in
+            field.current(in: profile) == entry.imported && profile.cvFieldOwnership.fields[field.rawValue] == entry.importedOrigin
+        }
         importedSections.removeAll { !profile.cvSections.contains($0) }
         return entries.count + importedSections.count != count
     }
@@ -753,9 +774,11 @@ private struct CVImportPatch {
         var patch = self
         _ = patch.forgetEditedFields(in: profile)
         var result = profile
+        result.cvFieldOwnership.sourceSHA256 = previousSourceSHA256
         result.cvSections.removeAll { patch.importedSections.contains($0) }
         for (field, entry) in patch.entries {
             field.assign(entry.previous, to: &result)
+            result.cvFieldOwnership.fields[field.rawValue] = entry.previousOrigin
         }
         return result
     }
@@ -821,7 +844,16 @@ struct NativeApplicationProfileEditor: View {
         _draft = State(initialValue: model.profile); _original = State(initialValue: model.profile)
         _originallyDirty = State(initialValue: model.profileNeedsSync); _context = State(initialValue: model.editContext)
     }
-    private var changed: Bool { draft.hasUserFacingChanges(comparedTo: original) }
+    private var changed: Bool {
+        draft.hasUserFacingChanges(comparedTo: original) || draft.cvFieldOwnership.manualFields != original.cvFieldOwnership.manualFields
+    }
+    private func manualBinding<Value>(_ path: WritableKeyPath<PhoneApplicationProfile, Value>, _ field: CVProfileField) -> Binding<Value> {
+        Binding(get: { draft[keyPath: path] }, set: { value in
+            draft[keyPath: path] = value
+            draft.cvFieldOwnership.fields[field.rawValue] = .manual
+            cvImportPatch?.forget(field)
+        })
+    }
     // The store acknowledges this editor's new revision before refreshing the workspace.
     private var conflicts: Bool { !saving && model.hasConflict(for: context) }
     private var occupied: Bool { saving || model.busy || readingPDF }
@@ -842,7 +874,9 @@ struct NativeApplicationProfileEditor: View {
                                 Text(l10n("Repair replaces unreadable characters with � in this draft. Review every field before saving. Choose a new PDF or remove the current one if its filename is affected."))
                                     .font(.footnote).fixedSize(horizontal: false, vertical: true)
                                 Button(l10n("Repair displayed text in this draft")) {
-                                    draft = model.repairedHistoricalProfileDraft(draft)
+                                    var repaired = model.repairedHistoricalProfileDraft(draft)
+                                    repaired.recordManualCVChanges(from: draft)
+                                    draft = repaired
                                 }.disabled(occupied).accessibilityIdentifier("profile.repairHistoricalText")
                             }
                         }
@@ -876,13 +910,13 @@ struct NativeApplicationProfileEditor: View {
                                     .font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary)
                                     .fixedSize(horizontal: false, vertical: true)
                                     .accessibilityIdentifier("application.firstName.label")
-                                TextField(l10n("First or single name"), text: $draft.firstName).textContentType(.givenName)
+                                TextField(l10n("First or single name"), text: manualBinding(\.firstName, .firstName)).textContentType(.givenName)
                                     .accessibilityLabel(l10n("First or single name"))
                                     .accessibilityIdentifier("application.firstName").focused($focusedField, equals: "firstName")
                             }
                             .id("profile.contactDetails")
                             NativeLabeledInput(l10n("Last name (optional)"), fieldID: "application.lastName") {
-                                TextField(l10n("Last name (optional)"), text: $draft.lastName).textContentType(.familyName)
+                                TextField(l10n("Last name (optional)"), text: manualBinding(\.lastName, .lastName)).textContentType(.familyName)
                                     .focused($focusedField, equals: "lastName").accessibilityIdentifier("application.lastName")
                             }
                             VStack(alignment: .leading, spacing: 6) {
@@ -890,7 +924,7 @@ struct NativeApplicationProfileEditor: View {
                                     .font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary)
                                     .fixedSize(horizontal: false, vertical: true)
                                     .accessibilityIdentifier("application.email.label")
-                                TextField(l10n("Email"), text: $draft.email).textContentType(.emailAddress).keyboardType(.emailAddress)
+                                TextField(l10n("Email"), text: manualBinding(\.email, .email)).textContentType(.emailAddress).keyboardType(.emailAddress)
                                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                                     .environment(\.layoutDirection, .leftToRight)
                                     .accessibilityLabel(l10n("Email"))
@@ -902,19 +936,19 @@ struct NativeApplicationProfileEditor: View {
                                     .accessibilityIdentifier("application.email.issue")
                             }
                             NativeLabeledInput(l10n("Phone (optional)"), fieldID: "application.phone") {
-                                TextField(l10n("Phone (optional)"), text: $draft.phone).textContentType(.telephoneNumber).keyboardType(.phonePad)
+                                TextField(l10n("Phone (optional)"), text: manualBinding(\.phone, .phone)).textContentType(.telephoneNumber).keyboardType(.phonePad)
                                     .environment(\.layoutDirection, .leftToRight)
                                     .focused($focusedField, equals: "phone").accessibilityIdentifier("application.phone")
                             }
                             NativeLabeledInput(l10n("City (optional)"), fieldID: "application.city") {
-                                TextField(l10n("City (optional)"), text: $draft.city).textContentType(.addressCity)
+                                TextField(l10n("City (optional)"), text: manualBinding(\.city, .city)).textContentType(.addressCity)
                                     .focused($focusedField, equals: "city").accessibilityIdentifier("application.city")
                                     #if DEBUG
                                     .onAppear { recordProfileFocus(.rowAppeared) }
                                     .onDisappear { recordProfileFocus(.rowDisappeared) }
                                     #endif
                             }
-                            Picker(l10n("Country or region"), selection: $draft.country) {
+                            Picker(l10n("Country or region"), selection: manualBinding(\.country, .country)) {
                                 Text(l10n("Choose (optional)")).tag("")
                                 ForEach(Locale.Region.isoRegions.map(\.identifier).sorted { countryName($0) < countryName($1) }, id: \.self) { code in
                                     Text(l10n(countryName(code))).tag(code)
@@ -1003,7 +1037,7 @@ struct NativeApplicationProfileEditor: View {
                                         Task {
                                             readingPDF = true
                                             defer { readingPDF = false; checkpointBackgroundDraftIfReady() }
-                                            await readCVDetails(bytes, fingerprint: fingerprint)
+                                            await readCVDetails(bytes, fingerprint: fingerprint, explicitReview: true)
                                         }
                                     }.disabled(occupied || conflicts)
                                         .accessibilityIdentifier("profile.cvReview.read")
@@ -1096,15 +1130,15 @@ struct NativeApplicationProfileEditor: View {
                     if original.resumeName.isEmpty { identitySections }
                     Section(l10n("Your experience")) {
                         NativeLabeledInput(l10n("Professional headline (optional)"), fieldID: "application.headline") {
-                            TextField(l10n("Professional headline (optional)"), text: $draft.headline, axis: .vertical)
+                            TextField(l10n("Professional headline (optional)"), text: manualBinding(\.headline, .headline), axis: .vertical)
                                 .focused($focusedField, equals: "headline").accessibilityIdentifier("application.headline")
                         }
                         NativeLabeledInput(l10n("Skills, separated by commas"), fieldID: "application.skills") {
-                            TextField(l10n("Add skills"), text: $draft.skills, axis: .vertical)
+                            TextField(l10n("Add skills"), text: manualBinding(\.skills, .skills), axis: .vertical)
                                 .focused($focusedField, equals: "skills").accessibilityIdentifier("application.skills")
                         }
                         NativeLabeledInput(l10n("Portfolio HTTPS link (optional)"), fieldID: "application.website") {
-                            TextField("https://", text: $draft.website)
+                            TextField("https://", text: manualBinding(\.website, .website))
                                 .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                                 .environment(\.layoutDirection, .leftToRight)
                                 .focused($focusedField, equals: "website").accessibilityIdentifier("application.website")
@@ -1113,7 +1147,7 @@ struct NativeApplicationProfileEditor: View {
                             NativeLabeledInput(l10n("Career stage"), fieldID: "application.experienceLevel") {
                                 Menu {
                                     ForEach(["any", "entry", "mid", "senior"], id: \.self) { level in
-                                        Button { draft.experienceLevel = level } label: {
+                                        Button { manualBinding(\.experienceLevel, .experienceLevel).wrappedValue = level } label: {
                                             if level == draft.experienceLevel {
                                                 Label(careerStageTitle(level), systemImage: "checkmark")
                                             } else {
@@ -1136,7 +1170,7 @@ struct NativeApplicationProfileEditor: View {
                                 .accessibilityIdentifier("application.experienceLevel")
                             }
                         } else {
-                            Picker(l10n("Career stage"), selection: $draft.experienceLevel) {
+                            Picker(l10n("Career stage"), selection: manualBinding(\.experienceLevel, .experienceLevel)) {
                                 Text(l10n("Any / not specified")).tag("any"); Text(l10n("Entry level")).tag("entry")
                                 Text(l10n("Mid level")).tag("mid"); Text(l10n("Senior")).tag("senior")
                             }
@@ -1144,7 +1178,7 @@ struct NativeApplicationProfileEditor: View {
                     }
                     Section {
                         NativeLabeledInput(l10n("LinkedIn profile (optional)"), fieldID: "application.linkedin") {
-                            TextField(l10n("LinkedIn profile (optional)"), text: $draft.linkedin)
+                            TextField(l10n("LinkedIn profile (optional)"), text: manualBinding(\.linkedin, .linkedin))
                                 .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                                 .environment(\.layoutDirection, .leftToRight)
                                 .focused($focusedField, equals: "linkedin").accessibilityIdentifier("application.linkedin")
@@ -1162,16 +1196,16 @@ struct NativeApplicationProfileEditor: View {
                     }
                     Section {
                         NativeLabeledInput(l10n("Target roles, separated by commas"), fieldID: "application.targetRoles") {
-                            TextField(l10n("Target roles, separated by commas"), text: $draft.targetRoles, axis: .vertical)
+                            TextField(l10n("Target roles, separated by commas"), text: manualBinding(\.targetRoles, .targetRoles), axis: .vertical)
                                 .focused($focusedField, equals: "roles").accessibilityIdentifier("application.targetRoles")
                         }
                         NativeLabeledInput(l10n("Target country codes (optional)"), fieldID: "application.targetCountries") {
-                            TextField(l10n("Target country codes (optional)"), text: $draft.targetCountries)
+                            TextField(l10n("Target country codes (optional)"), text: manualBinding(\.targetCountries, .targetCountries))
                                 .textInputAutocapitalization(.characters).autocorrectionDisabled()
                                 .environment(\.layoutDirection, .leftToRight)
                                 .focused($focusedField, equals: "countries").accessibilityIdentifier("application.targetCountries")
                         }
-                        Toggle(l10n("Remote"), isOn: $draft.remote); Toggle(l10n("Hybrid"), isOn: $draft.hybrid); Toggle(l10n("On site"), isOn: $draft.onsite)
+                        Toggle(l10n("Remote"), isOn: manualBinding(\.remote, .workModes)); Toggle(l10n("Hybrid"), isOn: manualBinding(\.hybrid, .workModes)); Toggle(l10n("On site"), isOn: manualBinding(\.onsite, .workModes))
                     } header: { Text(l10n("Job preferences")) } footer: {
                         Text(l10n("Enter two-letter country codes separated by commas, or leave them blank. Only a role you choose on Search fills the job-title field. Other preferences do not filter results or establish work authorization."))
                     }
@@ -1239,6 +1273,7 @@ struct NativeApplicationProfileEditor: View {
                                 await readLinkedInPDF(bytes)
                                 return
                             }
+                            let previousProfile = draft
                             var replacement = draft
                             if let patch = cvImportPatch, patch.fingerprint == draft.resumeSHA256 {
                                 replacement = patch.revertingUntouched(in: replacement)
@@ -1249,7 +1284,7 @@ struct NativeApplicationProfileEditor: View {
                             cvImportPatch = nil; cvReadMessage = nil; cvReadCoverage = nil
                             draft = replacement; issue = nil
                             if let fingerprint = replacement.resumeSHA256 {
-                                await readCVDetails(bytes, fingerprint: fingerprint)
+                                await readCVDetails(bytes, fingerprint: fingerprint, identityProfile: previousProfile)
                             }
                         } catch {
                             if !MobileApplicationPolicy.isFileSelectionCancelled(error) { issue = error.localizedDescription }
@@ -1376,6 +1411,7 @@ struct NativeApplicationProfileEditor: View {
                                 return
                             }
                             draft = current.applying(selectedLinkedInFields, to: draft)
+                            for field in selectedLinkedInFields { cvImportPatch?.forget(field.profileField) }
                             reviewingLinkedIn = nil; selectedLinkedInFields = []; issue = nil
                         } label: {
                             linkedInActionLabel("Use selected details in my draft")
@@ -1576,7 +1612,7 @@ struct NativeApplicationProfileEditor: View {
             HStack(spacing: 12) {
                 if focusedField == "email" {
                     Button {
-                        draft.email = ""
+                        manualBinding(\.email, .email).wrappedValue = ""
                     } label: {
                         Label {
                             if !dynamicTypeSize.isAccessibilitySize { Text(l10n("Clear email")) }
@@ -1587,7 +1623,7 @@ struct NativeApplicationProfileEditor: View {
                     }
                     .accessibilityLabel(l10n("Clear email"))
                     .accessibilityIdentifier("profile.email.clear")
-                    .disabled(draft.email.isEmpty)
+                    .disabled(draft.email.isEmpty && draft.cvFieldOwnership.fields[CVProfileField.email.rawValue] == .manual)
                 }
                 Spacer()
                 Button {
@@ -1642,13 +1678,15 @@ struct NativeApplicationProfileEditor: View {
         }
     }
     private func persistReadMarkerIfOnlyChange() {
-        guard !changed, draft.cvAutofillMarker != original.cvAutofillMarker,
+        guard !changed, draft.cvAutofillMarker != original.cvAutofillMarker || draft.cvFieldOwnership != original.cvFieldOwnership,
               !draft.needsCVAutofill, let fingerprint = draft.resumeSHA256 else { return }
-        if model.completeLocalCVAutofill(for: fingerprint, context: context) {
+        if model.completeLocalCVAutofill(for: fingerprint, context: context, originalProfile: original, ownership: draft.cvFieldOwnership) {
             original.cvAutofillMarker = draft.cvAutofillMarker
+            original.cvFieldOwnership = draft.cvFieldOwnership
         }
     }
-    private func readCVDetails(_ bytes: Data, fingerprint: String) async {
+    private func readCVDetails(_ bytes: Data, fingerprint: String, explicitReview: Bool = false,
+                               identityProfile: PhoneApplicationProfile? = nil) async {
         let ticket = cvReadGate.next()
         cvReview = nil; cvReviewExpanded = false; cvReadMessage = nil; cvReadCoverage = nil; cvUsedApple = false
         let locale = l10n.locale
@@ -1668,21 +1706,18 @@ struct NativeApplicationProfileEditor: View {
         switch result.outcome {
         case .suggestions(let suggestion, let scanned):
             cvWasScanned = scanned
-            let allowDefaultPreferences = !original.hasContent
-            let available = suggestion.availableFields(in: draft, allowDefaultPreferences: allowDefaultPreferences)
-            let includeSections = draft.cvSections.isEmpty && !suggestion.sections.isEmpty
-            if available.isEmpty && !includeSections {
+            let before = draft
+            var after = suggestion.fillingApplicationProfile(before, identityProfile: identityProfile ?? before, explicitReview: explicitReview)
+            if before.cvSections.isEmpty { after.cvSections = suggestion.sections }
+            let patch = CVImportPatch(fingerprint: fingerprint, before: before, after: after, fields: Set(CVProfileField.allCases))
+            draft = after
+            if !patch.hasChanges {
                 let differs = suggestion.values.contains { field, value in field.current(in: draft) != value }
                 cvReadMessage = differs
                     ? "Some CV details differ from your profile. Review them to choose which values to use."
                     : "Details found in the CV are already filled in your profile. Your entries were kept."
             } else {
-                let before = draft
-                var after = suggestion.applying(available, to: before, allowDefaultPreferences: allowDefaultPreferences)
-                if includeSections { after.cvSections = suggestion.sections }
-                let patch = CVImportPatch(fingerprint: fingerprint, before: before, after: after, fields: available)
-                draft = after
-                cvImportPatch = patch.hasChanges ? patch : nil
+                cvImportPatch = patch
                 cvReadMessage = "Empty profile fields were filled from this CV on your phone. Check them before Save."
             }
             cvReview = suggestion

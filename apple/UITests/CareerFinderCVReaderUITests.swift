@@ -2317,6 +2317,12 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try require(try profileValue("application.city", app: app, forward: true) == "Tabuk",
                     "The manually entered city remains saved", app: app)
         captureCV("legacy-clear-preserved", app: app)
+        try selectPDF("CV-Reader-Realistic.pdf", app: app)
+        let review = item("profile.cvReview.expand", app: app)
+        try reveal(review, app: app)
+        try wait("The reselected PDF finished reading", app: app) { review.exists && review.isEnabled }
+        try reveal(first, app: app, forward: false)
+        try require(nameIsBlank(first), "Reselecting the same PDF keeps the saved name clear", app: app)
     }
 
     func testWrappedExpertisePDFSkillsSurvivePrimarySave() throws {

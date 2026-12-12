@@ -29,6 +29,7 @@ def body_after(text: str, marker: str) -> str:
     raise ValueError(f"Unclosed source block: {marker}")
 
 
+cv_patch = body_after(source, "private struct CVImportPatch")
 editor = source.split("struct NativeApplicationProfileEditor: View {", 1)[1].split(
     "private func serverProfile(", 1
 )[0]
@@ -63,6 +64,8 @@ helper = body_after(editor, helper_marker)
 swift = r'''
 import Foundation
 import Darwin
+
+private struct CVImportPatch { __CV_PATCH__ }
 
 private enum Phase { case active, inactive, background }
 
@@ -106,6 +109,24 @@ private enum Phase { case active, inactive, background }
 
 @main private struct Check {
     @MainActor static func main() throws {
+        var before = PhoneApplicationProfile()
+        before.cvFieldOwnership.sourceSHA256 = "previous"
+        before.city = "Riyadh"
+        before.cvFieldOwnership.fields["city"] = .imported("Riyadh")
+        var after = before
+        after.city = "Jeddah"
+        after.email = "fictional@example.invalid"
+        after.cvFieldOwnership.sourceSHA256 = "current"
+        after.cvFieldOwnership.fields["city"] = .imported("Jeddah")
+        after.cvFieldOwnership.fields["email"] = .imported(after.email)
+        let patch = CVImportPatch(fingerprint: "current", before: before, after: after, fields: [.city, .email])
+        precondition(patch.revertingUntouched(in: after) == before)
+        after.cvFieldOwnership.fields["city"] = .manual
+        let kept = patch.revertingUntouched(in: after)
+        precondition(kept.city == "Jeddah" && kept.cvFieldOwnership.fields["city"] == .manual
+                     && kept.email.isEmpty && kept.cvFieldOwnership.fields["email"] == nil)
+        print("CV Undo restored prior values and ownership and retained the reconfirmed city")
+
         let pdf = SyntheticPDF.onePage
         let success = Editor()
         success.draft.firstName = "Edited"
@@ -182,6 +203,7 @@ private enum Phase { case active, inactive, background }
 }
 '''
 for marker, value in {
+    "__CV_PATCH__": cv_patch,
     "__CHANGED__": changed,
     "__OCCUPIED__": occupied,
     "__HELPER__": helper,

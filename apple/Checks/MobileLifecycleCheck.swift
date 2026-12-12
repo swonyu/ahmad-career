@@ -1360,9 +1360,9 @@ private final class LifecycleSuite {
             let context = local.editContext
             try check(local.profile.needsCVAutofill && !local.profileNeedsSync,
                       "A local legacy PDF can need a read without an online profile change")
-            try check(!local.completeLocalCVAutofill(for: "wrong-digest", context: context),
+            try check(!local.completeLocalCVAutofill(for: "wrong-digest", context: context, originalProfile: selected),
                       "A stale read cannot complete a different PDF")
-            try check(local.completeLocalCVAutofill(for: selected.resumeSHA256!, context: context)
+            try check(local.completeLocalCVAutofill(for: selected.resumeSHA256!, context: context, originalProfile: selected)
                       && !local.profile.needsCVAutofill && !local.profileNeedsSync && service.calls.isEmpty,
                       "A no-change read records only local completion without dirtying or sending the profile")
             let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })

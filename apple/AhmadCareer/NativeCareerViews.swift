@@ -822,9 +822,9 @@ private struct NativeShortlistScreen: View {
                     cvSearchIssue = "The name or email in this CV differs from your saved profile. Review your profile before importing it."
                     return
                 }
-                let allowDefaults = !original.hasContent
-                let missing = details.availableFields(in: original, allowDefaultPreferences: allowDefaults)
-                var draft = details.applying(missing, to: original, allowDefaultPreferences: allowDefaults)
+                var draft = details.fillingApplicationProfile(original, identityProfile: original,
+                    sameSavedSearchFile: original.cvFieldOwnership.sourceSHA256 == nil
+                        && applications.matchesSearchCVBytes(imported.sourceBytes))
                 let applicationPDFEmpty = original.resumeName.isEmpty && original.resumeSHA256 == nil && original.resumeData == nil
                 if imported.isPDF && !original.resumeRemoved && (applicationPDFEmpty || applications.applicationPDFMatchesSearchCV) {
                     try draft.selectResume(imported.sourceBytes, filename: url.lastPathComponent)

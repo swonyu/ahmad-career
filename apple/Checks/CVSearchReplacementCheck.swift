@@ -328,6 +328,130 @@ enum GatedCVReader {
         print("PASS picker: old Files callback rejected after workspace switch")
     }
 
+    func savedFieldOwnership() async throws {
+        var failures = [String]()
+        for samePDF in [true, false] {
+            let folder = root.appendingPathComponent(samePDF ? "saved-clear" : "saved-replacement")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let first = folder.appendingPathComponent("First.pdf")
+            try pdf("Software Engineer").write(to: first)
+            let discovery = CareerDiscoveryStore(file: folder.appendingPathComponent("discovery-v1.json"), service: FixtureDiscovery())
+            let screen = HostStartScreen(applications: store(folder), discovery: discovery)
+            try check(!screen.applications.profile.hasContent, "The first real import starts with an empty guest")
+            screen.pick(.success(first))
+            await screen.pendingRead?.value
+            let original = try state(folder).profile
+            try check(screen.cvSearchIssue == nil && original.email == "fictional@example.invalid"
+                      && original.city == "Riyadh" && original.targetRoleShortcuts == ["Software Engineer"],
+                      "The first real import supplies the original contact, city and role")
+            var selected = first
+            if samePDF {
+                let context = screen.applications.editContext
+                var manual = original
+                manual.cvFieldOwnership.fields[CVProfileField.phone.rawValue] = .manual
+                try check(screen.applications.keepProfileDraft(manual, context: context), "The already blank phone was deliberately kept blank")
+                let stale = screen.applications.completeLocalCVAutofill(for: original.resumeSHA256!, context: context,
+                    originalProfile: original, ownership: original.cvFieldOwnership)
+                try check(!stale && (try state(folder)).profile.cvFieldOwnership.fields[CVProfileField.phone.rawValue] == .manual,
+                          "A delayed completion with the same fingerprint and context cannot erase a newer local clear")
+                manual.email = ""
+                try check(screen.applications.keepProfileDraft(manual, context: screen.applications.editContext),
+                          "The guest explicitly clears and saves only the email")
+            } else {
+                selected = folder.appendingPathComponent("Second.pdf")
+                try pdf("Accountant", city: "Jeddah").write(to: selected)
+            }
+            let cold = HostStartScreen(applications: store(folder), discovery: discovery)
+            try check(!samePDF || cold.applications.profile.email.isEmpty, "The manual clear survived cold reopen")
+            cold.pick(.success(selected))
+            await cold.pendingRead?.value
+            let saved = try state(folder)
+            let bytes = try Data(contentsOf: selected)
+            try check(cold.cvSearchIssue == nil && saved.searchCV?.bytes == bytes && saved.profile.resumeData == bytes,
+                      "Home accepted and persisted the selected PDF for search and applications")
+            let backup = PhoneWorkspaceBackup(draft: saved.activeDraft, records: [], recordDrafts: [], submissionHolds: [])
+            let portable = String(decoding: try JSONEncoder().encode(backup), as: UTF8.self)
+            try check(!portable.contains("cvFieldOwnership") && saved.profile.payload(includeLinkedIn: true)["cvFieldOwnership"] == nil
+                      && saved.searchCV?.searchProfile.cvFieldOwnership == CVFieldOwnership(),
+                      "Application field provenance stays off the service, portable backup and search projection")
+            if samePDF {
+                let backupFile = folder.appendingPathComponent("Restored.json")
+                try JSONEncoder().encode(backup).write(to: backupFile)
+                let restored = try NativeApplicationsStore.readWorkspaceBackup(at: backupFile)
+                let destination = folder.appendingPathComponent("fresh-restore")
+                try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+                let imported = store(destination)
+                try check(imported.mergeBackup(restored, context: imported.workspaceActionContext), "The backup replaces a fresh guest profile")
+                let restoredProfile = try state(destination).profile
+                try check(restoredProfile.email.isEmpty && restoredProfile.resumeData == bytes && imported.savedCVSearch == nil
+                          && restoredProfile.cvFieldOwnership.manualFields.count == CVProfileField.allCases.count,
+                          "A confirmed file restore preserves every chosen value and blank without inventing a search CV")
+                guard case .suggestions(let suggestions, _) = CVProfileReader.read(bytes, fingerprint: restoredProfile.resumeSHA256!) else {
+                    throw MobileApplicationError(message: "The restored fictional PDF must still provide the original details")
+                }
+                let reviewed = suggestions.fillingApplicationProfile(restoredProfile, identityProfile: restoredProfile, explicitReview: true)
+                try check(reviewed.email.isEmpty, "Even an explicit saved-CV reread preserves the restored email clear")
+                let home = HostStartScreen(applications: store(destination), discovery: discovery)
+                home.pick(.success(selected))
+                await home.pendingRead?.value
+                let reopened = try state(destination)
+                try check(home.cvSearchIssue == nil && reopened.profile.email.isEmpty && reopened.profile.resumeData == bytes,
+                          "Home selecting the identical CV after a fresh backup restore does not resurrect the cleared email")
+            }
+            if samePDF && !saved.profile.email.isEmpty {
+                failures.append("Same PDF restored a manually cleared email")
+            }
+            if !samePDF && (saved.profile.city != "Jeddah" || saved.profile.targetRoleShortcuts != ["Accountant"]) {
+                failures.append("Second PDF kept city \(saved.profile.city) and roles \(saved.profile.targetRoles)")
+            }
+            scenarios += 1
+        }
+        try check(failures.isEmpty, failures.joined(separator: " / "))
+    }
+
+    func metadataOnlyProfileEdit() async throws {
+        let folder = root.appendingPathComponent("metadata-only")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let local = store(folder)
+        var sameValues = local.profile
+        sameValues.cvFieldOwnership.fields[CVProfileField.email.rawValue] = .manual
+        let kept = await local.saveProfile(sameValues, context: local.editContext)
+        let cold = store(folder)
+        try check(kept && !cold.profileNeedsSync && cold.profile.email.isEmpty
+                  && cold.profile.cvFieldOwnership.fields[CVProfileField.email.rawValue] == .manual,
+                  "Confirming an already blank email persists on the phone without creating a profile upload")
+        var linked = PhoneApplicationProfile()
+        linked.retainCVSections(from: cold.profile)
+        try check(linked.cvFieldOwnership == sameValues.cvFieldOwnership,
+                  "A same-workspace service refresh retains the explicit clear even without an application PDF")
+        var entered = cold.profile
+        entered.city = "Jeddah"; entered.recordManualCVChanges(from: cold.profile)
+        var server = PhoneApplicationProfile(); server.updateFromServer(entered.payload())
+        var saved = try state(folder); saved.profile = entered
+        let backup = PhoneWorkspaceBackup(draft: saved.activeDraft, records: [], recordDrafts: [], submissionHolds: [])
+        let restored = try JSONDecoder().decode(PhoneWorkspaceBackup.self, from: JSONEncoder().encode(backup)).draft.profile
+        let preferences = CVProfileSuggestions(text: "Full name: Lina Noor\nExperience level: Senior\nWork preferences: Hybrid",
+                                              fingerprint: String(repeating: "c", count: 64))
+        for external in [server, restored] {
+            let filled = preferences.fillingApplicationProfile(external, identityProfile: external)
+            try check(filled.experienceLevel == "any" && filled.remote && filled.hybrid && filled.onsite,
+                      "Fresh server and portable profiles preserve supplied neutral choices whose ownership is unknown")
+        }
+        server.retainCVSections(from: entered)
+        let refreshed = preferences.fillingApplicationProfile(server, identityProfile: server)
+        try check(refreshed.experienceLevel == "senior" && refreshed.hybrid && !refreshed.remote && !refreshed.onsite
+                  && refreshed.cvFieldOwnership.fields["email"] == .manual,
+                  "A same-workspace echo retains known local unknown preferences and the explicit blank email")
+        var selected = entered
+        selected.cvFieldOwnership.fields["experienceLevel"] = .manual
+        selected.cvFieldOwnership.fields["workModes"] = .manual
+        server.retainCVSections(from: selected)
+        let retained = preferences.fillingApplicationProfile(server, identityProfile: server)
+        try check(retained.experienceLevel == "any" && retained.remote && retained.hybrid && retained.onsite,
+                  "A same-workspace echo also retains deliberately selected neutral preferences")
+        scenarios += 1
+    }
+
     func pairedPDFReplacement() async throws {
         let firstPDF = pdf("Software Engineer")
         let nextPDF = pdf("Accountant", city: "Jeddah")
@@ -678,6 +802,8 @@ enum GatedCVReader {
         try await lateManualResponse()
         try await pickerAcrossWorkspace()
         try await pairedPDFReplacement()
+        try await savedFieldOwnership()
+        try await metadataOnlyProfileEdit()
         print("CV replacement: \(scenarios) deterministic scenarios, \(assertions) assertions passed")
         print("HOST ONLY: actual import/navigation hooks, parser, persistence and matcher; fictional TXT/PDF CVs")
     }

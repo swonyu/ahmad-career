@@ -1508,6 +1508,110 @@ enum SaudiTrainingProgram: String, CaseIterable {
     }
 }
 
+enum CVProfileField: String, CaseIterable, Hashable {
+    case firstName, lastName, email, phone, city, country, headline, skills, website, linkedin
+    case targetRoles, targetCountries, experienceLevel, workModes
+    var label: String {
+        switch self {
+        case .firstName: return "First or single name"
+        case .lastName: return "Last name (optional)"
+        case .email: return "Email"
+        case .phone: return "Phone (optional)"
+        case .city: return "City (optional)"
+        case .country: return "Country or region"
+        case .headline: return "Professional headline (optional)"
+        case .skills: return "Skills, separated by commas"
+        case .website: return "Portfolio HTTPS link (optional)"
+        case .linkedin: return "LinkedIn profile (optional)"
+        case .targetRoles: return "Target roles, separated by commas"
+        case .targetCountries: return "Target country codes (optional)"
+        case .experienceLevel: return "Career stage"
+        case .workModes: return "Work preferences"
+        }
+    }
+    func current(in profile: PhoneApplicationProfile) -> String {
+        switch self {
+        case .firstName: return profile.firstName
+        case .lastName: return profile.lastName
+        case .email: return profile.email
+        case .phone: return profile.phone
+        case .city: return profile.city
+        case .country: return profile.country
+        case .headline: return profile.headline
+        case .skills: return profile.skills
+        case .website: return profile.website
+        case .linkedin: return profile.linkedin
+        case .targetRoles: return profile.targetRoles
+        case .targetCountries: return profile.targetCountries
+        case .experienceLevel: return profile.experienceLevel
+        case .workModes:
+            return [profile.onsite ? "on-site" : nil, profile.hybrid ? "hybrid" : nil,
+                    profile.remote ? "remote" : nil].compactMap { $0 }.joined(separator: ", ")
+        }
+    }
+    func canFill(in profile: PhoneApplicationProfile, allowDefaultPreferences: Bool) -> Bool {
+        switch self {
+        case .experienceLevel: return allowDefaultPreferences && profile.experienceLevel == "any"
+        case .workModes: return allowDefaultPreferences && profile.onsite && profile.hybrid && profile.remote
+        default: return current(in: profile).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+    }
+
+    func assign(_ value: String, to profile: inout PhoneApplicationProfile) {
+        switch self {
+        case .firstName: profile.firstName = value
+        case .lastName: profile.lastName = value
+        case .email: profile.email = value
+        case .phone: profile.phone = value
+        case .city: profile.city = value
+        case .country: profile.country = value
+        case .headline: profile.headline = value
+        case .skills: profile.skills = value
+        case .website: profile.website = value
+        case .linkedin: profile.linkedin = value
+        case .targetRoles: profile.targetRoles = value
+        case .targetCountries: profile.targetCountries = value
+        case .experienceLevel: profile.experienceLevel = value
+        case .workModes:
+            let modes = Set(MobileApplicationPolicy.profileListItems(value))
+            profile.onsite = modes.contains("on-site")
+            profile.hybrid = modes.contains("hybrid")
+            profile.remote = modes.contains("remote")
+        }
+    }
+}
+
+/// Phone-only provenance. The optional source identifies the last document read for application fields.
+struct CVFieldOwnership: Codable, Equatable {
+    enum Origin: Codable, Equatable { case imported(String), manual, legacyBlank }
+    var sourceSHA256: String?
+    var fields: [String: Origin] = [:]
+    var manualFields: Set<String> { Set(fields.keys.filter { fields[$0] == .manual }) }
+    func permitsFill(_ field: CVProfileField, explicitReview: Bool = false) -> Bool {
+        switch fields[field.rawValue] {
+        case .manual: return false
+        case .legacyBlank: return explicitReview
+        default: return true
+        }
+    }
+
+    init() {}
+    private enum CodingKeys: String, CodingKey { case sourceSHA256, fields }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        sourceSHA256 = try c.decodeIfPresent(String.self, forKey: .sourceSHA256)
+        fields = try c.decode([String: Origin].self, forKey: .fields)
+        guard sourceSHA256.map(ApplicationReadWire.hash) ?? true, fields.count <= CVProfileField.allCases.count,
+              fields.allSatisfy({ key, origin in
+                  guard CVProfileField(rawValue: key) != nil else { return false }
+                  if case .imported(let value) = origin { return !value.isEmpty && value.utf16.count <= 16_384 }
+                  return true
+              }) else {
+            throw DecodingError.dataCorruptedError(forKey: .fields, in: c, debugDescription: "Invalid CV field ownership")
+        }
+    }
+}
+
 struct PhoneApplicationProfile: Codable, Equatable {
     var firstName = "", lastName = "", email = "", phone = "", city = "", country = ""
     var headline = "", skills = "", targetRoles = "", targetCountries = "", website = "", linkedin = ""
@@ -1525,12 +1629,13 @@ struct PhoneApplicationProfile: Codable, Equatable {
     var linkedInSections: [CVProfileSection] = []
     /// Local-only completion for the exact saved PDF and reader revision. Bump the revision when autofill changes.
     var cvAutofillMarker: String?
+    var cvFieldOwnership = CVFieldOwnership()
     private static let cvAutofillReaderRevision = "2026-12-05-contact-location"
     init() {}
     private enum CodingKeys: String, CodingKey {
         case firstName, lastName, email, phone, city, country, headline, skills, targetRoles, targetCountries, website, linkedin
         case experienceLevel, remote, hybrid, onsite, resumeName, resumeData, resumeChanged, resumeRemoved, resumeSize, resumeSHA256, cvSections, cvAutofillMarker
-        case linkedInSections
+        case linkedInSections, cvFieldOwnership
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -1549,6 +1654,18 @@ struct PhoneApplicationProfile: Codable, Equatable {
         cvSections = try c.decodeIfPresent([CVProfileSection].self, forKey: .cvSections) ?? []
         linkedInSections = try c.decodeIfPresent([CVProfileSection].self, forKey: .linkedInSections) ?? []
         cvAutofillMarker = try c.decodeIfPresent(String.self, forKey: .cvAutofillMarker)
+        if c.contains(.cvFieldOwnership) {
+            cvFieldOwnership = try c.decode(CVFieldOwnership.self, forKey: .cvFieldOwnership)
+        } else if !resumeRemoved, let bytes = resumeData, let digest = resumeSHA256?.lowercased(),
+                  cvAutofillMarker == Self.cvAutofillReaderRevision + ":" + digest,
+                  ApplicationReadWire.sha256(bytes) == digest {
+            // A completed pre-ownership read cannot distinguish an intentional clear from an unknown field.
+            for field in CVProfileField.allCases where field.canFill(in: self, allowDefaultPreferences: true) {
+                cvFieldOwnership.fields[field.rawValue] = .legacyBlank
+            }
+        } else {
+            protectUnattributedCVPreferences()
+        }
     }
     var hasContent: Bool {
         [firstName, lastName, email, phone, city, country, headline, skills, targetRoles, targetCountries, website, linkedin]
@@ -1562,7 +1679,39 @@ struct PhoneApplicationProfile: Codable, Equatable {
     func hasUserFacingChanges(comparedTo other: PhoneApplicationProfile) -> Bool {
         var comparable = self
         comparable.cvAutofillMarker = other.cvAutofillMarker
+        comparable.cvFieldOwnership = other.cvFieldOwnership
         return comparable != other
+    }
+    mutating func recordManualCVChanges(from before: Self) {
+        for field in CVProfileField.allCases where field.current(in: self) != field.current(in: before) {
+            cvFieldOwnership.fields[field.rawValue] = .manual
+        }
+    }
+    /// A store caller may provide a plain edited draft without going through a SwiftUI binding.
+    mutating func recordUntrackedCVClears(from before: Self) {
+        let defaults = Self()
+        for field in CVProfileField.allCases {
+            let value = field.current(in: self)
+            if value == field.current(in: defaults), field.current(in: before) != value,
+               cvFieldOwnership.fields[field.rawValue] == before.cvFieldOwnership.fields[field.rawValue] {
+                cvFieldOwnership.fields[field.rawValue] = .manual
+            }
+        }
+    }
+    mutating func reconcileCVFieldOwnership() {
+        for field in CVProfileField.allCases {
+            if case .imported(let value) = cvFieldOwnership.fields[field.rawValue], field.current(in: self) != value {
+                cvFieldOwnership.fields[field.rawValue] = .manual
+            }
+        }
+    }
+    /// Older local files and external profiles do not say whether neutral preferences were chosen.
+    mutating func protectUnattributedCVPreferences(_ fields: [CVProfileField] = [.experienceLevel, .workModes]) {
+        let defaults = Self()
+        for field in fields where field.current(in: self) == field.current(in: defaults)
+            && cvFieldOwnership.fields[field.rawValue] == nil {
+            cvFieldOwnership.fields[field.rawValue] = .legacyBlank
+        }
     }
     mutating func completeCVAutofill(for fingerprint: String) {
         guard resumeData != nil, let digest = resumeSHA256?.lowercased(), digest == fingerprint.lowercased() else { return }
@@ -1601,6 +1750,8 @@ struct PhoneApplicationProfile: Codable, Equatable {
     }
     /// Call with data from the same workspace. The LinkedIn import belongs to the profile; CV sections belong to the PDF.
     mutating func retainCVSections(from previous: PhoneApplicationProfile) {
+        cvFieldOwnership = previous.cvFieldOwnership
+        recordManualCVChanges(from: previous)
         linkedInSections = previous.linkedInSections
         guard !resumeRemoved, !previous.resumeRemoved,
               let digest = resumeSHA256?.lowercased(), !digest.isEmpty,
@@ -1659,6 +1810,10 @@ struct PhoneApplicationProfile: Codable, Equatable {
         resumeSHA256 = object["resume"]?.object["sha256"]?.string
         cvSections = []
         linkedInSections = []
+        cvFieldOwnership = CVFieldOwnership()
+        protectUnattributedCVPreferences([CVProfileField.experienceLevel, .workModes].filter {
+            object[$0 == .experienceLevel ? "experienceLevel" : "workModes"] != nil
+        })
         // Server metadata never reconstructs or substitutes résumé bytes.
         resumeData = nil; resumeChanged = false; resumeRemoved = false
     }

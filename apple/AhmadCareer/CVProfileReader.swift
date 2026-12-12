@@ -290,6 +290,24 @@ enum CVProfileReader {
     }
     #endif
 
+    static func performTextRecognition(_ request: VNRecognizeTextRequest, with handler: VNImageRequestHandler) throws {
+        try Task.checkCancellation()
+        do {
+            try handler.perform([request])
+        } catch {
+            try Task.checkCancellation()
+            guard #available(iOS 17, macOS 14, *),
+                  let stages = try? request.supportedComputeStageDevices, !stages.isEmpty else { throw error }
+            for (stage, devices) in stages {
+                guard let cpu = devices.first(where: { if case .cpu = $0 { return true }; return false }) else { throw error }
+                request.setComputeDevice(cpu, for: stage)
+            }
+            try Task.checkCancellation()
+            try handler.perform([request])
+        }
+        try Task.checkCancellation()
+    }
+
     static func photoText(_ bytes: Data) -> (text: String, isPartial: Bool)? {
         guard !bytes.isEmpty else { return nil }
         let probe = VNRecognizeTextRequest()
@@ -304,7 +322,7 @@ enum CVProfileReader {
             if !languages.isEmpty { request.recognitionLanguages = languages }
             request.automaticallyDetectsLanguage = languages.count > 1
             do {
-                try VNImageRequestHandler(cgImage: image).perform([request])
+                try performTextRecognition(request, with: VNImageRequestHandler(cgImage: image))
                 return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
             } catch { return nil }
         }
@@ -395,7 +413,7 @@ enum CVProfileReader {
                     ? languages.filter { $0.hasPrefix("ar") } : languages
                 request.automaticallyDetectsLanguage = !corruptArabicLayer && languages.count > 1
                 do {
-                    try VNImageRequestHandler(cgImage: image).perform([request])
+                    try performTextRecognition(request, with: VNImageRequestHandler(cgImage: image))
                     let textKey = comparisonKey(trustedText)
                     var seen: Set<String> = []
                     let novel = (request.results ?? []).compactMap { observation -> String? in
@@ -419,6 +437,7 @@ enum CVProfileReader {
                     if !ocr.value.isEmpty { pageLines.append(ocr.value); scanned = true }
                     if textLetters < 20 { scanned = true }
                 } catch {
+                    if Task.isCancelled { limitations.insert(.cancelled); break }
                     limitations.insert(.ocrFailed)
                     if ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" {
                         let failure = error as NSError
@@ -689,78 +708,7 @@ private final class CVWordTextReader: NSObject, XMLParserDelegate {
 #endif
 
 struct CVProfileSuggestions {
-    enum Field: String, CaseIterable, Hashable {
-        case firstName, lastName, email, phone, city, country, headline, skills, website, linkedin
-        case targetRoles, targetCountries, experienceLevel, workModes
-        var label: String {
-            switch self {
-            case .firstName: return "First or single name"
-            case .lastName: return "Last name (optional)"
-            case .email: return "Email"
-            case .phone: return "Phone (optional)"
-            case .city: return "City (optional)"
-            case .country: return "Country or region"
-            case .headline: return "Professional headline (optional)"
-            case .skills: return "Skills, separated by commas"
-            case .website: return "Portfolio HTTPS link (optional)"
-            case .linkedin: return "LinkedIn profile (optional)"
-            case .targetRoles: return "Target roles, separated by commas"
-            case .targetCountries: return "Target country codes (optional)"
-            case .experienceLevel: return "Career stage"
-            case .workModes: return "Work preferences"
-            }
-        }
-        func current(in profile: PhoneApplicationProfile) -> String {
-            switch self {
-            case .firstName: return profile.firstName
-            case .lastName: return profile.lastName
-            case .email: return profile.email
-            case .phone: return profile.phone
-            case .city: return profile.city
-            case .country: return profile.country
-            case .headline: return profile.headline
-            case .skills: return profile.skills
-            case .website: return profile.website
-            case .linkedin: return profile.linkedin
-            case .targetRoles: return profile.targetRoles
-            case .targetCountries: return profile.targetCountries
-            case .experienceLevel: return profile.experienceLevel
-            case .workModes:
-                return [profile.onsite ? "on-site" : nil, profile.hybrid ? "hybrid" : nil,
-                        profile.remote ? "remote" : nil].compactMap { $0 }.joined(separator: ", ")
-            }
-        }
-        func canFill(in profile: PhoneApplicationProfile, allowDefaultPreferences: Bool) -> Bool {
-            switch self {
-            case .experienceLevel: return allowDefaultPreferences && profile.experienceLevel == "any"
-            case .workModes: return allowDefaultPreferences && profile.onsite && profile.hybrid && profile.remote
-            default: return current(in: profile).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            }
-        }
-
-        func assign(_ value: String, to profile: inout PhoneApplicationProfile) {
-            switch self {
-            case .firstName: profile.firstName = value
-            case .lastName: profile.lastName = value
-            case .email: profile.email = value
-            case .phone: profile.phone = value
-            case .city: profile.city = value
-            case .country: profile.country = value
-            case .headline: profile.headline = value
-            case .skills: profile.skills = value
-            case .website: profile.website = value
-            case .linkedin: profile.linkedin = value
-            case .targetRoles: profile.targetRoles = value
-            case .targetCountries: profile.targetCountries = value
-            case .experienceLevel: profile.experienceLevel = value
-            case .workModes:
-                let modes = Set(MobileApplicationPolicy.profileListItems(value))
-                profile.onsite = modes.contains("on-site")
-                profile.hybrid = modes.contains("hybrid")
-                profile.remote = modes.contains("remote")
-            }
-        }
-    }
+    typealias Field = CVProfileField
 
     let fingerprint: String
     let values: [Field: String]
@@ -1090,6 +1038,53 @@ struct CVProfileSuggestions {
         return result
     }
 
+    /// Merge into the application profile only. Search projections derive solely from the selected document.
+    func fillingApplicationProfile(_ profile: PhoneApplicationProfile, identityProfile: PhoneApplicationProfile, explicitReview: Bool = false,
+                                  sameSavedSearchFile: Bool = false) -> PhoneApplicationProfile {
+        var next = profile
+        next.reconcileCVFieldOwnership()
+        let previousSource = next.cvFieldOwnership.sourceSHA256
+        let sameSource = previousSource == fingerprint || (previousSource == nil &&
+            (sameSavedSearchFile || profile.cvAutofillMarker?.hasSuffix(":" + fingerprint) == true))
+        // A completed legacy read cannot distinguish an intentional clear from a field it never supplied.
+        if previousSource == nil && sameSource {
+            for field in Field.allCases where next.cvFieldOwnership.fields[field.rawValue] == nil {
+                if field.canFill(in: profile, allowDefaultPreferences: true) {
+                    next.cvFieldOwnership.fields[field.rawValue] = .legacyBlank
+                }
+            }
+        }
+        // The editor can review a different person's PDF. Keep the preexisting fill-only behavior there.
+        let matchesOriginal = matchesSavedIdentity(in: identityProfile)
+        let replaceOwned = previousSource != nil && !sameSource && matchesOriginal
+        if replaceOwned {
+            let defaults = PhoneApplicationProfile()
+            for field in Field.allCases {
+                if case .imported = next.cvFieldOwnership.fields[field.rawValue] {
+                    field.assign(field.current(in: defaults), to: &next)
+                    next.cvFieldOwnership.fields[field.rawValue] = nil
+                }
+            }
+        }
+        if explicitReview || !sameSource {
+            var available = availableFields(in: next, allowDefaultPreferences: matchesOriginal)
+            let retainedCity = next.city.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !retainedCity.isEmpty, let country = values[.country],
+               retainedCity.caseInsensitiveCompare(values[.city] ?? "") != .orderedSame,
+               profile.country.caseInsensitiveCompare(country) != .orderedSame {
+                available.remove(.country)
+            }
+            for field in available {
+                guard let value = values[field], next.cvFieldOwnership.permitsFill(field, explicitReview: explicitReview) else { continue }
+                field.assign(value, to: &next)
+                let assigned = field.current(in: next)
+                if !assigned.isEmpty { next.cvFieldOwnership.fields[field.rawValue] = .imported(assigned) }
+            }
+        }
+        next.cvFieldOwnership.sourceSHA256 = fingerprint
+        return next
+    }
+
     /// Missing fields are compatible. Matching evidence is required only when both sides name a value.
     func matchesSavedIdentity(in profile: PhoneApplicationProfile) -> Bool {
         for field in [Field.firstName, .lastName, .email] {
@@ -1101,7 +1096,8 @@ struct CVProfileSuggestions {
 
     func fillingFromLinkedInExport(into profile: PhoneApplicationProfile) -> PhoneApplicationProfile? {
         guard matchesSavedIdentity(in: profile) else { return nil }
-        var result = applying(availableFields(in: profile), to: profile)
+        let missing = availableFields(in: profile).filter { profile.cvFieldOwnership.permitsFill($0) }
+        var result = applying(missing, to: profile)
         var existing = Set(profile.linkedInSections.map { Self.heading($0.title) })
         let relevant = sections.prefix { !Self.referenceSectionHeadings.contains(Self.heading($0.title)) }
             .filter { section in
