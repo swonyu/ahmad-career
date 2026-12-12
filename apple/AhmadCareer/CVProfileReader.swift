@@ -859,14 +859,15 @@ struct CVProfileSuggestions {
         let locationHeader = openingHeader.compactMap { index, line in roleLine == index || wrappedHeadlineLine == index ? nil : line }
         let headerLocationSegments = Self.contactSegments(locationHeader)
         let locationContact = headerLocationSegments + laterContact
-        let locationValues = Self.labeledValues(locationContact, labels: ["Location", "الموقع"])
+        let locationLabels = Self.labeledValues(locationContact, labels: ["Location", "الموقع"])
+        let locationValues = locationLabels
             + Array(locationHeader.prefix(8)) + Array(headerLocationSegments.prefix(8)) + Array(laterContact.prefix(8))
         let locations = locationValues.compactMap { Self.headerLocation([$0]) }
         let cities = Self.labeledValues(locationContact, labels: ["City", "المدينة"]).filter { city in
             (2...60).contains(city.count) && city.rangeOfCharacter(from: .decimalDigits) == nil
         } + locations.map(\.city)
-        let countries = Self.labeledValues(locationContact, labels: ["Country", "Country of residence", "الدولة", "بلد الإقامة"])
-            .compactMap { Self.countryCodes[$0.lowercased()] } + locations.map(\.country)
+        let countryLabels = Self.labeledValues(locationContact, labels: ["Country", "Country of residence", "الدولة", "بلد الإقامة"])
+        let countries = countryLabels.compactMap { Self.countryCodes[$0.lowercased()] } + locations.map(\.country)
         let conflictingLocation = Set(cities.map { $0.lowercased() }).count > 1 || Set(countries).count > 1
         if !conflictingLocation {
             found[.city] = cities.first
@@ -881,17 +882,39 @@ struct CVProfileSuggestions {
             "مدير", "المدير", "المدير المباشر", "مشرف", "المشرف", "مسؤول التوظيف", "جهة اتصال صاحب العمل",
             "جهة اتصال مسؤول التوظيف", "جهة اتصال الطوارئ", "جهة اتصال للطوارئ", "جهة الاتصال في حالات الطوارئ", "شخص الاتصال"
         ]
-        let compactContactRows = openingHeader.prefix { _, line in
+        let roleDashHeadings: Set<String> = ["manager", "supervisor", "مدير", "المدير", "المدير المباشر", "مشرف", "المشرف"]
+        let dashContactHeadings = otherContactHeadings.subtracting(roleDashHeadings)
+        let isApplicantPhoneContact: (String) -> Bool = { line in
             let label = line.prefix { $0 != ":" && $0 != "：" }
-            return !otherContactHeadings.contains(Self.heading(String(label)))
+            if otherContactHeadings.contains(Self.heading(String(label))) { return false }
+            let dashLabel = line.prefix { $0 != "-" && $0 != "–" && $0 != "—" }
+            return !dashContactHeadings.contains(Self.heading(String(dashLabel)))
         }
+        let compactContactRows = openingHeader.prefix { _, line in isApplicantPhoneContact(line) }
+        let applicantPhoneContact = Array(Self.contactSegments(compactContactRows.map(\.element)).prefix(while: isApplicantPhoneContact))
+            + Array(laterContact.prefix(while: isApplicantPhoneContact))
         let phoneLabels = ["Phone", "Mobile", "Telephone", "Tel", "Contact number", "Contact", "الجوال", "الهاتف", "رقم الهاتف", "رقم التواصل"]
-        let labeledPhones = Set(labeledContact.compactMap { Self.labeled([$0], labels: phoneLabels) }.compactMap(Self.normalizedPhone))
+        let labeledPhones = Set(applicantPhoneContact.compactMap { Self.labeled([$0], labels: phoneLabels) }.compactMap(Self.normalizedPhone))
         if labeledPhones.count == 1 { found[.phone] = labeledPhones.first }
         else if labeledPhones.isEmpty {
-            let saudi = found[.country] == "SA"
-            let mixed = found[.email] == nil ? [] : compactContactRows.compactMap { Self.emailAndInternationalPhone($0.element, includeCompactPairs: true) }
-            found[.phone] = Self.unlabeledPhone(in: contactHeader + mixed, saudi: saudi)
+            let phoneLocationLabels = Self.labeledValues(applicantPhoneContact, labels: ["Location", "الموقع"])
+            let phoneLocations = (phoneLocationLabels + applicantPhoneContact).compactMap { Self.headerLocation([$0]) }
+            let phoneCities = Self.labeledValues(applicantPhoneContact, labels: ["City", "المدينة"]) + phoneLocations.map(\.city)
+            let knownCities = Set(phoneCities.map { $0.lowercased() })
+            let validLocationLabels = phoneLocationLabels.allSatisfy { value in
+                if let location = Self.headerLocation([value]) { return location.country == "SA" }
+                let countrySeparator = value.rangeOfCharacter(from: CharacterSet(charactersIn: ",،;/")) != nil
+                    || [" - ", " – ", " — "].contains { value.contains($0) }
+                return !countrySeparator && (knownCities.isEmpty || knownCities.contains(value.lowercased()))
+            }
+            let phoneCountryLabels = Self.labeledValues(applicantPhoneContact, labels: ["Country", "Country of residence", "الدولة", "بلد الإقامة"])
+            let phoneCountries = phoneCountryLabels.compactMap { Self.countryCodes[$0.lowercased()] } + phoneLocations.map(\.country)
+            let trustedSaudiPhone = Set(phoneCountries) == Set(["SA"]) && knownCities.count <= 1 && validLocationLabels
+                && phoneCountryLabels.allSatisfy { Self.countryCodes[$0.lowercased()] == "SA" }
+            let mixed = found[.email] == nil ? [] : applicantPhoneContact.compactMap {
+                Self.phoneInEmailPair($0, includeCompactPairs: true, allowLocalCommaPair: trustedSaudiPhone)
+            }
+            found[.phone] = Self.unlabeledPhone(in: applicantPhoneContact + mixed, saudi: trustedSaudiPhone)
         }
         let headline = Self.labeled(header, labels: Self.headlineLabels)
             ?? wrappedHeadlineLine.map { header[$0] }
@@ -1513,14 +1536,18 @@ struct CVProfileSuggestions {
                                                      options: .regularExpression) != nil
                 if international || domestic { return whole }
             }
-            return emailAndInternationalPhone(segment)
+            return phoneInEmailPair(segment)
         }
         return Set(plausible.map { $0.filter(\.isNumber) }).count == 1 ? plausible.first : nil
     }
-    private static func emailAndInternationalPhone(_ segment: String, includeCompactPairs: Bool = false) -> String? {
-        guard segment.contains("@"), segment.contains("+") else { return nil }
+    private static func phoneInEmailPair(_ segment: String, includeCompactPairs: Bool = false,
+                                         allowLocalCommaPair: Bool = false) -> String? {
+        let localCommaPair = includeCompactPairs && allowLocalCommaPair && (segment.contains(",") || segment.contains("،"))
+        guard segment.contains("@"), localCommaPair || segment.contains("+") else { return nil }
         let email = #"(?:(?:e-?mail|البريد(?: الإلكتروني)?)\s*[:：]\s*|✉\s*)?[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}"#
-        let phone = #"(?:[☎📞📱]\s*)?(\+[0-9٠-٩۰-۹][0-9٠-٩۰-۹ ()-]{6,22}[0-9٠-٩۰-۹])"#
+        let plus = localCommaPair ? #"\+?"# : #"\+"#
+        let phone = #"(?:[☎📞📱]\s*|(?:phone|mobile|telephone|tel|contact number|contact|الجوال|الهاتف|رقم الهاتف|رقم التواصل)\s*[:：]\s*)?("#
+            + plus + #"[0-9٠-٩۰-۹][0-9٠-٩۰-۹ ()-]{6,22}[0-9٠-٩۰-۹])"#
         let separator = includeCompactPairs ? #"(?:\s*[,،]\s*|\s+)"# : #"\s+"#
         let emailFirst = email + separator + phone
         let pairs = includeCompactPairs ? [emailFirst, phone + separator + email] : [emailFirst]

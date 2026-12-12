@@ -554,10 +554,79 @@ struct CVProfileReaderCheck {
                     "📞 +٩٦٦ ٥٠ ١٢٣ ٤٥٦٧، البريد: " + email, "✉ " + email + "، ☎ +۹۶۶ ۵۰ ۱۲۳ ۴۵۶۷"] {
             check(suggestions(row).values[.phone] == phone, "A whole contact pair preserves the international phone")
         }
-        for row in [email + " +12 345 67", "+1234567890123456," + email, "050 123 4567, " + email,
+        for row in [email + " +12 345 67", "+1234567890123456," + email, "966501234567, " + email,
                     "Recruiter: " + contact, contact + ", invoice", "Employer: Fictional Studio | " + contact,
                     contact + "\n+33 612345678," + email, contact + "\nother@example.invalid"] {
             check(suggestions(row).values[.phone] == nil, "Invalid, ambiguous and non-applicant pairs leave the phone empty")
+        }
+        let laterPair = suggestions("Summary\nBuilds fictional tools.\nContact details:\n0501234567, " + email)
+        check(laterPair.values[.phone] == "0501234567", "An applicant contact section accepts a local email-comma pair")
+        let contactOnlyLocation = CVProfileSuggestions(text: "Mira Quill\nSoftware Engineer\nSummary\nBuilds fictional tools.\nContact details:\nLocation: Riyadh, Saudi Arabia\n0501234567, " + email,
+                                                       fingerprint: "fictional-later-saudi-contact")
+        check(contactOnlyLocation.values[.phone] == "0501234567", "An applicant contact section can supply its own Saudi country evidence")
+        let laterSearch = CVProfileReader.jobSearchProfile(from: laterPair)
+        check(laterSearch.phone.isEmpty && laterSearch.email.isEmpty, "Applicant contact data stays out of the job search profile")
+        for row in ["0501234567, " + email, "Phone: 0501234567, Email: " + email, "Phone: +33 612345678"] {
+            let thirdParty = suggestions("Summary\nBuilds fictional tools.\nContact details:\nRecruiter: Fictional Studio\n" + row)
+            check(thirdParty.values[.phone] == nil, "A recruiter phone inside the contact section stays unresolved")
+        }
+        let earlierContact = suggestions("Summary\nBuilds fictional tools.\nContact details:\nPhone: 0501234567\nRecruiter: Fictional Studio\nPhone: 0591234567")
+        check(earlierContact.values[.phone] == "0501234567", "An applicant phone before a recruiter stays usable")
+        let laterAfterEmployer = suggestions("Employer: Fictional Studio\nPhone: +33 612345678\nSummary\nBuilds fictional tools.\nContact details:\nPhone: 0501234567")
+        check(laterAfterEmployer.values[.phone] == "0501234567", "A later applicant contact section remains independent of an earlier employer heading")
+        for heading in ["Employer: Fictional Studio", "Employer - Fictional Studio", "Company - Fictional Studio",
+                        "شركة - جهة خيالية", "Recruiter - Fictional Studio",
+                        "Emergency contact - Fictional Referee", "Reference: Fictional Referee"] {
+            for row in ["0501234567", "Phone: 0501234567", "Phone: +966 50 123 4567"] {
+                check(suggestions(heading + "\n" + row).values[.phone] == nil,
+                      "A phone below a third-party heading is not the applicant's")
+            }
+        }
+        check(suggestions("Recruiter | Phone: +33 612345678").values[.phone] == nil,
+              "A split recruiter row cannot supply an applicant phone")
+        let borrowedCountry = CVProfileSuggestions(text: "Mira Quill\nSoftware Engineer\n0501234567, " + email + "\nEmployer: Fictional Studio\nRiyadh, Saudi Arabia",
+                                                   fingerprint: "fictional-employer-country")
+        check(borrowedCountry.values[.phone] == nil, "An employer location cannot authorize an applicant's unsigned phone")
+        check(suggestions("0501234567\nEmployer: Fictional Studio\n0591234567").values[.phone] == "0501234567"
+            && suggestions("Phone: 0501234567\nEmployer: Fictional Studio\nPhone: 0591234567").values[.phone] == "0501234567",
+              "An applicant phone before a third-party heading stays usable")
+        for (row, expected) in [("0501234567, " + email, "0501234567"),
+                                (email + ",050 123 4567", "050 123 4567"),
+                                ("Phone: 0501234567, Email: " + email, "0501234567"),
+                                ("Email: " + email + ", Phone: 050 123 4567", "050 123 4567"),
+                                ("٠٥٠١٢٣٤٥٦٧، " + email, "0501234567"),
+                                (email + "، ۰۵۰ ۱۲۳ ۴۵۶۷", "050 123 4567")] {
+            check(suggestions(row).values[.phone] == expected, "An email-paired Saudi mobile keeps its local spelling and grouping")
+        }
+        let localPair = "0501234567, " + email
+        let emDashConflict = CVProfileSuggestions(text: "Mira Quill\nSoftware Engineer\nCountry: Saudi Arabia\nLocation: Riyadh — France\n" + localPair,
+                                                  fingerprint: "fictional-em-dash-location")
+        check(emDashConflict.values[.phone] == nil, "An unsupported explicit location separator cannot authorize a local phone")
+        for phoneRow in [localPair, "+966 50 123 4567, " + email] {
+            let manager = CVProfileSuggestions(text: "Mira Quill\nManager - Operations\nRiyadh, Saudi Arabia\n" + phoneRow,
+                                               fingerprint: "fictional-manager-heading")
+            check(manager.values[.phone] == (phoneRow == localPair ? "0501234567" : "+966 50 123 4567"),
+                  "A manager role with a dash does not end applicant contact")
+        }
+        for row in ["Location: Riyadh, Saudi Arabia\n" + localPair,
+                    "Location: Riyadh\nCountry: Saudi Arabia\n" + localPair] {
+            check(suggestions(row).values[.phone] == "0501234567", "A supported Saudi location accepts the local pair")
+        }
+        for location in ["", "Paris, France\n", "Riyadh, Saudi Arabia\nCountry: France\n",
+                         "Riyadh, Saudi Arabia\nCountry: Atlantis\n",
+                         "Riyadh, Saudi Arabia\nLocation: Riyadh, Atlantis\n",
+                         "Riyadh, Saudi Arabia\nLocation: Riyadh – Atlantis\n",
+                         "Riyadh, Saudi Arabia\nLocation: Atlantis\n"] {
+            let uncertain = CVProfileSuggestions(text: "Mira Quill\nSoftware Engineer\n" + location + localPair,
+                                                fingerprint: "fictional-domestic-contact")
+            check(uncertain.values[.phone] == nil, "A domestic phone pair requires a single supported Saudi country")
+        }
+        check(suggestions("Location: Atlantis\n0501234567").values[.phone] == nil,
+              "An unsupported explicit location cannot authorize a standalone Saudi mobile")
+        for row in [localPair + "\nother@example.invalid", "References\n" + localPair, "Employer: Fictional Studio\n" + localPair,
+                    localPair + "\n0591234567, " + email, email + " 0501234567", email + "، ٩٦٦٥٠١٢٣٤٥٦٧",
+                    "05-12-2026-12, " + email, "Call me on 0501234567, " + email] {
+            check(suggestions(row).values[.phone] == nil, "Ambiguous, third-party and invalid domestic phone rows stay unresolved")
         }
         check(suggestions(contact + "\n" + email + " +966501234567").values[.phone]?.filter(\.isNumber) == "966501234567",
               "Two spellings of the same phone represent one number")
@@ -592,6 +661,10 @@ struct CVProfileReaderCheck {
     }
 
     static func main() async throws {
+        if CommandLine.arguments == [CommandLine.arguments[0], "--compact-contacts-only"] {
+            checkCompactApplicantContacts()
+            return
+        }
         if CommandLine.arguments == [CommandLine.arguments[0], "--image-pages-only"] {
             checkImagePages()
             return
