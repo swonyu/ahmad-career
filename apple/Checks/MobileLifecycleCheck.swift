@@ -1652,6 +1652,41 @@ private final class LifecycleSuite {
         try check(fileImport.mergeBackup(backup, context: fileImport.workspaceActionContext) && fileImport.savedCVSearch == nil,
                   "A separate backup import cannot opt into copying private search CV bytes")
         scenarios += 1
+
+        var neutral = PhoneApplicationProfile()
+        neutral.protectUnattributedCVPreferences()
+        neutral.cvFieldOwnership.sourceSHA256 = String(repeating: "a", count: 64)
+        neutral.cvFieldOwnership.fields[CVProfileField.experienceLevel.rawValue] = .imported("any")
+        try check(!PhoneApplicationProfile().hasContent && !neutral.hasContent,
+                  "An empty profile, imported defaults and legacy uncertainty alone do not offer a profile copy")
+
+        for field in [CVProfileField.email, .experienceLevel] {
+            let (source, directory, credentials) = try fixture(PhoneApplicationState(), service: service)
+            var draft = source.profile
+            if field == .email {
+                draft.email = "guest@example.invalid"
+                try check(source.keepProfileDraft(draft, context: source.editContext), "Keep the typed guest email before clearing it")
+                draft.email = ""
+            }
+            draft.cvFieldOwnership.fields[field.rawValue] = .manual
+            try check(source.keepProfileDraft(draft, context: source.editContext), "Keep a manual clear or neutral career stage on the phone")
+            func reopenGuestOrWorkspace() -> NativeApplicationsStore {
+                NativeApplicationsStore(folder: directory, credentials: credentials, clientFactory: { _, _ in service })
+            }
+            let coldGuest = reopenGuestOrWorkspace()
+            let connected = await coldGuest.connect(address: service.origin.absoluteString, code: "PAIR")
+            let destination = reopenGuestOrWorkspace(), callsBeforeCopy = service.calls.count
+            try check(connected && destination.profile.email == "example@example.invalid" && destination.unpairedDraftSummary?.hasProfile == true,
+                      "A cold workspace offers the archived manual-only profile for review and keeps its current profile until confirmation")
+            try check(destination.importUnpairedDraft(context: destination.workspaceActionContext), "Confirm copying the guest profile into this workspace")
+            let copied = reopenGuestOrWorkspace().profile
+            try check(copied.email.isEmpty && copied.firstName.isEmpty && copied.experienceLevel == "any"
+                      && copied.cvFieldOwnership.manualFields == [field.rawValue]
+                      && (try storedDraft(directory)).workspaceDrafts.first(where: { $0.scope.isLocal })?.profile == draft
+                      && service.calls.count == callsBeforeCopy,
+                      "The confirmed local copy preserves the chosen field, the original guest and the service profile")
+            scenarios += 1
+        }
     }
 
     func run() async throws {

@@ -1671,6 +1671,7 @@ struct PhoneApplicationProfile: Codable, Equatable {
         [firstName, lastName, email, phone, city, country, headline, skills, targetRoles, targetCountries, website, linkedin]
             .contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
             || resumeData != nil || !resumeName.isEmpty || resumeRemoved || !linkedInSections.isEmpty
+            || !cvFieldOwnership.manualFields.isEmpty
     }
     var needsCVAutofill: Bool {
         guard resumeData != nil, let digest = resumeSHA256?.lowercased(), !digest.isEmpty else { return false }

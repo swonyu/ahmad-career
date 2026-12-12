@@ -1464,6 +1464,94 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testManuallyClearedGuestEmailCopiesOnlyAfterConfirmation() {
+        let id = UUID().uuidString
+        var app = launch(id: id, availability: "disabled")
+
+        func openPhoneData() {
+            tab("Settings", in: app)
+            let data = app.buttons["settings.data"]
+            reveal(data, in: app)
+            data.tap()
+            XCTAssertTrue(app.navigationBars["Phone data"].waitForExistence(timeout: 5))
+        }
+
+        func closePhoneData() {
+            app.navigationBars["Phone data"].buttons.firstMatch.tap()
+            let done = app.buttons["settings.close"]
+            XCTAssertTrue(done.waitForExistence(timeout: 5))
+            done.tap()
+        }
+
+        func switchWorkspace(to button: XCUIElement) {
+            openPhoneData()
+            reveal(button, in: app)
+            button.tap()
+            XCTAssertTrue(button.waitForNonExistence(timeout: 5))
+            closePhoneData()
+        }
+
+        func openProfile() {
+            let entry = app.buttons["home.applicationProfile"]
+            reveal(entry, in: app)
+            entry.tap()
+            XCTAssertTrue(app.navigationBars["Application profile"].waitForExistence(timeout: 5))
+        }
+
+        func checkBlankEmail(manuallyCleared: Bool) {
+            openProfile()
+            let email = app.textFields["application.email"]
+            reveal(email, in: app)
+            email.tap()
+            let clear = app.buttons["profile.email.clear"]
+            XCTAssertTrue(clear.waitForExistence(timeout: 5))
+            let done = app.buttons["Done typing"]
+            XCTAssertTrue(email.isEnabled && done.exists && done.isEnabled)
+            let value = email.value as? String
+            XCTAssertTrue(value == nil || value == "" || value == "Email")
+            XCTAssertEqual(clear.isEnabled, !manuallyCleared, "Clear distinguishes an editable, untouched blank from a retained manual clear")
+            let profile = app.navigationBars["Application profile"]
+            profile.buttons["Cancel"].tap()
+            XCTAssertTrue(profile.waitForNonExistence(timeout: 5))
+        }
+
+        switchWorkspace(to: app.buttons["Open unpaired phone workspace"])
+        openProfile()
+        let email = app.textFields["application.email"]
+        replace(email, with: "guest@example.invalid", in: app)
+        let clear = app.buttons["profile.email.clear"]
+        XCTAssertTrue(clear.isEnabled && clear.isHittable)
+        clear.tap()
+        XCTAssertFalse(clear.isEnabled)
+        app.navigationBars["Application profile"].buttons["Cancel"].tap()
+        let keep = app.buttons["Save draft on this phone"]
+        XCTAssertTrue(keep.waitForExistence(timeout: 5))
+        keep.tap()
+        XCTAssertTrue(app.navigationBars["Application profile"].waitForNonExistence(timeout: 5))
+
+        switchWorkspace(to: app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Open saved workspace")).firstMatch)
+        app.terminate()
+        app = launch(id: id, availability: "disabled")
+        checkBlankEmail(manuallyCleared: false)
+
+        openPhoneData()
+        let review = app.buttons["Review copying my unpaired draft here"]
+        reveal(review, in: app)
+        review.tap()
+        let alert = app.alerts["Copy your unpaired draft here?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        let warning = alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "The local profile will be replaced")).firstMatch
+        XCTAssertTrue(warning.exists)
+        alert.buttons["Copy draft and merge records"].tap()
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 5))
+        closePhoneData()
+        checkBlankEmail(manuallyCleared: true)
+
+        switchWorkspace(to: app.buttons["Open unpaired phone workspace"])
+        checkBlankEmail(manuallyCleared: true)
+    }
+
+    @MainActor
     func testOpeningScreenOffersBothLoginsAndKeepsGuestAccess() {
         for (languages, google, linkedin, back) in [("(en)", "Sign in with Google", "Sign in with LinkedIn", "Done"),
                                                     ("(ar)", "تسجيل الدخول باستخدام Google", "تسجيل الدخول باستخدام LinkedIn", "تم")] {

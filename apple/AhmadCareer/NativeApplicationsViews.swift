@@ -847,8 +847,11 @@ struct NativeApplicationProfileEditor: View {
     private var changed: Bool {
         draft.hasUserFacingChanges(comparedTo: original) || draft.cvFieldOwnership.manualFields != original.cvFieldOwnership.manualFields
     }
-    private func manualBinding<Value>(_ path: WritableKeyPath<PhoneApplicationProfile, Value>, _ field: CVProfileField) -> Binding<Value> {
+    private func manualBinding<Value: Equatable>(_ path: WritableKeyPath<PhoneApplicationProfile, Value>, _ field: CVProfileField,
+                                               recordUnchangedChoice: Bool = false) -> Binding<Value> {
         Binding(get: { draft[keyPath: path] }, set: { value in
+            // Text fields can echo their value on focus; explicit choices still own unchanged values.
+            guard recordUnchangedChoice || draft[keyPath: path] != value else { return }
             draft[keyPath: path] = value
             draft.cvFieldOwnership.fields[field.rawValue] = .manual
             cvImportPatch?.forget(field)
@@ -948,7 +951,7 @@ struct NativeApplicationProfileEditor: View {
                                     .onDisappear { recordProfileFocus(.rowDisappeared) }
                                     #endif
                             }
-                            Picker(l10n("Country or region"), selection: manualBinding(\.country, .country)) {
+                            Picker(l10n("Country or region"), selection: manualBinding(\.country, .country, recordUnchangedChoice: true)) {
                                 Text(l10n("Choose (optional)")).tag("")
                                 ForEach(Locale.Region.isoRegions.map(\.identifier).sorted { countryName($0) < countryName($1) }, id: \.self) { code in
                                     Text(l10n(countryName(code))).tag(code)
@@ -1147,7 +1150,7 @@ struct NativeApplicationProfileEditor: View {
                             NativeLabeledInput(l10n("Career stage"), fieldID: "application.experienceLevel") {
                                 Menu {
                                     ForEach(["any", "entry", "mid", "senior"], id: \.self) { level in
-                                        Button { manualBinding(\.experienceLevel, .experienceLevel).wrappedValue = level } label: {
+                                        Button { manualBinding(\.experienceLevel, .experienceLevel, recordUnchangedChoice: true).wrappedValue = level } label: {
                                             if level == draft.experienceLevel {
                                                 Label(careerStageTitle(level), systemImage: "checkmark")
                                             } else {
@@ -1170,7 +1173,7 @@ struct NativeApplicationProfileEditor: View {
                                 .accessibilityIdentifier("application.experienceLevel")
                             }
                         } else {
-                            Picker(l10n("Career stage"), selection: manualBinding(\.experienceLevel, .experienceLevel)) {
+                            Picker(l10n("Career stage"), selection: manualBinding(\.experienceLevel, .experienceLevel, recordUnchangedChoice: true)) {
                                 Text(l10n("Any / not specified")).tag("any"); Text(l10n("Entry level")).tag("entry")
                                 Text(l10n("Mid level")).tag("mid"); Text(l10n("Senior")).tag("senior")
                             }
@@ -1205,7 +1208,7 @@ struct NativeApplicationProfileEditor: View {
                                 .environment(\.layoutDirection, .leftToRight)
                                 .focused($focusedField, equals: "countries").accessibilityIdentifier("application.targetCountries")
                         }
-                        Toggle(l10n("Remote"), isOn: manualBinding(\.remote, .workModes)); Toggle(l10n("Hybrid"), isOn: manualBinding(\.hybrid, .workModes)); Toggle(l10n("On site"), isOn: manualBinding(\.onsite, .workModes))
+                        Toggle(l10n("Remote"), isOn: manualBinding(\.remote, .workModes, recordUnchangedChoice: true)); Toggle(l10n("Hybrid"), isOn: manualBinding(\.hybrid, .workModes, recordUnchangedChoice: true)); Toggle(l10n("On site"), isOn: manualBinding(\.onsite, .workModes, recordUnchangedChoice: true))
                     } header: { Text(l10n("Job preferences")) } footer: {
                         Text(l10n("Enter two-letter country codes separated by commas, or leave them blank. Only a role you choose on Search fills the job-title field. Other preferences do not filter results or establish work authorization."))
                     }
@@ -1612,7 +1615,7 @@ struct NativeApplicationProfileEditor: View {
             HStack(spacing: 12) {
                 if focusedField == "email" {
                     Button {
-                        manualBinding(\.email, .email).wrappedValue = ""
+                        manualBinding(\.email, .email, recordUnchangedChoice: true).wrappedValue = ""
                     } label: {
                         Label {
                             if !dynamicTypeSize.isAccessibilitySize { Text(l10n("Clear email")) }
