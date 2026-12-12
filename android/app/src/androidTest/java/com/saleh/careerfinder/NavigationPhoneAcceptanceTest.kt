@@ -271,7 +271,11 @@ class NavigationPhoneAcceptanceTest {
         assertFalse(expected.contains(privateNote))
         assertFalse(expected.contains(privateCv))
         compose.onNodeWithText(strings("Review the job details and link below before sharing. Only share public posting links, not personal invitations. Your application record and CV are not included.")).assertIsDisplayed()
-        capture(if (hardwareKeyboard) "saved-job-share-preview-keyboard" else "saved-job-share-preview")
+        if (hardwareKeyboard) {
+            capture("saved-job-share-preview-keyboard")
+        } else {
+            capture("saved-job-share-preview")
+        }
 
         val ownPackage = instrumentation.targetContext.packageName
         val chooserMonitor = object : Instrumentation.ActivityMonitor() {
