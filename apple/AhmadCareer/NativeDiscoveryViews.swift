@@ -26,7 +26,8 @@ enum NativeJobSourceCredit {
     static let key = "Job data: Headcount Labs (https://headcountlabs.com), ODbL 1.0. Job descriptions belong to their employers. Location data © OpenStreetMap contributors and Overture Maps."
 
     static func headcount(localize: (String) -> String) -> AttributedString {
-        var credit = AttributedString(localize(key))
+        // Keep the provider URL in one isolate so its display and link range agree.
+        var credit = AttributedString(localize(key).replacingOccurrences(of: "\u{2069}://\u{2068}", with: "://"))
         let destinations = [
             ("Headcount Labs", "https://headcountlabs.com/"),
             ("https://headcountlabs.com", "https://headcountlabs.com/"),
@@ -225,7 +226,6 @@ private struct NativeSearchInlineAdCard: View {
 struct NativeCVJobResults: View {
     @ObservedObject var search: CVJobSearch
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @EnvironmentObject private var navigation: NativeCareerNavigation
     @NativeLocalization private var l10n
     @State private var sector = NativeCVResultSector.all
     @State private var cityFilter = NativeCVResultCityFilter()
@@ -238,6 +238,9 @@ struct NativeCVJobResults: View {
         let matches = visible.filter(\.basis.direct)
         let otherJobs = visible.filter { !$0.basis.direct }
         let searching = search.isAwaitingInitialSearch || search.isLoading || (visible.isEmpty && search.canLoadMore)
+        let sourceScope = search.hasCVRole
+            ? "CV matching checks only recent Saudi listings returned by Headcount Labs when configured. Other sources are unavailable, and coverage may be limited."
+            : "Open roles are Saudi listings from the past 30 days supplied by Headcount Labs when available. Coverage may be limited."
         VStack(spacing: 0) {
             if filtersActive {
                 ViewThatFits(in: .vertical) {
@@ -250,7 +253,12 @@ struct NativeCVJobResults: View {
                 .padding(.vertical, 8)
             }
             NativeList {
-                if !searching, let warning = search.coverageWarning, search.hasCVRole {
+                if !search.hasCVRole {
+                    Text(l10n("We couldn’t identify a job title in your CV."))
+                        .font(.subheadline)
+                        .foregroundStyle(NativeDesign.muted)
+                }
+                if !searching, let warning = search.coverageWarning {
                     let coverageNotice = Label(l10n(warning), systemImage: "exclamationmark.circle")
                         .foregroundStyle(NativeDesign.muted)
                         .accessibilityIdentifier("cvResults.coverageWarning")
@@ -275,7 +283,7 @@ struct NativeCVJobResults: View {
                         }
                     }
                 }
-                if !search.isLoading, !search.canLoadMore, matches.isEmpty, !otherJobs.isEmpty {
+                if search.hasCVRole, !search.isLoading, !search.canLoadMore, matches.isEmpty, !otherJobs.isEmpty {
                     Text(l10n(noDirectMatchMessage))
                         .font(.subheadline)
                         .foregroundStyle(NativeDesign.muted)
@@ -300,16 +308,12 @@ struct NativeCVJobResults: View {
                     ProgressView(l10n("Checking Saudi job listings…"))
                         .accessibilityIdentifier("cvResults.loading")
                 } else {
-                    if visible.isEmpty && !search.hasCVRole {
-                        Text(l10n("We couldn’t identify a job title in your CV."))
-                            .foregroundStyle(NativeDesign.muted)
-                        Button(l10n("Back to Start")) { navigation.openTab(0) }
-                    } else if visible.isEmpty && filtersActive {
+                    if visible.isEmpty && filtersActive {
                         Text(l10n("No loaded jobs match these filters.")).foregroundStyle(NativeDesign.muted)
                         Button(l10n("Clear search filters"), action: clearFilters)
                             .accessibilityIdentifier("cvResults.empty.clearFilters")
                     } else if visible.isEmpty && !search.incomplete {
-                        Text(l10n("No matching Saudi jobs from the past 30 days in the sources we checked."))
+                        Text(l10n(search.emptyMessage))
                             .foregroundStyle(NativeDesign.muted)
                         retrySearchButton
                     }
@@ -331,14 +335,12 @@ struct NativeCVJobResults: View {
                         .listRowSeparator(.hidden)
                         .accessibilityIdentifier("cvResults.sourceCredit")
                 }
-                if search.hasCVRole {
-                    Text(l10n("CV matching checks only recent Saudi listings returned by Headcount Labs when configured. Other sources are unavailable, and coverage may be limited."))
-                        .font(.footnote)
-                        .foregroundStyle(NativeDesign.muted)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                        .accessibilityIdentifier("cvResults.sourceScope")
-                }
+                Text(l10n(sourceScope))
+                    .font(.footnote)
+                    .foregroundStyle(NativeDesign.muted)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .accessibilityIdentifier("cvResults.sourceScope")
             }
             .listStyle(.plain)
             .accessibilityIdentifier("cvResults.list")
@@ -360,7 +362,6 @@ struct NativeCVJobResults: View {
     }
 
     private var noDirectMatchMessage: String {
-        if !search.hasCVRole { return "We couldn’t identify a job title in your CV." }
         if filtersActive { return "No direct CV matches with these filters." }
         if search.incomplete { return "No direct CV matches from the sources checked so far." }
         return "No direct CV matches from the past 30 days in the sources we checked."
@@ -587,6 +588,7 @@ struct NativeCVJobResults: View {
             .foregroundStyle(NativeDesign.muted)
             .textCase(nil)
             .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("cvResults.section." + title)
         return Section {
             if dynamicTypeSize.isAccessibilitySize {
                 // A pinned, multiline heading can cover the entire readable portion of a result.

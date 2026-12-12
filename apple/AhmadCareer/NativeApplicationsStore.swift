@@ -47,6 +47,7 @@ private final class ApplicationKeychain: ApplicationTokenStore {
 @MainActor
 final class NativeApplicationsStore: ObservableObject {
     typealias ClientFactory = (URL, String?) throws -> any MobileApplicationServing
+    typealias SavedCVSearchProjection = (profile: PhoneApplicationProfile, isPartial: Bool)
     private struct SearchPlanOwnership {
         let id: String
         let digest: String
@@ -67,6 +68,10 @@ final class NativeApplicationsStore: ObservableObject {
     @Published private(set) var recoverablePlans: [[String: ApplicationValue]] = []
     @Published private(set) var connected = false
     @Published private(set) var busy = false
+    @Published private(set) var readingSavedCV = false
+    @Published private(set) var savedCVSearchIssue: String?
+    private var savedCVRead: (source: UUID, scope: PhoneRecordScope, connection: UUID, ticket: UUID,
+                              task: Task<SavedCVSearchProjection?, Never>)?
     /// The snapshot `addJob` just consumed. A second tap must not write it back.
     private var consumedOpportunityDraft: PhoneOpportunityDraft?
     @Published var message: String?
@@ -161,7 +166,72 @@ final class NativeApplicationsStore: ObservableObject {
         return digest == ApplicationReadWire.sha256(searchCV.bytes)
     }
     var savedCVSearch: (profile: PhoneApplicationProfile, isPartial: Bool)? {
-        state.searchCV.map { ($0.searchProfile, $0.isPartial) }
+        guard let saved = state.searchCV,
+              saved.queryPrivacyRevision == PhoneSearchCV.currentQueryPrivacyRevision else { return nil }
+        return (saved.searchProfile, saved.isPartial)
+    }
+    func resolveSavedCVSearch(using decode: @escaping @Sendable (Data, String) async throws -> SavedCVSearchProjection) async -> SavedCVSearchProjection? {
+        guard let source = state.searchCV else { return nil }
+        if let saved = savedCVSearch { return saved }
+        guard source.queryPrivacyRevision == nil else {
+            savedCVSearchIssue = "This saved CV needs a newer version of Career Finder."
+            return nil
+        }
+        let scope = state.recordScope, connection = sessionGeneration
+        let task: Task<SavedCVSearchProjection?, Never>
+        if let pending = savedCVRead, pending.source == source.id,
+           pending.scope == scope, pending.connection == connection {
+            task = pending.task
+        } else {
+            cancelSavedCVRead()
+            readingSavedCV = true
+            let ticket = UUID()
+            task = Task { @MainActor in
+                defer {
+                    if self.savedCVRead?.ticket == ticket {
+                        self.savedCVRead = nil
+                        self.readingSavedCV = false
+                    }
+                }
+                let read = Task.detached(priority: .userInitiated) {
+                    try Task.checkCancellation()
+                    let projection = try await decode(source.bytes, source.filename)
+                    try Task.checkCancellation()
+                    return projection
+                }
+                do {
+                    let projection = try await withTaskCancellationHandler(operation: {
+                        try await read.value
+                    }, onCancel: { read.cancel() })
+                    guard !Task.isCancelled, self.sessionGeneration == connection,
+                          self.state.recordScope == scope, let current = self.state.searchCV,
+                          current.id == source.id, current.queryPrivacyRevision == nil else { return nil }
+                    var next = self.state
+                    next.searchCV = current.replacingSearchProjection(projection.profile,
+                        isPartial: current.isPartial || projection.isPartial)
+                    try self.persist(next)
+                    self.savedCVSearchIssue = nil
+                    return self.savedCVSearch
+                } catch {
+                    if !Task.isCancelled, self.sessionGeneration == connection,
+                       self.state.recordScope == scope, self.state.searchCV?.id == source.id {
+                        self.savedCVSearchIssue = error.localizedDescription
+                    }
+                    return nil
+                }
+            }
+            savedCVRead = (source.id, scope, connection, ticket, task)
+        }
+        let result = await task.value
+        guard !Task.isCancelled, sessionGeneration == connection,
+              state.recordScope == scope, state.searchCV?.id == source.id else { return nil }
+        return result
+    }
+    private func cancelSavedCVRead() {
+        savedCVRead?.task.cancel()
+        savedCVRead = nil
+        readingSavedCV = false
+        savedCVSearchIssue = nil
     }
     var heldPlanIDs: [String] { state.submissionHolds.filter { $0.scope == state.recordScope }.map(\.planID) }
     var hasSubmissionHold: Bool { activePlanIDs.contains(where: state.holdsSubmission) }
@@ -969,6 +1039,7 @@ final class NativeApplicationsStore: ObservableObject {
             || next.historicalWorkspaceProjectionSHA256 != state.historicalWorkspaceProjectionSHA256
         let scopeChanged = next.recordScope != state.recordScope
         disconnectWritePending = false
+        if next.recordScope != state.recordScope || next.searchCV?.id != state.searchCV?.id { cancelSavedCVRead() }
         state = next
         if scopeChanged { consumedOpportunityDraft = nil }
         if reload { reloadHistoricalEvidence() }
@@ -999,6 +1070,7 @@ final class NativeApplicationsStore: ObservableObject {
     }
     private func rotateConnection() {
         sessionGeneration = UUID(); contentGeneration = UUID(); refreshTicket = nil
+        cancelSavedCVRead()
         pendingSearchReviewIDs = [:]; searchPlanOwnership = nil
         operationTicket = nil; busy = false
         approvalResultUnconfirmed = false

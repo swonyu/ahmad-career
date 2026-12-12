@@ -465,10 +465,11 @@ final class CareerFinderUITests: XCTestCase {
         return false
     }
     @MainActor
-    private func waitForObservation(timeout: TimeInterval, _ observation: () -> Bool) -> XCTWaiter.Result {
+    private func waitForObservation(timeout: TimeInterval, inFlightGrace: TimeInterval = 0,
+                                    _ observation: () -> Bool) -> XCTWaiter.Result {
         // Observe immediately without an outer XCTest waiter cancelling nested
-        // accessibility reads. Keep the caller's admission and acceptance window:
-        // an in-flight read may finish later, but a late result never passes.
+        // accessibility reads. Never start a read after the deadline; only an
+        // explicit in-flight allowance accepts a later matching completion.
         let deadline = ProcessInfo.processInfo.systemUptime + timeout
         var traces: [UIObservationTrace] = []
         defer { reportObservationTrace("bounded condition", deadline: deadline, timeout: timeout, traces: traces) }
@@ -478,7 +479,7 @@ final class CareerFinderUITests: XCTestCase {
             let observedAt = ProcessInfo.processInfo.systemUptime
             traces.append(UIObservationTrace(stage: "condition", startedAt: observationStartedAt,
                                              completedAt: observedAt, matched: ready))
-            if ready && observedAt <= deadline { return .completed }
+            if ready && observedAt <= deadline + inFlightGrace { return .completed }
             let remaining = deadline - observedAt
             guard remaining > 0 else { break }
             RunLoop.current.run(until: Date(timeIntervalSinceNow: min(0.05, remaining)))
@@ -547,6 +548,26 @@ final class CareerFinderUITests: XCTestCase {
     private func waitForTypingKey(in app: XCUIApplication,
                                   observationName: String = "keyboard readiness",
                                   visualOnly: Bool = false) -> XCTWaiter.Result {
+        let introductions = app.otherElements.matching(identifier: "UIContinuousPathIntroductionView")
+        if introductions.count != 0 {
+            guard introductions.count == 1 else {
+                XCTFail("The system typing introduction must be unique"); return .timedOut
+            }
+            let introduction = introductions.element
+            let actions = introduction.buttons.allElementsBoundByAccessibilityElement
+            guard actions.count == 1, let action = actions.first,
+                  app.frame.contains(action.frame), introduction.frame.contains(action.frame),
+                  action.isEnabled && hasVisibleHittableFrame(action, in: app) else {
+                capture("keyboard-introduction-unreachable", app: app)
+                XCTFail("The identified typing introduction needs one visible reachable action"); return .timedOut
+            }
+            capture("keyboard-first-use-introduction", app: app)
+            print("UI keyboard introduction: dismissing unique action \(String(reflecting: action.label))")
+            action.tap()
+            let dismissed = waitForObservation(timeout: 5) { !introduction.exists }
+            XCTAssertEqual(dismissed, .completed, "The system typing introduction must close before checking real keys")
+            guard dismissed == .completed else { return .timedOut }
+        }
         // XCUI reads wait for their own accessibility replies. An outer XCTest
         // waiter can time out inside isHittable and interrupt those nested reads.
         // Allow slow hosted accessibility replies without cancelling a read.
@@ -701,7 +722,7 @@ final class CareerFinderUITests: XCTestCase {
         }
         if !isSecure {
             var lastEditedValue = "No value observation completed"
-            let editResult = waitForObservation(timeout: 5) {
+            let editResult = waitForObservation(timeout: 5, inFlightGrace: 10) {
                 // Each evaluation reads the real AX value once. Placeholder/type
                 // queries can consume this bounded wait after a keyboard change.
                 let observed = field.value
@@ -1823,6 +1844,12 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(element("record.followUpDate", app: app).waitForExistence(timeout: 5))
         XCTAssertEqual(followUp.value as? String, "1", "The follow-up must be enabled before saving its date")
         let note = app.textViews["record.note"]; reveal(note, in: app); replace(note, with: "Prepare a thoughtful follow-up.", in: app)
+        let noteViewport = profileViewport(in: app), editingFrame = note.frame
+        captureObservation("18-private-note-while-typing", app: app,
+                           details: "Focused note=\(editingFrame); unobscured viewport=\(noteViewport)")
+        // Allow one point for rounding around the editor's 140-point minimum.
+        XCTAssertGreaterThanOrEqual(editingFrame.intersection(noteViewport).height, 139,
+                                   "The private note must remain readable above the keyboard while typing")
         app.buttons["Done typing"].tap(); app.buttons["record.save"].tap()
         XCTAssertTrue(app.buttons["record.edit"].waitForExistence(timeout: 5))
         app.terminate(); app = launch(id: id)
@@ -5187,6 +5214,73 @@ final class CareerFinderUITests: XCTestCase {
         capture("26-settings-profile-reachable", app: app)
         openProfile.tap()
         XCTAssertTrue(app.navigationBars["Application profile"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testPlanningNotesRemainVisibleWhileTyping() {
+        for (arabic, largeText) in [(false, false), (true, false), (false, true), (true, true)] {
+            func localized(_ english: String, _ translated: String) -> String { arabic ? translated : english }
+            let mode = "\(arabic ? "ar" : "en")-\(largeText ? "large" : "regular")"
+            let app = launch(largeText: largeText, languages: arabic ? "(ar)" : "(en)")
+            defer { app.terminate() }
+            tab(localized("Settings", "الإعدادات"), in: app)
+            let profile = app.buttons["settings.profile"]; reveal(profile, in: app); profile.tap()
+            XCTAssertTrue(app.navigationBars[localized("Your profile", "ملفك الشخصي")].waitForExistence(timeout: 5))
+            let planning = app.buttons[localized("Local planning notes and preferences", "ملاحظات التخطيط المحلية وتفضيلاته")]
+            reveal(planning, in: app); planning.tap()
+            let edit = app.buttons[localized("Edit planning notes and preferences", "تحرير ملاحظات التخطيط وتفضيلاته")]
+            reveal(edit, in: app); edit.tap()
+            XCTAssertTrue(app.navigationBars[localized("Edit profile", "تعديل الملف الشخصي")].waitForExistence(timeout: 5))
+            let fields: [(label: String, text: String, height: CGFloat)] = [
+                (localized("Tools and responsibilities", "الأدوات والمسؤوليات"), "Synthetic tools and responsibilities.", 120),
+                (localized("Achievements you can substantiate", "الإنجازات التي يمكنك إثباتها"), "Synthetic planning result.", 160)
+            ]
+            for (index, item) in fields.enumerated() {
+                let field = app.textViews[item.label]
+                reveal(field, in: app, swipes: 25)
+                let text = (1...18).map { "\(item.text) \($0)" }.joined(separator: "\n") + "\nEND"
+                replace(field, with: text, in: app)
+                let choices = app.buttons.matching(identifier: localized("Done", "تم")).allElementsBoundByAccessibilityElement
+                    .filter { $0.exists && $0.isHittable && app.frame.contains($0.frame) }
+                XCTAssertEqual(choices.count, 1, "One visible keyboard Done action is required")
+                guard let done = choices.first else { return }
+                var viewport = profileViewport(in: app)
+                viewport.size.height = max(0, min(viewport.maxY, done.frame.minY - 8) - viewport.minY)
+                let frame = field.frame
+                captureObservation("planning-\(mode)-\(index)-while-typing", app: app,
+                                   details: "\(item.label)=\(frame); unobscured viewport=\(viewport)")
+                XCTAssertTrue([frame.minX, frame.minY, frame.width, frame.height].allSatisfy(\.isFinite)
+                              && frame.width > 0 && viewport.contains(frame), "The editor must be wholly inside the clear typing area")
+                XCTAssertGreaterThanOrEqual(frame.intersection(viewport).height, item.height - 1,
+                                           "\(item.label) must remain readable above the keyboard")
+                var recognizedEnd: [String] = []
+                let endVisible = waitForObservation(timeout: 5) {
+                    guard let pixels = field.screenshot().image.cgImage else { return false }
+                    let request = VNRecognizeTextRequest()
+                    request.recognitionLevel = .accurate
+                    request.recognitionLanguages = ["en-US"]
+                    request.usesLanguageCorrection = false
+                    do { try VNImageRequestHandler(cgImage: pixels).perform([request]) }
+                    catch { recognizedEnd = ["Vision error: \(error.localizedDescription)"]; return false }
+                    recognizedEnd = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+                    return recognizedEnd.contains { $0.range(of: "END", options: .caseInsensitive) != nil }
+                }
+                if endVisible != .completed {
+                    captureObservation("planning-final-line-clipped", app: app,
+                                       details: "Expected visible END; pixels recognized: \(recognizedEnd)")
+                }
+                XCTAssertEqual(endVisible, .completed, "The final note line must be readable in the editor pixels while typing")
+                field.swipeDown()
+                XCTAssertEqual(field.value as? String, text, "Scrolling a long note must preserve every line")
+                capture("planning-\(mode)-\(index)-after-scroll", app: app)
+                if done.exists && done.isHittable { done.tap() }
+                else { XCTAssertFalse(app.keyboards.firstMatch.exists, "The scroll may dismiss the keyboard but cannot hide its Done action while it remains open") }
+            }
+            app.navigationBars.buttons[localized("Cancel", "إلغاء")].tap()
+            let discard = app.buttons[localized("Discard changes", "تجاهل التغييرات")]
+            XCTAssertTrue(discard.waitForExistence(timeout: 5)); discard.tap()
+            XCTAssertTrue(app.navigationBars[localized("Your profile", "ملفك الشخصي")].waitForExistence(timeout: 5))
+        }
     }
 
     @MainActor

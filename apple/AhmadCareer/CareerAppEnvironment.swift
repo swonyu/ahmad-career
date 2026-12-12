@@ -338,6 +338,20 @@ enum CareerAppEnvironment {
                     try JSONEncoder().encode(state).write(to: path, options: .atomic)
                 } catch { preconditionFailure("The isolated legacy CV fixture could not be prepared.") }
             }
+            if ProcessInfo.processInfo.environment["CAREER_UI_CV_QUERY_LEGACY_REOPEN"] == "1" {
+                let path = root.appendingPathComponent("applications/phone-draft.json")
+                do {
+                    var value = try JSONSerialization.jsonObject(with: Data(contentsOf: path)) as! [String: Any]
+                    guard var saved = value["searchCV"] as? [String: Any] else {
+                        preconditionFailure("The isolated legacy query fixture needs an existing search CV.")
+                    }
+                    saved.removeValue(forKey: "queryPrivacyRevision")
+                    saved["targetRoles"] = "Accountant Ada Example"
+                    saved["headline"] = "Accountant Ada Example"
+                    value["searchCV"] = saved
+                    try JSONSerialization.data(withJSONObject: value).write(to: path, options: .atomic)
+                } catch { preconditionFailure("The isolated legacy query fixture could not be prepared.") }
+            }
             return NativeApplicationsStore(folder: root.appendingPathComponent("applications", isDirectory: true),
                 credentials: AcceptanceCredentials(), clientFactory: { _, _ in
                     throw MobileApplicationError(message: "UI acceptance is offline. No application connection was made.")

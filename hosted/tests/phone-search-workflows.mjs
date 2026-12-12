@@ -133,7 +133,7 @@ function harness({ initialPage, initialHistory, initialNewResult = null, restore
   const calls = [], writes = [], writeAttempts = [], writeHook = { current: null };
   let stored = JSON.stringify(snapshot);
   const context = {
-    ...historicalHelpers, PhoneReadError: readTransport.PhoneReadError, Error, URL, URLSearchParams, Intl, DOMException, AbortController, APIError, z: require('zod').z,
+    ...historicalHelpers, rightsScope: false, PhoneReadError: readTransport.PhoneReadError, Error, URL, URLSearchParams, Intl, DOMException, AbortController, APIError, z: require('zod').z,
     filters: plain(initialFilters), searchedFilters, searchPage: displayedPage,
     restored, busy: '', busyRef: { current: false }, notice: null, epoch: { current: 3 },
     identityUnverified: { current: false }, identityCheckPending: { current: false }, identityCheckRef: { current() {} },
@@ -187,6 +187,20 @@ function harness({ initialPage, initialHistory, initialNewResult = null, restore
     },
   };
 }
+test('the production rights scope stops new, retry, more and all-page capture before any request or write', async () => {
+  assert.equal(declaration('rightsScope'), 'true');
+  for (const handler of ['searchJobs', 'captureCurrentSearch']) for (const mode of ['new', 'retry', 'more']) {
+    const h = harness();
+    h.context.rightsScope = true;
+    install(handler, h.context);
+    await h.context[handler](mode);
+    assert.match(h.context.notice.text, /In-app employer-board search is currently unavailable/);
+    assert.equal(h.context.notice.error, true);
+    assert.equal(h.calls.length, 0);
+    assert.equal(h.writeAttempts.length, 0);
+  }
+});
+
 function requestFilters(call) {
   const params = new URL(call.path, 'https://synthetic.local').searchParams;
   return { query: params.get('q'), location: params.get('location'), remoteOnly: params.get('remote') === 'remote', sources: params.getAll('source') };

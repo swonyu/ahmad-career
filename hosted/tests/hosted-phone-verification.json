@@ -1,5 +1,5 @@
 {
-  "observedAt": "2026-12-06T23:16:42.532Z",
+  "observedAt": "2026-12-12T00:16:06.258Z",
   "status": "passed",
   "groups": [
     "A first browser GET returns a blank account view without creating a workspace, salt, throttle or session",

@@ -45,6 +45,10 @@ read_call = "CVProfileReader.importForJobSearch(at: url, locale: locale, useAppl
 if hooks.count(read_call) != 1:
     raise ValueError("The production import must still use the actual file reader once")
 hooks = hooks.replace(read_call, "GatedCVReader.importForJobSearch(at: url, locale: locale, useAppleIntelligence: useApple)")
+retained_call = "CVProfileReader.retainedJobSearchProjection(bytes: bytes, filename: filename, locale: locale)"
+if hooks.count(retained_call) != 1:
+    raise ValueError("The Start retry must still decode the retained CV once")
+hooks = hooks.replace(retained_call, retained_call.replace("CVProfileReader", "GatedCVReader"))
 observer = next(marker for marker in [
     ".onChange(of: applications.workspaceActionContext.connection)",
     ".onChange(of: applications.workspaceScope)"
@@ -53,7 +57,18 @@ changed = block(shortlist, observer)
 if not changed.lstrip().startswith("_ in"):
     raise ValueError("Unexpected workspace observer closure")
 changed = changed.lstrip()[len("_ in"):]
+cold_task = block(root, ".task(id: scenePhase == .active ? cvReadIdentity : nil)")
+if cold_task.count(retained_call) != 1:
+    raise ValueError("The foreground task must still decode the retained CV once")
+cold_task = cold_task.replace(retained_call, retained_call.replace("CVProfileReader", "GatedCVReader"))
+cv_source = re.search(r"(?m)^ +let cvSource = .*", root).group().strip()
+read_identity = block(root, "private struct CVReadIdentity: Equatable")
+read_identity_value = block(root, "let cvReadIdentity = cvSource.map")
 root_changed = block(root, ".onChange(of: applications.workspaceScope)").replace("$0", "target")
+identifier_changed = block(root, ".onChange(of: applications.searchCVIdentifier)").lstrip()
+if not identifier_changed.startswith("_ in"):
+    raise ValueError("Unexpected CV identifier observer closure")
+identifier_changed = identifier_changed[len("_ in"):]
 state = "\n".join("    var " + item for item in re.findall(r"@State private var (?!sheet\b)([^\n]+)", shortlist))
 pending = "cvReadTask" if "var cvReadTask:" in state else "nil"
 if ".disabled(readingCV)" not in shortlist or "onCompletion: findJobs" not in shortlist:
@@ -69,10 +84,12 @@ enum CareerAppEnvironment { static let isUIAcceptance = true }
     func clearOpenedAlert() {}
 }
 struct FixtureLocale { let locale = Locale(identifier: "en") }
+enum FixtureScenePhase { case active }
 
 @MainActor final class NativeCareerNavigation: ObservableObject { __NAVIGATION__ }
 
 @MainActor final class HostStartScreen {
+    struct CVReadIdentity: Equatable { __READ_IDENTITY__ }
     let applications: NativeApplicationsStore
     let discovery: CareerDiscoveryStore
     let navigation = NativeCareerNavigation()
@@ -84,10 +101,22 @@ __STATE__
         discovery.attach(to: applications.workspaceScope)
     }
     var pendingRead: Task<Void, Never>? { __PENDING__ }
+    var cvReadIdentity: CVReadIdentity? {
+        __CV_SOURCE__
+        return cvSource.map { __READ_IDENTITY_VALUE__ }
+    }
     func pick(_ result: Result<URL, Error>) {
         chooseCV()
         choosingCV = false // Files dismisses before its completion callback.
         findJobs(result)
+    }
+    func coldStart(scenePhase: FixtureScenePhase = .active) async {
+        __CV_SOURCE__
+        __COLD_TASK__
+    }
+    func cvIdentifierObserver() -> () -> Void {
+        __CV_SOURCE__
+        return { [self] in __IDENTIFIER_CHANGED__ }
     }
     func workspaceChanged() {
         __CHANGED__
@@ -99,6 +128,9 @@ __HOOKS__
 """
 for key, value in {
     "__NAVIGATION__": navigation, "__STATE__": state, "__PENDING__": pending,
+    "__CV_SOURCE__": cv_source, "__COLD_TASK__": cold_task,
+    "__READ_IDENTITY__": read_identity, "__READ_IDENTITY_VALUE__": read_identity_value,
+    "__IDENTIFIER_CHANGED__": identifier_changed,
     "__CHANGED__": changed, "__ROOT_CHANGED__": root_changed, "__HOOKS__": hooks,
 }.items():
     glue = glue.replace(key, value)
@@ -140,6 +172,7 @@ with tempfile.TemporaryDirectory(prefix="host-", dir=build) as temporary:
          "-module-cache-path", str(build / "module-cache"),
          *map(str, sources), str(host_discovery), str(host_reader), str(generated),
          str(ROOT / "Checks/SyntheticPDF.swift"),
+         str(ROOT / "Checks/CVQueryPrivacyCheck.swift"),
          str(ROOT / "Checks/CVSearchReplacementCheck.swift"), "-o", str(executable)],
         check=True,
     )

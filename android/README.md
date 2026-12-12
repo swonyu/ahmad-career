@@ -1,15 +1,22 @@
 # Career Finder for Android phones
 
-Native Kotlin / Jetpack Compose phone app for public job discovery, private career planning and the verified-applications service. English interface, system-scaled text, right-to-left layout support, light/dark green theme, bottom navigation, and touch controls of at least 48 dp. The app starts with an empty personal workspace and contains no sample vacancies or seeded identity.
+Native Kotlin / Jetpack Compose phone app for private career planning and the verified-applications service. Display language can follow the device or be set to English or Arabic, with system-scaled text, right-to-left layout support, light/dark green theme, bottom navigation, and touch controls of at least 48 dp. The app starts with an empty personal workspace and contains no sample vacancies or seeded identity.
 
 **Rights-scoped release candidate, 6 December 2026:** The public employer-board endpoint is disabled while display rights are reviewed. A saved discovery snapshot stays in private storage but its old rows are hidden. Android does not offer the iPhone-only Headcount CV feed. Manual job links, saved jobs and application records remain available. The former employer-board behavior below is historical.
 
 ## Product behavior
 
+### Earlier employer-board behavior (disabled)
+
+The following behavior remains documented for recovery and regression context while source display rights are reviewed:
+
 - Search selected public Lever and Greenhouse employer boards without an account or résumé upload. Choose up to four catalog employers or supported custom board links, then explicitly search by role, location or an evidenced remote label.
 - See source attribution, freshness, partial availability and search limits. Unknown country/remote values remain unknown; search coverage and a remote label do not establish work eligibility.
 - Save a discovered role into the existing private opportunity flow. Search and save never approve or submit an application. A failed, cancelled or stale search preserves earlier results; changed pagination requires a deliberate fresh search.
-- Restore the last encrypted search in the same phone/workspace context with its original check times. Previous results are labeled, startup performs no discovery request, and **Search again** starts a fresh request without reusing an old cursor. Up to 200 displayed results and 2 MiB are kept; unavailable or newer saved formats are preserved for explicit recovery.
+- Restore the last encrypted search in the same phone/workspace context with its original check times. Previous results were labeled, startup made no discovery request, and **Search again** started a fresh request without reusing an old cursor. Up to 200 displayed results and 2 MiB were kept; unavailable or newer saved formats were preserved for explicit recovery. Under the current rights scope, old rows stay hidden and the saved snapshot remains available for explicit recovery or export.
+
+### Current phone behavior
+
 - Create a private phone profile, including a single-name profile with no surname, and pick the exact PDF résumé through Android's document picker.
 - Add a separate optional LinkedIn personal profile link. HTTPS links from LinkedIn's public or country hosts are canonicalized, tracking parameters removed, and Unicode names preserved. This is a saved public URL, not LinkedIn OAuth or verification of account ownership.
 - See first/single name, email and PDF essentials before optional experience and preferences. Select target countries with search and explicit confirmation; dismissing the selector preserves the earlier choice.
@@ -29,7 +36,7 @@ Native Kotlin / Jetpack Compose phone app for public job discovery, private care
 
 Opening an employer link does not submit or create a receipt. Missing connectors, unknown requirements or unsupported custom questions remain manual applications. The phone does not hold an employer API key and does not drive third-party login pages.
 
-Public discovery always uses `https://career-finder-service.jazzy-drake-8323.chatgpt.site`, independently of an optional paired companion. It sends only explicitly chosen search filters, with no bearer token, cookies, profile or PDF. Its synthetic contract fixture is packaged only in the instrumentation APK and is absent from the ordinary preview.
+The historical public board-discovery client used `https://career-finder-service.jazzy-drake-8323.chatgpt.site`, independently of an optional paired companion. It sent only explicitly chosen search filters, with no bearer token, cookies, profile or PDF. Its synthetic contract fixture is packaged only in the instrumentation APK and is absent from the ordinary preview. Current Android discovery shows a rights-scope notice and offers manual saved links; the iPhone-only Headcount CV feed is not available here.
 
 Phone-only drafts and connected workspaces have separate encrypted storage identities. Pairing does not silently upload an offline profile. Tokens expire; revocation preserves server records. Online revocation requires the service to be reachable. A separate **Remove connection locally** choice preserves the workspace draft and removes the phone's token without claiming that the remote session or already approved work was stopped.
 
@@ -128,7 +135,7 @@ Start the test-only local TLS fixture described in `../website/applications/fixt
 
 The acceptance test pairs through the real native HTTPS client, saves a single-name profile and exact PDF, renders and approves a review with storage consent Yes and marketing consent No, replaces an unapproved review using the atomic stop guard, and verifies confirmed/test/uncertain/cooldown outcomes. It approves the cooldown retry explicitly and checks that a new uncertain application remains blocked. A separate ordinary-preview test requires an actual TLS rejection of that same private-CA fixture. Acceptance APKs are test artifacts and must not be distributed as the user preview.
 
-The compact layout adapts the bottom navigation to two labeled rows at large font scales, and text uses content-based paragraph direction inside RTL layouts. The archived 0.2.0 emulator pass covered a 360 dp-wide phone at 180% font scale, dark mode, Arabic RTL layout, and an actual system PDF-picker return with draft persistence after process restart. The interface remains English.
+The compact layout adapts the bottom navigation to two labeled rows at large font scales, and text uses content-based paragraph direction inside RTL layouts. The archived 0.2.0 emulator pass covered a 360 dp-wide phone at 180% font scale, dark mode, Arabic RTL layout, and an actual system PDF-picker return with draft persistence after process restart. That archived version had an English interface; current source offers English, Arabic and device-language choices.
 
 Physical-device acceptance, TalkBack reading/focus, the wider device/OS matrix, live authorized employer acceptance, store signing and store review remain separate release work. Hosted service policy and operational readiness are documented separately. The Android app does not provision employer credentials.
 

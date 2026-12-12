@@ -1038,6 +1038,7 @@
 "No LinkedIn suggestions are available for this workspace yet. Link LinkedIn in your browser, then refresh here." = "لا تتوفر اقتراحات من LinkedIn لمساحة العمل هذه بعد. اربط حساب LinkedIn في المتصفح ثم حدّث التفاصيل هنا.";
 "No PDF" = "لا يوجد ملف PDF";
 "No PDF selected" = "لم يُحدَّد ملف PDF";
+"No Saudi jobs from the past 30 days were found in the sources checked." = "لم نجد في المصادر التي فحصناها وظائف في السعودية نُشرت خلال آخر ٣٠ يومًا.";
 "No active saved jobs." = "لا توجد وظائف محفوظة نشطة.";
 "No application reviews are ready to resume." = "لا توجد مراجعات جاهزة للمتابعة.";
 "No applications marked yet." = "لم تُحدَّد أي طلبات توظيف بعد.";
@@ -1174,6 +1175,7 @@
 "Open original posting" = "فتح الإعلان الأصلي";
 "Open profile" = "افتح الملف الشخصي";
 "Open role" = "متاحة";
+"Open roles are Saudi listings from the past 30 days supplied by Headcount Labs when available. Coverage may be limited." = "نعرض الوظائف المتاحة في السعودية التي نُشرت خلال آخر ٣٠ يومًا، من قوائم Headcount Labs عند توفرها. قد تكون التغطية محدودة.";
 "Open saved job" = "فتح الوظيفة المحفوظة";
 "Open saved jobs" = "فتح الوظائف المحفوظة";
 "Open saved opportunities" = "فتح الفرص المحفوظة";
@@ -2596,3 +2598,5 @@
 "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)" = "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)";
 "حلل إعلان وظيفة باستخدام \\(.applicationName)" = "حلل إعلان وظيفة باستخدام \\(.applicationName)";
 "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)" = "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)";
+
+"This saved CV needs a newer version of Career Finder." = "تحتاج هذه السيرة الذاتية المحفوظة إلى إصدار أحدث من Career Finder.";

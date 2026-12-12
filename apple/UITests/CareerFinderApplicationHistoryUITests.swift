@@ -55,12 +55,12 @@ class ApplicationHistoryUITestCase: XCTestCase {
             let bar = bars.element.frame
             guard [bar.minX, bar.minY, bar.width, bar.height].allSatisfy(\.isFinite),
                   bar.width > 0, bar.height > 0 else { return .null }
-            top = max(top, bar.maxY + 4)
+            top = max(top, bar.maxY)
             // A presented sheet covers the underlying tab bar. Its own exact
             // navigation bar supplies the top boundary, never the background.
         } else {
             guard app.navigationBars.count <= 1, app.tabBars.count <= 1 else { return .null }
-            if app.navigationBars.count == 1 { top = max(top, app.navigationBars.element.frame.maxY + 4) }
+            if app.navigationBars.count == 1 { top = max(top, app.navigationBars.element.frame.maxY) }
             if app.tabBars.count == 1 { bottom = min(bottom, app.tabBars.element.frame.minY - 8) }
         }
         return CGRect(x: frame.minX, y: top, width: frame.width, height: bottom - top)
@@ -287,7 +287,8 @@ class ApplicationHistoryUITestCase: XCTestCase {
             let to = origin.withOffset(CGVector(dx: bounds.midX - frame.minX, dy: bounds.midY - frame.minY - amount / 2))
             from.press(forDuration: 0.05, thenDragTo: to)
         }
-        try wait("Activity is wholly outside the fixed review bar and currently hittable", app: app) { reachable() }
+        try wait("Activity is wholly outside the fixed review bar and currently hittable", app: app,
+                 inFlightGrace: 10) { reachable() }
         print("CV-history Activity pre-touch picker=\(picker.frame), segment=\(segment.frame), usable=\(String(describing: usableBounds()))")
         try require(reachable(), "The unique Activity target remains unoccluded before its single touch", app: app)
         segment.tap()

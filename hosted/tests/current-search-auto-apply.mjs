@@ -271,7 +271,7 @@ test('actual capture handler completes 2,000 jobs across 40 pages after one rate
     index < 39 ? `page-${index + 2}` : null, 2000), sources });
   const calls = [], waits = [], destinations = [];
   let captured = null, progress = null, rateLimited = false;
-  const context = { run: async (_label, action) => action(1),
+  const context = { rightsScope: false, run: async (_label, action) => action(1),
     local: () => ({ scope: 'synthetic-scope', records: [] }), searchPage: { ...largePage(1),
       jobs: [...largePage(0).jobs, ...largePage(1).jobs] }, searchedFilters: filters,
     restored: false, searchAbort: { current: null }, AbortController,

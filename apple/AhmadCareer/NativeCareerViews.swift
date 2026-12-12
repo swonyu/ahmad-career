@@ -46,6 +46,7 @@ enum NativeDesign {
     static let text = adaptive(light: .label, dark: 0xF4F3FB)
     // Opaque secondary ink keeps small instructions legible on light cards.
     static let muted = adaptive(light: 0x535367, dark: 0xB9C2D8)
+    static let warning = adaptive(light: 0x9A4D00, dark: 0xFFB86E)
     static let border = adaptive(light: .separator, dark: 0x343F56)
     static let danger = adaptive(light: .systemRed, dark: 0xFFB5C2)
 }
@@ -284,6 +285,10 @@ private struct WorkspaceToolPreferences: ViewModifier {
 
 @MainActor
 struct NativeCareerRoot: View {
+    private struct CVReadIdentity: Equatable {
+        let source: NativeCareerNavigation.CVSource
+        let connection: UUID
+    }
     private var l10n: NativeCopy { NativeCopy(locale: (NativeLanguage(rawValue: language) ?? .system).locale) }
     @EnvironmentObject private var store: NativeCareerStore
     @Environment(\.scenePhase) private var scenePhase
@@ -379,6 +384,9 @@ struct NativeCareerRoot: View {
     var body: some View {
         let searchNavigationID = navigation.searchNavigationID
         let cvSource = NativeCareerNavigation.CVSource(scope: applications.workspaceScope, id: applications.searchCVIdentifier)
+        let cvReadIdentity = cvSource.map {
+            CVReadIdentity(source: $0, connection: applications.workspaceActionContext.connection)
+        }
         TabView(selection: $navigation.selectedTab) {
             NavigationStack { NativeShortlistScreen().settingsShortcut() }
                 .tabItem { Label(l10n("Start"), systemImage: "square.stack") }.tag(0)
@@ -482,19 +490,28 @@ struct NativeCareerRoot: View {
             if let id = notificationRoutes.identifier { openStoredNotification(id) }
         }
         .onChange(of: applications.searchCVIdentifier) { _ in
-            if navigation.cvSource != cvSource { navigation.clearCVResults() }
+            let currentSource = NativeCareerNavigation.CVSource(scope: applications.workspaceScope, id: applications.searchCVIdentifier)
+            if navigation.cvSource != currentSource { navigation.clearCVResults() }
         }
         .onChange(of: applications.workspaceScope) {
             if navigation.cvSource?.scope != $0 { navigation.clearCVResults() }
             discovery.attach(to: $0)
         }
-        .task(id: scenePhase == .active ? cvSource : nil) {
+        .task(id: scenePhase == .active ? cvReadIdentity : nil) {
             guard !Task.isCancelled, scenePhase == .active, let cvSource,
                   applications.workspaceScope == cvSource.scope, applications.searchCVIdentifier == cvSource.id else { return }
-            if navigation.cvSource != cvSource, let saved = applications.savedCVSearch {
+            if navigation.cvSource != cvSource {
+                let connection = applications.workspaceActionContext.connection, locale = l10n.locale
+                let saved = await applications.resolveSavedCVSearch { bytes, filename in
+                    try await CVProfileReader.retainedJobSearchProjection(bytes: bytes, filename: filename, locale: locale)
+                }
+                guard !Task.isCancelled, scenePhase == .active,
+                      applications.workspaceScope == cvSource.scope, applications.searchCVIdentifier == cvSource.id,
+                      applications.workspaceActionContext.connection == connection,
+                      navigation.cvSource != cvSource, let saved else { return }
                 discovery.attach(to: cvSource.scope)
                 let search = discovery.cvJobSearch(for: saved.profile)
-                if search.hasCVRole { navigation.prepareCVResults(search, source: cvSource, partialRead: saved.isPartial) }
+                navigation.prepareCVResults(search, source: cvSource, partialRead: saved.isPartial)
             }
         }
         .background {
@@ -589,10 +606,10 @@ private struct NativeShortlistScreen: View {
                     .disabled(readingCV)
                     .opacity(readingCV ? 0.65 : 1)
                     .accessibilityIdentifier("home.addCV")
-                    if readingCV {
+                    if readingCV || applications.readingSavedCV {
                         ProgressView(l10n("Reading your CV…")).accessibilityIdentifier("home.readingCV")
                     }
-                    if let cvSearchIssue {
+                    if let cvSearchIssue = cvSearchIssue ?? applications.savedCVSearchIssue {
                         Text(l10n.message(cvSearchIssue))
                             .foregroundStyle(NativeDesign.danger)
                             .accessibilityIdentifier("home.cvSearchIssue")
@@ -706,12 +723,43 @@ private struct NativeShortlistScreen: View {
     }
 
     private func findJobsFromCV() {
+        guard !readingCV else { return }
         cvSearchIssue = nil
         if let saved = applications.savedCVSearch {
             let source = NativeCareerNavigation.CVSource(scope: applications.workspaceScope, id: applications.searchCVIdentifier)
             let search = navigation.cvSource == source ? navigation.cvJobSearch : nil
             let current = search ?? discovery.cvJobSearch(for: saved.profile, includeSaudiBoards: !CareerAppEnvironment.isUIAcceptance)
-            if current.hasCVRole { open(current, partialRead: saved.isPartial); return }
+            open(current, partialRead: saved.isPartial)
+            return
+        }
+        if let id = applications.searchCVIdentifier {
+            let workspace = applications.workspaceActionContext
+            guard let source = NativeCareerNavigation.CVSource(scope: applications.workspaceScope, id: id) else { return }
+            let locale = l10n.locale, readID = UUID()
+            readingCV = true
+            cvReadID = readID
+            cvReadTask = Task {
+                defer {
+                    if cvReadID == readID {
+                        readingCV = false
+                        cvReadID = nil
+                        cvReadTask = nil
+                    }
+                }
+                let saved = await applications.resolveSavedCVSearch { bytes, filename in
+                    try await CVProfileReader.retainedJobSearchProjection(bytes: bytes, filename: filename, locale: locale)
+                }
+                guard cvReadID == readID, !Task.isCancelled,
+                      applications.workspaceScope == source.scope, applications.searchCVIdentifier == source.id,
+                      applications.workspaceActionContext.connection == workspace.connection else { return }
+                guard let saved else {
+                    cvSearchIssue = applications.savedCVSearchIssue
+                    return
+                }
+                let existing = navigation.cvSource == source ? navigation.cvJobSearch : nil
+                open(existing ?? discovery.cvJobSearch(for: saved.profile), partialRead: saved.isPartial)
+            }
+            return
         }
         chooseCV()
     }
@@ -764,10 +812,10 @@ private struct NativeShortlistScreen: View {
                     return
                 }
                 let search = discovery.cvJobSearch(for: imported.searchProfile, includeSaudiBoards: !CareerAppEnvironment.isUIAcceptance)
-                guard let details = imported.suggestions, search.hasCVRole else {
+                guard let details = imported.suggestions, search.hasCVRole || details.supportsBroadJobSearch else {
                     cvSearchIssue = imported.isPartial
                         ? "Only part of this CV could be read. Choose a clearer file."
-                        : "No job title could be identified in this CV. Choose a CV that includes a job title."
+                        : "We couldn’t read this CV. Try a text-based PDF, a DOCX file, or a clearer photo."
                     return
                 }
                 guard details.matchesSavedIdentity(in: original) else {
@@ -832,6 +880,11 @@ private struct NativeStartCVPreview: View {
                 .font(.footnote)
                 .accessibilityIdentifier("home.cvPartialRead")
         }
+        if !search.hasCVRole {
+            Text(l10n("We couldn’t identify a job title in your CV."))
+                .font(.footnote)
+                .foregroundStyle(NativeDesign.muted)
+        }
         if search.isLoading || search.isAwaitingInitialSearch {
             ProgressView(l10n("Checking Saudi job listings…"))
         } else {
@@ -857,7 +910,7 @@ private struct NativeStartCVPreview: View {
                     .font(.caption)
                     .foregroundStyle(NativeDesign.muted)
             } else if !search.incomplete {
-                Text(l10n("No matching Saudi jobs from the past 30 days in the sources we checked."))
+                Text(l10n(search.emptyMessage))
                     .accessibilityIdentifier("home.cvEmpty")
             }
         }
@@ -1786,7 +1839,7 @@ private struct NativeModernRecordEditor: View {
         issue = nil
     }
     var body: some View {
-        NavigationStack {
+        NavigationStack { ScrollViewReader { scroll in
             NativeForm {
                 Section {
                     Text(job["title"]?.string ?? l10n("Opportunity")).font(.headline)
@@ -1861,12 +1914,19 @@ private struct NativeModernRecordEditor: View {
                 }
                 Section {
                     TextEditor(text: $draft.note).frame(minHeight: 140).focused($noteFocused)
-                        .accessibilityLabel(l10n("Private application note")).accessibilityIdentifier("record.note")
+                        .accessibilityLabel(l10n("Private application note")).accessibilityIdentifier("record.note").id("record.note")
                     Text(l10n.format("{0} / 2,000 characters", [String(describing: draft.note.unicodeScalars.count)])).font(.caption).foregroundStyle(.secondary)
                 } header: { Text(l10n("Private note (optional)")) } footer: {
                     Text(l10n("For your own preparation and reminders. This note is not included in employer application details."))
                 }
             }.environment(\.calendar, PhoneRecordDay.calendar())
+                .onChange(of: noteFocused) { focused in
+                    if focused { scroll.scrollTo("record.note", anchor: .center) }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                    // The Form's viewport has now shrunk to make room for the keyboard.
+                    if noteFocused { scroll.scrollTo("record.note", anchor: .center) }
+                }
                 .navigationTitle(l10n("Your application record")).navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -1892,7 +1952,7 @@ private struct NativeModernRecordEditor: View {
                     Button(l10n("Mark not applied"), role: .destructive) { save(confirmNotApplied: true) }
                     Button(l10n("Keep application record"), role: .cancel) {}
                 } message: { Text(l10n("This changes your private record and allows a new application review. It does not withdraw or change anything with an employer. Your earlier versions stay on this phone.")) }
-        }.tint(.careerAccent).interactiveDismissDisabled(changed || model.busy)
+        } }.tint(.careerAccent).interactiveDismissDisabled(changed || model.busy)
             .onChange(of: scenePhase) { phase in if phase != .active { checkpoint() } }
             .onDisappear { if !closingIntentionally { checkpoint() } }
             .onChange(of: changed) { hasChanges in
@@ -2659,6 +2719,8 @@ private struct NativeProfileEditor: View {
     @State private var draft: NativeProfile
     @State private var confirmDiscard = false
     @FocusState private var focused: Bool
+    @FocusState private var textEditorFocus: String?
+    @ScaledMetric(relativeTo: .body) private var noteScrollMargin: CGFloat = UIFont.preferredFont(forTextStyle: .body, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)).lineHeight
     init(profile: NativeProfile) { _original = State(initialValue: profile); _draft = State(initialValue: profile) }
     private func countryName(_ code: String) -> String { l10n.locale.localizedString(forRegionCode: code) ?? code }
     private var displayZones: [String] { Array(Set(TimeZone.knownTimeZoneIdentifiers + ["UTC", "Asia/Riyadh", TimeZone.current.identifier, draft.effectiveTimeZone])).sorted() }
@@ -2676,7 +2738,7 @@ private struct NativeProfileEditor: View {
         error == "Choose a planning currency from the list." || error == "Choose monthly or annual planning amounts." || error == "Choose a recognized display time zone."
     }
     var body: some View {
-        NavigationStack {
+        NavigationStack { ScrollViewReader { scroll in
             NativeForm {
                 if hasConflict {
                     Section {
@@ -2747,20 +2809,36 @@ private struct NativeProfileEditor: View {
                     if draft.degree.count > 300 { Label(l10n("Qualifications exceed 300 characters. Shorten this field before saving."), systemImage: "exclamationmark.circle").font(.caption) }
                 }
                 Section(l10n("Tools and responsibilities")) {
-                    TextEditor(text: $draft.skills).frame(minHeight: 120).focused($focused)
-                        .accessibilityLabel(l10n("Tools and responsibilities"))
+                    if #available(iOS 17.0, *) {
+                        TextEditor(text: $draft.skills).contentMargins(.bottom, noteScrollMargin, for: .scrollContent).frame(height: 120).focused($textEditorFocus, equals: "planning.skills")
+                            .accessibilityLabel(l10n("Tools and responsibilities")).id("planning.skills")
+                    } else {
+                        TextEditor(text: $draft.skills).frame(height: 120).focused($textEditorFocus, equals: "planning.skills")
+                            .accessibilityLabel(l10n("Tools and responsibilities")).id("planning.skills")
+                    }
                     Text(l10n.format("{0} / 3,000 characters", [String(describing: draft.skills.count)])).font(.caption).foregroundStyle(.secondary)
                     if draft.skills.count > 3_000 { Label(l10n("Shorten tools and responsibilities before saving."), systemImage: "exclamationmark.circle").font(.caption) }
                 }
                 Section {
-                    TextEditor(text: $draft.achievements).frame(minHeight: 160).focused($focused)
-                        .accessibilityLabel(l10n("Achievements you can substantiate"))
+                    if #available(iOS 17.0, *) {
+                        TextEditor(text: $draft.achievements).contentMargins(.bottom, noteScrollMargin, for: .scrollContent).frame(height: 160).focused($textEditorFocus, equals: "planning.achievements")
+                            .accessibilityLabel(l10n("Achievements you can substantiate")).id("planning.achievements")
+                    } else {
+                        TextEditor(text: $draft.achievements).frame(height: 160).focused($textEditorFocus, equals: "planning.achievements")
+                            .accessibilityLabel(l10n("Achievements you can substantiate")).id("planning.achievements")
+                    }
                     Text(l10n.format("{0} / 5,000 characters", [String(describing: draft.achievements.count)])).font(.caption).foregroundStyle(.secondary)
                     if draft.achievements.count > 5_000 { Label(l10n("Shorten achievements before saving."), systemImage: "exclamationmark.circle").font(.caption) }
                 } header: { Text(l10n("Achievements you can substantiate")) } footer: {
                     Text(l10n("Include what changed, over what period, and your own contribution. Avoid confidential employer data."))
                 }
                 if let error = store.storageError { Section { Label(l10n.message(error), systemImage: "exclamationmark.triangle") } }
+            }
+            .onChange(of: textEditorFocus) { target in
+                if let target { scroll.scrollTo(target, anchor: .center) }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                if let target = textEditorFocus { scroll.scrollTo(target, anchor: .center) }
             }
             .navigationTitle(l10n("Edit profile")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -2773,9 +2851,9 @@ private struct NativeProfileEditor: View {
                         if store.storageError == nil { dismiss() }
                     }.disabled(!validYears || !validLengths || draft.criteriaError != nil || hasConflict)
                 }
-                ToolbarItemGroup(placement: .keyboard) { Spacer(); Button(l10n("Done")) { focused = false } }
+                ToolbarItemGroup(placement: .keyboard) { Spacer(); Button(l10n("Done")) { focused = false; textEditorFocus = nil } }
             }
-        }
+        } }
         .interactiveDismissDisabled(dirty)
         .confirmationDialog(l10n("Discard unsaved profile changes?"), isPresented: $confirmDiscard, titleVisibility: .visible) {
             Button(l10n("Discard changes"), role: .destructive) { dismiss() }

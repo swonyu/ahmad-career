@@ -129,6 +129,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     private func tapFilesEntry(_ matches: XCUIElementQuery, in contents: XCUIElement,
                                below bar: XCUIElement, above tabs: XCUIElement,
                                app: XCUIApplication, iconOnly: Bool = false) throws {
+        try wait("Files finishes loading its exact collection", app: app, timeout: 20) { contents.exists }
         for attempt in 0..<40 {
             let window = app.frame
             let top = max(window.minY, bar.frame.maxY) + 8
@@ -774,7 +775,13 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             defer { app.terminate() }
             try chooseHomeCV("CV-Reader-Realistic.pdf", app: app)
             let row = app.buttons["discovery.job.headcount:sa:fixture-return-01"]
-            try wait("The fictional CV opens a recent Saudi posting", app: app, timeout: 35) { row.exists }
+            try wait("The fictional CV opens a recent Saudi posting", app: app, timeout: 35) {
+                let started = ProcessInfo.processInfo.systemUptime
+                let exists = row.exists
+                let finished = ProcessInfo.processInfo.systemUptime
+                print("CV first-fold row observation \(locale): started=\(started), finished=\(finished), elapsed=\(finished - started), exists=\(exists)")
+                return exists
+            }
             try tap(row, app: app)
             let link = app.buttons["discovery.externalPosting"]
             let save = app.buttons["discovery.saveOpportunity"]
@@ -855,7 +862,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                 ("saveWidth", saveFrame.width >= 43.999),
                 ("saveHeight", saveFrame.height >= 43.999),
                 ("saveLabel", saveLabel == localized("Save opportunity", "حفظ الفرصة")),
-                ("linkBeforeSave", linkExists && linkFrameAfterSaveScroll.maxY <= saveFrame.minY)
+                ("linkBeforeSave", linkExists && linkFrameAfterSaveScroll.maxY <= saveFrame.minY + 0.001)
             ]
             let failed = checks.filter { !$0.1 }.map { $0.0 }.joined(separator: ", ")
             try require(failed.isEmpty,
@@ -1190,7 +1197,10 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                     $0.frame.maxY <= resultViewport.minY
             }, "Edit and Clear All are separate, fully reachable 44-point actions above large-text results", app: app)
             try openCVFilters(from: edit, app: app)
-            try require((app.buttons["cvResults.city.Riyadh"].value as? String) == localized("Selected", "محدد"),
+            let selectedRiyadh = app.buttons["cvResults.city.Riyadh"]
+            try reveal(selectedRiyadh, app: app)
+            try require(whole(selectedRiyadh, app: app) &&
+                        (selectedRiyadh.value as? String) == localized("Selected", "محدد"),
                 "The visible Edit action opens the filter sheet without changing the selected city", app: app)
             try closeCVFilters(app)
             let pinnedFrames = try checkPinnedCVFilters(app)
@@ -1240,8 +1250,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try wait("Clear remains a single action at the largest text size", app: app) {
                 !city.exists && !sector.exists && !clear.exists
             }
-            try revealCVResult(app.buttons["discovery.job." + privateJobID], app: app)
-            try require(app.buttons["discovery.job." + privateJobID].isHittable,
+            try revealCVResult(title, app: app, forward: false)
+            try require(whole(title, app: app) && row.isHittable,
                 "The first job remains reachable after clearing the large-text filters", app: app)
             app.terminate()
         }
@@ -1417,15 +1427,20 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     func testCVResultsCityChoiceAndReset() throws {
         for language in ["en", "ar"] {
             try configure(language)
-            let app = try launchIsolatedGuest(cvCoverage: "1")
+            let government = licensedRow("fixture-government", title: "Software Engineer, Public Services",
+                url: "https://careers.zatca.gov.sa/job/Fictional-role/123/", city: "Riyadh, Saudi Arabia")
+            let privateJeddah = licensedRow("fixture-jeddah", title: "Software Engineer",
+                url: "https://efan.fa.em3.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/124",
+                city: "Jeddah, Saudi Arabia")
+            let app = try launchIsolatedGuest(licensedRows: [government, privateJeddah])
             try tab("Start", "البداية", app: app)
             try tap(app.buttons["home.addCV"], app: app)
             try chooseFileInFiles("CV-Reader-Realistic.pdf", app: app)
             let filters = app.buttons["cvResults.filters"]
             let city = app.buttons["cvResults.removeCityFilter"]
             let sector = app.buttons["cvResults.removeSectorFilter"]
-            let riyadh = app.buttons["discovery.job.fixture-engineer-wide"]
-            let jeddah = app.buttons["discovery.job.fixture-engineer"]
+            let riyadh = app.buttons["discovery.job.headcount:sa:fixture-government"]
+            let jeddah = app.buttons["discovery.job.headcount:sa:fixture-jeddah"]
             let allCities = app.buttons[localized("All Saudi cities", "كل مدن السعودية")]
             let jeddahOption = app.buttons[localized("Jeddah", "جدة")]
             let riyadhOption = app.buttons[localized("Riyadh", "الرياض")]
@@ -1445,10 +1460,15 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                         "The active city filter offers a visible edit action", app: app)
             try selectCVFilter(riyadhOption, from: edit, app: app)
             try openCVFilters(from: filters, app: app)
-            try wait("Both canonical city choices are selected in the editor", app: app) {
-                (jeddahOption.value as? String) == localized("Selected", "محدد") &&
-                    (riyadhOption.value as? String) == localized("Selected", "محدد") && allCities.exists
-            }
+            try reveal(allCities, app: app)
+            let allCitiesVisible = whole(allCities, app: app)
+            try reveal(jeddahOption, app: app)
+            let jeddahSelected = whole(jeddahOption, app: app) &&
+                (jeddahOption.value as? String) == localized("Selected", "محدد")
+            try reveal(riyadhOption, app: app)
+            try require(allCitiesVisible && jeddahSelected && whole(riyadhOption, app: app) &&
+                        (riyadhOption.value as? String) == localized("Selected", "محدد"),
+                        "Both canonical city choices are selected in the editor", app: app)
             captureCV("area20-multiple-city-editor-" + language, app: app)
             try closeCVFilters(app)
             try wait("Both cities remain in the same accepted search with one compact city control", app: app) {
@@ -1664,40 +1684,159 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     }
 
     func testHomeStructuredPDFPersistsProfileAndReopensSearch() throws {
-        try configure("en")
-        var app = try launchIsolatedGuest(cvCoverage: "result-return-redacted")
-        try openProfile(app, fromHome: true)
-        try enter("application.city", value: "Jeddah", app: app)
-        try nav("Save", app: app)
-        try wait("The existing profile field is saved", app: app) { self.modalIsClosed("Application profile", app: app) }
-        modalNavigationTitle = nil
+        for selectedLanguage in ["en", "ar"] {
+            try configure(selectedLanguage)
+            let profileTitle = localized("Application profile", "ملف التقديم")
+            var app = try launchIsolatedGuest(cvCoverage: "result-return-redacted")
+            defer { app.terminate() }
+            try openProfile(app, fromHome: true)
+            try enter("application.city", value: "Jeddah", app: app)
+            try nav(localized("Save", "حفظ"), app: app)
+            try wait("The existing profile field is saved", app: app) { self.modalIsClosed(profileTitle, app: app) }
+            modalNavigationTitle = nil
 
-        let filename = "CV-Home-Structured.pdf"
-        try chooseHomeCV(filename, app: app, forward: false)
-        try requireHomeCVMatch(app)
-        try showSavedHomeCV(filename, app: app)
-        app.terminate()
+            let filename = "CV-Home-Structured.pdf"
+            try chooseHomeCV(filename, app: app, forward: false)
+            try requireHomeCVMatch(app)
+            try showSavedHomeCV(filename, app: app)
+            app.terminate()
 
-        app = try launchIsolatedGuest(cvCoverage: "result-return-redacted")
-        try openProfile(app, fromHome: true)
-        let firstName = try profileValue("application.firstName", app: app, forward: false)
-        let email = try profileValue("application.email", app: app, forward: true)
-        let city = try profileValue("application.city", app: app, forward: true)
-        let resume = item("application.resume.currentFilename", app: app)
-        try reveal(resume, app: app)
-        try require(firstName == "Ada" && email == "ada@example.test" && city == "Jeddah" && resume.label == filename,
-                    "Cold reopen keeps the PDF and fills missing fields while preserving the manually saved city", app: app)
-        try require(!item("profile.cvReview.reselect", app: app).exists, "The original PDF remains available on this phone", app: app)
-        captureCV("home-retained-pdf-after-relaunch", app: app)
-        try nav("Cancel", app: app)
-        try wait("The application profile closes", app: app) { self.modalIsClosed("Application profile", app: app) }
-        modalNavigationTitle = nil
-        try showSavedHomeCV(filename, app: app, forward: false)
-        try tap(app.buttons["home.addCV"], app: app, forward: false)
-        try requireHomeCVMatch(app)
-        try require(!app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].exists,
-                    "The saved search opens results without picking the PDF again", app: app)
-        app.terminate()
+            app = try launchIsolatedGuest(cvCoverage: "result-return-redacted")
+            try openProfile(app, fromHome: true)
+            let firstName = try profileValue("application.firstName", app: app, forward: false)
+            let lastName = try profileValue("application.lastName", app: app, forward: true)
+            let email = try profileValue("application.email", app: app, forward: true)
+            let city = try profileValue("application.city", app: app, forward: true)
+            let targetRoles = try profileValue("application.targetRoles", app: app, forward: true)
+            let resume = item("application.resume.currentFilename", app: app)
+            try reveal(resume, app: app, forward: false)
+            try require(firstName == "Ada" && lastName == "Example" && email == "ada@example.test"
+                        && targetRoles == "Software Engineer" && city == "Jeddah" && resume.label == filename,
+                        "Cold reopen keeps the automatically filled name, email and target role, the PDF, and the manually saved city", app: app)
+            try require(!item("profile.cvReview.reselect", app: app).exists, "The original PDF remains available on this phone", app: app)
+            captureCV("home-retained-pdf-after-relaunch", app: app)
+            try nav(localized("Cancel", "إلغاء"), app: app)
+            try wait("The application profile closes", app: app) { self.modalIsClosed(profileTitle, app: app) }
+            modalNavigationTitle = nil
+            try showSavedHomeCV(filename, app: app, forward: false)
+            try tap(app.buttons["home.addCV"], app: app, forward: false)
+            try requireHomeCVMatch(app)
+            try require(!app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].exists,
+                        "The saved search opens results without picking the PDF again", app: app)
+
+            app.terminate()
+            app.launchEnvironment["CAREER_UI_CV_QUERY_LEGACY_REOPEN"] = "1"
+            app.launch()
+            app.launchEnvironment.removeValue(forKey: "CAREER_UI_CV_QUERY_LEGACY_REOPEN")
+            let preview = app.staticTexts["home.cvTitle.0"]
+            try wait("A legacy saved query is reread locally and restores the source CV role on cold launch", app: app, timeout: 45) {
+                app.tabBars.buttons[self.localized("Start", "البداية")].isSelected
+                    && preview.exists && preview.label == "Software Engineer"
+                    && item("home.cvLoadedCount", app: app).exists
+            }
+            captureCV("home-legacy-query-repaired", app: app)
+            try showSavedHomeCV(filename, app: app)
+            try tap(app.buttons["home.addCV"], app: app, forward: false)
+            try requireHomeCVMatch(app)
+            try require(!app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].exists,
+                        "The repaired legacy query reopens the correct CV match without choosing a file", app: app)
+        }
+    }
+
+    func testHomeRolelessEducationCVShowsBroadSaudiOpeningsAfterColdLaunch() throws {
+        for language in ["en", "ar"] {
+            try configure(language)
+            let noTitleText = localized("We couldn’t identify a job title in your CV.",
+                                        "لم نجد مسمى وظيفيًا في سيرتك الذاتية.")
+            let openingText = localized("Open jobs in Saudi Arabia", "الوظائف المتاحة في السعودية")
+            let scopeText = localized(
+                "Open roles are Saudi listings from the past 30 days supplied by Headcount Labs when available. Coverage may be limited.",
+                "نعرض الوظائف المتاحة في السعودية التي نُشرت خلال آخر ٣٠ يومًا، من قوائم \u{2068}Headcount Labs\u{2069} عند توفرها. قد تكون التغطية محدودة.")
+            let filename = "CV-Home-Roleless-Education.pdf"
+            let firstID = "headcount:sa:fixture-roleless-analyst"
+            let secondID = "headcount:sa:fixture-roleless-accountant"
+            let openings = [
+                licensedRow("fixture-roleless-analyst", title: "Data Analyst",
+                            url: "https://example.com/career-fixture/roleless-analyst", city: "Riyadh, Saudi Arabia"),
+                licensedRow("fixture-roleless-accountant", title: "Accountant",
+                            url: "https://example.com/career-fixture/roleless-accountant", city: "Jeddah, Saudi Arabia")
+            ]
+            var app = try launchIsolatedGuest(licensedRows: openings)
+            defer { app.terminate() }
+            try chooseHomeCV(filename, app: app)
+            let first = app.buttons["discovery.job." + firstID]
+            try wait("The roleless CV opens Search with a Saudi opening", app: app, timeout: 45) {
+                app.tabBars.buttons[localized("Search", "البحث")].isSelected
+                    && first.exists && !item("cvResults.loading", app: app).exists
+            }
+            let noTitle = app.staticTexts[noTitleText]
+            try revealCVResult(noTitle, app: app, forward: false)
+            try require(whole(noTitle, app: app)
+                        && !app.staticTexts[localized("Jobs matching your CV", "وظائف تناسب سيرتك الذاتية")].exists
+                        && !app.buttons["discovery.search"].exists
+                        && !app.buttons["application.review.submit"].exists,
+                        "The roleless CV visibly explains its missing title without a direct match or application", app: app)
+            let openingSection = app.staticTexts["cvResults.section.Open jobs in Saudi Arabia"]
+            try revealCVResult(openingSection, app: app)
+            try require(whole(openingSection, app: app) && openingSection.label == openingText,
+                        "The broad openings heading is visible", app: app)
+            let firstBasis = app.staticTexts["cvResults.job.match." + firstID]
+            try revealCVResult(firstBasis, app: app)
+            try require(whole(firstBasis, app: app) && firstBasis.label == openingText,
+                        "The first licensed Saudi posting is a broad opening", app: app)
+            let secondBasis = app.staticTexts["cvResults.job.match." + secondID]
+            try revealCVResult(secondBasis, app: app)
+            try require(secondBasis.label == openingText
+                        && app.buttons["discovery.job." + secondID].label.contains("Accountant"),
+                        "The other licensed Saudi posting remains a broad opening", app: app)
+            let credit = app.staticTexts["cvResults.sourceCredit"]
+            try revealCVResult(credit, app: app)
+            try require(whole(credit, app: app)
+                        && credit.label.contains("Headcount Labs") && credit.label.contains("ODbL 1.0"),
+                        "The licensed source and ODbL credit are visible", app: app)
+            let providerURL = app.links.matching(NSPredicate(format: "label == %@", "https://headcountlabs.com"))
+            try require(providerURL.count == 1 && whole(providerURL.element, app: app),
+                        "The complete provider URL is a reachable link in either language", app: app)
+            let scope = app.staticTexts["cvResults.sourceScope"]
+            try revealCVResult(scope, app: app)
+            try require(whole(scope, app: app) && scope.label == scopeText
+                        && !app.buttons["discovery.chooseBoards"].exists
+                        && !item("cvResults.externalBoards", app: app).exists,
+                        "Broad results visibly retain the 30-day Saudi source and limited-coverage explanation", app: app)
+            captureCV("home-roleless-openings", app: app)
+            try showSavedHomeCV(filename, app: app)
+            app.terminate()
+
+            app = try launchIsolatedGuest(licensedRows: openings)
+            let saved = app.buttons["home.savedSearchCV"]
+            let preview = app.staticTexts["home.cvTitle.0"]
+            try wait("Cold launch reloads the roleless CV and its opening preview on Start", app: app, timeout: 45) {
+                app.tabBars.buttons[localized("Start", "البداية")].isSelected
+                    && saved.exists && preview.exists && item("home.cvLoadedCount", app: app).exists
+            }
+            let coldNoTitle = app.staticTexts[noTitleText]
+            try reveal(coldNoTitle, app: app)
+            try require(whole(coldNoTitle, app: app),
+                        "The cold Start preview visibly retains the no-title explanation", app: app)
+            try reveal(preview, app: app)
+            try require(saved.label.contains(filename) && ["Data Analyst", "Accountant"].contains(preview.label)
+                        && whole(preview, app: app),
+                        "The saved CV and truthful opening preview survive a cold launch", app: app)
+            try tap(app.buttons["home.addCV"], app: app)
+            let reopenedFirst = app.buttons["discovery.job." + firstID]
+            try wait("The saved roleless CV reopens its Saudi results", app: app, timeout: 45) {
+                app.tabBars.buttons[localized("Search", "البحث")].isSelected && reopenedFirst.exists
+            }
+            let reopenedSection = app.staticTexts["cvResults.section.Open jobs in Saudi Arabia"]
+            try revealCVResult(reopenedSection, app: app, forward: false)
+            try require(whole(reopenedSection, app: app) && reopenedSection.label == openingText
+                        && !app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].exists,
+                        "Reopening the saved CV needs no new Files selection or manual search", app: app)
+            let reopenedBasis = app.staticTexts["cvResults.job.match." + firstID]
+            try revealCVResult(reopenedBasis, app: app)
+            try require(whole(reopenedBasis, app: app) && reopenedBasis.label == openingText,
+                        "The saved roleless search still labels its result as a broad opening", app: app)
+        }
     }
 
     func testHomeSavedCVCancelsFilesReplacementAcrossRelaunch() throws {
@@ -1772,8 +1911,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try openProfile(app, fromHome: true)
             let resume = item("application.resume.currentFilename", app: app)
             try reveal(resume, app: app)
-            try require(resume.label == original,
-                        "Replacing the search CV preserves the original application PDF", app: app)
+            try require(resume.label == replacement,
+                        "Replacing a paired search CV updates the application PDF", app: app)
             try nav(localized("Cancel", "إلغاء"), app: app)
             app.terminate()
 
@@ -1792,8 +1931,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try openProfile(app, fromHome: true)
             let reopenedResume = item("application.resume.currentFilename", app: app)
             try reveal(reopenedResume, app: app)
-            try require(reopenedResume.label == original,
-                        "Cold reopen retains the original application PDF alongside the new search CV", app: app)
+            try require(reopenedResume.label == replacement,
+                        "Cold reopen retains the replacement search CV and paired application PDF", app: app)
             captureCV("area17-replacement-cold-reopen-" + locale, app: app)
         }
     }
@@ -2017,10 +2156,10 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             phone.exists && (phone.value as? String) == "+966 501234567"
         }
         let undo = app.buttons["profile.cvImport.undo"]
+        try reveal(undo, app: app)
         try wait("The Undo button appears and becomes enabled after autofill", app: app, timeout: 15) {
             undo.exists && undo.isEnabled
         }
-        try reveal(undo, app: app)
         try require(whole(undo, app: app) && undo.isEnabled,
                     "The imported details can be undone before Save", app: app)
         let keptFirst = try profileValue("application.firstName", app: app, forward: false)

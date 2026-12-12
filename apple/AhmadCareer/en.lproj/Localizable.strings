@@ -1038,6 +1038,7 @@
 "No LinkedIn suggestions are available for this workspace yet. Link LinkedIn in your browser, then refresh here." = "No LinkedIn suggestions are available for this workspace yet. Link LinkedIn in your browser, then refresh here.";
 "No PDF" = "No PDF";
 "No PDF selected" = "No PDF selected";
+"No Saudi jobs from the past 30 days were found in the sources checked." = "No Saudi jobs from the past 30 days were found in the sources checked.";
 "No active saved jobs." = "No active saved jobs.";
 "No application reviews are ready to resume." = "No application reviews are ready to resume.";
 "No applications marked yet." = "No applications marked yet.";
@@ -1174,6 +1175,7 @@
 "Open original posting" = "Open original posting";
 "Open profile" = "Open profile";
 "Open role" = "Open role";
+"Open roles are Saudi listings from the past 30 days supplied by Headcount Labs when available. Coverage may be limited." = "Open roles are Saudi listings from the past 30 days supplied by Headcount Labs when available. Coverage may be limited.";
 "Open saved job" = "Open saved job";
 "Open saved jobs" = "Open saved jobs";
 "Open saved opportunities" = "Open saved opportunities";
@@ -2596,3 +2598,5 @@
 "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)" = "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)";
 "حلل إعلان وظيفة باستخدام \\(.applicationName)" = "حلل إعلان وظيفة باستخدام \\(.applicationName)";
 "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)" = "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)";
+
+"This saved CV needs a newer version of Career Finder." = "This saved CV needs a newer version of Career Finder.";

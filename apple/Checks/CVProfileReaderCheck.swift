@@ -616,6 +616,8 @@ struct CVProfileReaderCheck {
             let fixtures = [
                 ("CV-Home-Mixed.md", Data(markdown.utf8)),
                 ("CV-Home-Structured.pdf", role),
+                ("CV-Home-Roleless-Education.pdf", textPDF(
+                    "Full name: Ada Example\nEmail: ada@example.invalid\nEducation\nExample University\nGraduated 2026")),
                 ("CV-Home-Bulleted-Experience.pdf", renderedTextPDF(
                     "Name: Ada Example\nEmail: ada@example.test\nCity: Riyadh\nWork Experience\n• Software Engineer | Example Gulf Services")),
                 ("CV-Home-Bulleted-Experience-Arabic.txt", Data(

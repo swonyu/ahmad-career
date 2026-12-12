@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import {createScreenshotCollector, inspectPNG} from './screenshot-evidence.mjs';
+import {captureInstrumentationAbort} from './instrumentation-abort.mjs';
 import {RESTART_CLASS, RESTART_METHODS, partitionRestartClasses, assertSingleRestartExecution,
   restartOriginalNames, createRestartEvidenceCollector, requireShellV2Features,
   parseOwnedPackagePids, parseOwnedProcessTable} from './cv-restart-evidence.mjs';
@@ -401,6 +402,7 @@ async function instrument(label,packageName,classes,argumentsMap={},minimum=1,re
   try {
     const output=await run(adb,args,{log:label+'.log',timeout:15*60000,
       onTimeout:['native-https-phone','preview-pdf-picker-seed'].includes(label)?captureDiagnostics:undefined});
+    assert.doesNotMatch(output,/\bINSTRUMENTATION_ABORTED:/,`${label} instrumentation aborted; inspect its log.`);
     const count=Number(output.match(/OK \((\d+) tests?\)/)?.[1]??0);
     assert.ok(count>=minimum,`${label} did not report the required completed test count; inspect its log.`);
     assert.doesNotMatch(output,/FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_STATUS_CODE: -(?:1|2|3|4)\b/);
@@ -414,6 +416,20 @@ async function instrument(label,packageName,classes,argumentsMap={},minimum=1,re
     console.log(label+': '+count+' instrumented tests passed.');
     return exactExecution;
   } catch(error) {
+    const failureLog=path.join(evidence,label+'.log');
+    if(fs.existsSync(failureLog)) {
+      try {
+        const size=fs.statSync(failureLog).size;
+        const bytes=Buffer.alloc(Math.min(size,4096));
+        const file=fs.openSync(failureLog,'r');
+        try {fs.readSync(file,bytes,0,bytes.length,size-bytes.length)}
+        finally {fs.closeSync(file)}
+        await captureInstrumentationAbort(bytes.toString('utf8'),()=>run(adb,
+          ['-s',env.ANDROID_SERIAL,'logcat','-d','-b','crash','-b','system','-t','300','-v','threadtime',
+            'AndroidRuntime:E','ActivityManager:E','Watchdog:E','DEBUG:E','libc:F','*:S'],
+          {log:label+'-abort-logcat.log',timeout:15000}));
+      } catch(diagnosticError) {console.warn(`${label} crash logcat unavailable: ${diagnosticError.message}`)}
+    }
     if(['native-https-phone','preview-pdf-picker-seed'].includes(label)&&!diagnosticsAttempted) {
       try {await captureDiagnostics()}
       catch {console.warn('Phone failure diagnostics unavailable.')}

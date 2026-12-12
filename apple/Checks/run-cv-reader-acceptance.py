@@ -22,6 +22,7 @@ RESULT_EVIDENCE_CASES = ("testCVResultCardFactsRemainSourceBacked",
                          "testCVSectorLabelsArabicLarge")
 HOME_IMPORT_CASES = ("testCVEmptyResultsRecoveryEnglishAndArabic",
                      "testHomeStructuredPDFPersistsProfileAndReopensSearch",
+                     "testHomeRolelessEducationCVShowsBroadSaudiOpeningsAfterColdLaunch",
                      "testHomeBulletedWorkHistoryFindsJobs",
                      "testHomeSavedCVCancelsFilesReplacementAcrossRelaunch",
                      "testHomeCVReplacementKeepsOnlyNewRoleAcrossRelaunch",
@@ -54,6 +55,12 @@ CV_CASES = ("testTextPDFAutoFillReplaceCancelAndSavedMetadata",
             "testCVDetailSaveAtLargestTextEnglishAndArabic")
 
 
+def selected_cases(args):
+    if args.batch is not None:
+        return CV_CASES[args.batch::2]
+    return tuple(dict.fromkeys(args.case)) if args.case else CV_CASES
+
+
 def observed_cases(report):
     pending = list(report.get("testNodes", []))
     cases = []
@@ -65,6 +72,24 @@ def observed_cases(report):
     return sorted(cases, key=lambda case: case["identifier"] or "")
 
 
+def export_failed_attachments(bundle, output, results):
+    for index, case in enumerate(results):
+        if case["result"] != "Failed":
+            continue
+        test_id = case.get("identifier")
+        if not isinstance(test_id, str) or not test_id:
+            print(f"::warning::Could not export CV Files attachments for failed case {index}: missing test ID")
+            continue
+        destination = output / "failure-attachments" / f"case-{index:03d}"
+        try:
+            destination.parent.mkdir(exist_ok=True)
+            subprocess.run(["xcrun", "xcresulttool", "export", "attachments",
+                            "--test-id", test_id, "--path", str(bundle), "--output-path", str(destination)],
+                           check=True, timeout=30, stdout=subprocess.DEVNULL)
+        except (OSError, subprocess.SubprocessError) as error:
+            print(f"::warning::Could not export CV Files attachments for {test_id}: {error}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", required=True, type=lambda value: str(uuid.UUID(value)).upper())
@@ -74,7 +99,9 @@ def main():
     mode.add_argument("--apple-intelligence", action="store_true", help="Also run the on-device Mac model")
     mode.add_argument("--simulator-only", action="store_true",
                       help="Run Files journeys without the separate Mac profile-reader validation")
-    parser.add_argument("--case", choices=CV_CASES + ("testCVResultsCityChoiceAndReset", "testCVLimitedCoverageEnglish", "testCVLimitedCoverageArabic") + CARD_TERMS_CASES + RESULT_EVIDENCE_CASES + PUBLICATION_BOUNDARY_CASES + (REMOTE_WORKSITE_CASE,
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--batch", type=int, choices=(0, 1), help="Run one of two required CV Files CI batches")
+    selection.add_argument("--case", choices=CV_CASES + ("testCVResultsCityChoiceAndReset", "testCVLimitedCoverageEnglish", "testCVLimitedCoverageArabic") + CARD_TERMS_CASES + RESULT_EVIDENCE_CASES + PUBLICATION_BOUNDARY_CASES + (REMOTE_WORKSITE_CASE,
                                                      "testCVResultOpensExactPostingAndReturnsToItsRow",
                                                      "testCVFirstViewportSectorAndAgeEnglish",
                                                      "testCVFirstViewportSectorAndAgeArabic",
@@ -85,7 +112,7 @@ def main():
                                                      CORRUPT_ARABIC_CASE),
                         action="append", help="Run a specific journey; repeat for additional cases")
     args = parser.parse_args()
-    cases = tuple(dict.fromkeys(args.case)) if args.case else CV_CASES
+    cases = selected_cases(args)
     root = Path(__file__).resolve().parents[2]
     args.output.mkdir(mode=0o700)
     output = args.output.resolve()
@@ -201,13 +228,7 @@ def main():
             json.dump(receipt, file, indent=2)
             file.write("\n")
         print(json.dumps(receipt))
-        if receipt["failed"] > 0:
-            try:
-                subprocess.run(["xcrun", "xcresulttool", "export", "attachments", "--only-failures",
-                                "--path", str(bundle), "--output-path", str(output / "failure-attachments")],
-                               check=True, timeout=30)
-            except (OSError, subprocess.SubprocessError) as error:
-                print(f"::warning::Could not export CV Files failure attachments: {error}")
+        export_failed_attachments(bundle, output, results)
         expected = [{"identifier": f"{TEST_SUITE}/{case}()", "result": "Passed"} for case in sorted(cases)]
         accepted = (stable and results == expected and receipt["passed"] == len(expected)
                     and receipt["failed"] == receipt["skipped"] == 0 and apple_exit in (None, 0))

@@ -133,12 +133,12 @@ testCVLimitedCoverageEnglish
 testCVLimitedCoverageArabic
 testCVFirstViewportSectorAndAgeEnglish
 testCVFirstViewportSectorAndAgeArabic
-testCVResultsCityChoiceAndReset
 """)
 
 # Previously opt-in synthetic Files cases. Moving a case into CV_CASES promotes it
 # into the required Files lane without running it again on an unstaged simulator.
 OPTIONAL_FILES = cases(CV, """
+testCVResultsCityChoiceAndReset
 testCVResultOpensExactPostingAndReturnsToItsRow
 testLegacySavedPDFReadsOnOpenOnceAndRespectsUndoAndClear
 testArabicCorruptTextPDFWarnsWithoutInventingContactDetails

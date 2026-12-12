@@ -96,12 +96,12 @@ test("actual packaged Worker renders all six complete SSR documents in both lang
 test("public copy describes the rights-scoped CV feed and external application path in both languages", async () => {
   const expectations = {
     en: {
-      privacy: ["job titles derived from the CV, including related titles", "Headcount Labs", "does not send your CV file, name, email address", "Employer names and job descriptions are omitted"],
+      privacy: ["derives job-title search terms, including related titles", "Headcount Labs", "does not attach your CV file, saved contact fields", "Employer names and job descriptions are omitted"],
       support: ["Find jobs from my CV on Start", "Coverage is limited to this feed", "In-app employer-board search is currently unavailable", "apply on that site"],
       description: "Save job links, track applications, and keep your CV in Career Finder.",
     },
     ar: {
-      privacy: ["المسميات الوظيفية المستنتجة من السيرة والمسميات المشابهة لها", "Headcount Labs", "لا يرسل البحث ملف سيرتك الذاتية أو اسمك أو بريدك الإلكتروني", "لا تظهر فيها أسماء جهات العمل أو أوصاف الوظائف"],
+      privacy: ["ويستنتج منها مسميات وظيفية للبحث", "Headcount Labs", "لا يرفق طلب البحث ملف سيرتك الذاتية أو حقول الاتصال المحفوظة", "لا تظهر فيها أسماء جهات العمل أو أوصاف الوظائف"],
       support: ["ابحث عن وظائف بسيرتي الذاتية", "تقتصر التغطية على هذا المصدر", "البحث في صفحات جهات العمل غير متاح داخل التطبيق حاليًا", "وقدّم الطلب من موقع الإعلان"],
       description: "احفظ روابط الوظائف وتابع طلبات التوظيف واحتفظ بسيرتك الذاتية في Career Finder.",
     },
@@ -113,6 +113,13 @@ test("public copy describes the rights-scoped CV feed and external application p
       for (const phrase of expected[route.slice(1)] ?? []) assert(html.includes(phrase), language + " " + route + " lacks " + phrase);
       if (route !== "/phone") assert.doesNotMatch(html, /Greenhouse|Lever|Apple Intelligence|Auto Apply/);
     }
+  }
+});
+test("connection guidance offers saved links without promising web job search", async () => {
+  for (const [language, phrase] of [["en", "Saving job links and keeping your own records work without signing in"], ["ar", "يمكنك حفظ روابط الوظائف والاحتفاظ بسجلاتك دون تسجيل الدخول"]]) {
+    const { html } = await fetchPage("/connect", { "Accept-Language": language });
+    assert(html.includes(phrase), language);
+    assert(!html.includes("You can browse jobs without signing in"));
   }
 });
 test("hosted pages save external job links without promoting or linking to LinkedIn jobs", async () => {
